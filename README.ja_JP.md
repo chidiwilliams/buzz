@@ -22,17 +22,21 @@
   - Nvidia GPU向けCUDAアクセラレーション対応
   - Mac向けApple Silicon対応
   - Whisper.cppでのVulkanアクセラレーション対応（統合GPUを含むほとんどのGPUで利用可能）
+- Huggingface Whisperタイプ経由で複数のTransformerモデルファミリーをサポート
 - TXT、SRT、VTT形式での文字起こしエクスポート
 - 検索、再生コントロール、速度調整機能を備えた高度な文字起こしビューア
 - 効率的なナビゲーションのためのキーボードショートカット
 - 新しいファイルの自動文字起こしのための監視フォルダ
 - スクリプトや自動化のためのコマンドラインインターフェース
+- AI要約生成や文字起こしの自動リサイズなどのプラグインが使えるプラグインシステム
 
 ## インストール
 
 ### macOS
 
 [SourceForge](https://sourceforge.net/projects/buzz-captions/files/)から`.dmg`ファイルをダウンロードしてください。
+
+> **Intel Mac:** BuzzはApple Siliconが必須となりました。Intel Macをサポートする最後のバージョンは **1.4.5** です。
 
 ### Windows
 
@@ -42,7 +46,7 @@
 
 ### Linux
 
-Buzzは[Flatpak](https://flathub.org/apps/io.github.chidiwilliams.Buzz)または[Snap](https://snapcraft.io/buzz)として利用可能です。
+Buzzは[Flatpak](https://flathub.org/apps/io.github.chidiwilliams.Buzz)、[Snap](https://snapcraft.io/buzz)、または[AppImage](https://sourceforge.net/projects/buzz-captions/files/)として利用可能です。
 
 Flatpakをインストールするには、以下を実行してください：
 ```shell
@@ -84,6 +88,14 @@ pip3 install nvidia-cublas-cu12==12.9.1.4 nvidia-cuda-cupti-cu12==12.9.79 nvidia
 ### 最新開発版
 
 最新の機能やバグ修正を含む最新開発版の入手方法については、[FAQ](https://chidiwilliams.github.io/buzz/docs/faq#9-where-can-i-get-latest-development-version)をご覧ください。
+
+### Nvidia CUDA GPUアクセラレーション
+
+Buzzバージョン `1.4.6`（リリース後）以降を使用していてNvidia GPUをお持ちの場合は、`ヘルプ -> Buzzについて`からCUDAアクセラレーションをインストールしてください。
+
+### Buzzを支援する
+
+リポジトリにスター 🌟 を付けたり、友達に共有したりすることで、Buzzを支援できます。
 
 ### スクリーンショット
 
