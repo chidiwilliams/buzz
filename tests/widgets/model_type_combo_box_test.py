@@ -16,12 +16,14 @@ class TestModelTypeComboBox:
                     "Faster Whisper",
                     "OpenAI Whisper",
                     "OpenAI Whisper API",
+                    "GigaAM Multilingual-v2",
                     # Faster Whisper is not available on macOS x86_64
                 ] if not (platform.system() == "Darwin" and platform.machine() == "x86_64") else [
                     "Whisper.cpp",
                     "Hugging Face",
                     "OpenAI Whisper",
                     "OpenAI Whisper API",
+                    "GigaAM Multilingual-v2",
                 ],
             ),
         ],

@@ -173,7 +173,17 @@ class FileTranscriberWidget(QWidget):
         self.model_loader.signals.finished.connect(self.on_model_loaded)
         QThreadPool().globalInstance().start(self.model_loader)
 
+    def _download_signal_is_stale(self) -> bool:
+        sender = self.sender()
+        return isinstance(sender, ModelDownloader.Signals) and (
+            self.model_loader is None
+            or sender is not self.model_loader.signals
+            or self.model_loader.stopped
+        )
+
     def on_model_loaded(self, model_path: str):
+        if self._download_signal_is_stale():
+            return
         self.reset_transcriber_controls()
         self.reset_model_download()
 
@@ -195,6 +205,8 @@ class FileTranscriberWidget(QWidget):
         self.close()
 
     def on_download_model_progress(self, progress: Tuple[float, float]):
+        if self._download_signal_is_stale():
+            return
         (current_size, total_size) = progress
 
         if self.model_download_progress_dialog is None:
@@ -211,6 +223,8 @@ class FileTranscriberWidget(QWidget):
             )
 
     def on_download_model_error(self, error: str):
+        if self._download_signal_is_stale():
+            return
         self.reset_model_download()
         show_model_download_error_dialog(self, error)
         self.reset_transcriber_controls()

@@ -48,6 +48,8 @@ In addition to choosing an appropriate model size you also can choose whisper ty
   - Since version `1.4.6`. [Orukeet](https://huggingface.co/oruk/orukeet) is a Parakeet TDT fine-tune for 25 languages (CC BY-SA 4.0). Use `oruk/orukeet` as model id.
   - Since version `1.4.6`. [FunASR Nano](https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf) models for Chinese, English and Japanese are also supported. Use `FunAudioLLM/Fun-ASR-Nano-2512-hf` as model id.
 
+- **GigaAM Multilingual-v2** runs the ONNX INT8 model locally on the CPU. It supports file transcription in 21 languages, including Bashkir, Kazakh, Kyrgyz, Tatar and Uzbek. See [File Import](usage/1_file_import.md#gigaam-multilingual-v2) for download and export details.
+
 Models with `.En` in their names are for English and will not work for other languages. 
 
 ### 5. How to get GPU acceleration for faster transcription?

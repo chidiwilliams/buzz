@@ -16,7 +16,8 @@ Options:
   -t, --task <task>              The task to perform. Allowed: translate,
                                  transcribe. Default: transcribe.
   -m, --model-type <model-type>  Model type. Allowed: whisper, whispercpp,
-                                 huggingface, fasterwhisper, openaiapi. Default:
+                                 huggingface, fasterwhisper, openaiapi,
+                                 gigaam-multilingual-v2. Alias: gigaam. Default:
                                  whisper.
   -s, --model-size <model-size>  Model size. Use only when --model-type is
                                  whisper, whispercpp, or fasterwhisper. Allowed:
@@ -104,6 +105,9 @@ buzz add --task translate --language fr --model-type openaiapi meeting-fr.mp3
 
 # Transcribe a video with the Whisper.cpp "small" model, exporting SRT and VTT subtitles
 buzz add --model-type whispercpp --model-size small --srt --vtt presentation.mp4
+
+# Transcribe a Tatar recording on the CPU with GigaAM
+buzz add --model-type gigaam-multilingual-v2 --language tt --srt recording.mp3
 
 # Transcribe an interview and label each speaker in the transcript.
 # Speaker identification options available since version 1.4.6
