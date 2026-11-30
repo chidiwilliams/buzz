@@ -50,6 +50,19 @@ class FileTranscriptionFormWidget(QWidget):
         self.file_transcription_layout = QFormLayout()
         self.file_transcription_layout.addRow("", self.word_level_timings_checkbox)
 
+        self.gigaam_short_segments_checkbox = QCheckBox(_("Short segments"))
+        self.gigaam_short_segments_checkbox.setToolTip(
+            _("Splits audio into shorter segments before recognition. "
+              "May help with frequent language switches and can change the recognized text.")
+        )
+        self.gigaam_short_segments_checkbox.setChecked(
+            self.transcription_options.gigaam_short_segments
+        )
+        self.gigaam_short_segments_checkbox.toggled.connect(
+            self.on_gigaam_short_segments_changed
+        )
+        self.file_transcription_layout.addRow("", self.gigaam_short_segments_checkbox)
+
         self.extract_speech_checkbox = QCheckBox(_("Extract speech"))
         self.extract_speech_checkbox.setChecked(
             self.transcription_options.extract_speech
@@ -78,19 +91,18 @@ class FileTranscriptionFormWidget(QWidget):
         layout.addWidget(transcription_options_group_box)
         layout.addLayout(self.file_transcription_layout)
         self.setLayout(layout)
-        self.update_word_level_timings()
+        self.update_model_specific_rows()
 
-    def update_word_level_timings(self):
-        self.file_transcription_layout.setRowVisible(
-            self.word_level_timings_checkbox,
-            self.transcription_options.model.model_type != ModelType.GIGAAM,
-        )
+    def update_model_specific_rows(self):
+        is_gigaam = self.transcription_options.model.model_type == ModelType.GIGAAM
+        self.file_transcription_layout.setRowVisible(self.word_level_timings_checkbox, not is_gigaam)
+        self.file_transcription_layout.setRowVisible(self.gigaam_short_segments_checkbox, is_gigaam)
 
     def on_transcription_options_changed(
         self, transcription_options: TranscriptionOptions
     ):
         self.transcription_options = transcription_options
-        self.update_word_level_timings()
+        self.update_model_specific_rows()
         self.transcription_options_changed.emit(
             (self.transcription_options, self.file_transcription_options)
         )
@@ -104,6 +116,12 @@ class FileTranscriptionFormWidget(QWidget):
             value == Qt.CheckState.Checked.value
         )
 
+        self.transcription_options_changed.emit(
+            (self.transcription_options, self.file_transcription_options)
+        )
+
+    def on_gigaam_short_segments_changed(self, checked: bool):
+        self.transcription_options.gigaam_short_segments = checked
         self.transcription_options_changed.emit(
             (self.transcription_options, self.file_transcription_options)
         )

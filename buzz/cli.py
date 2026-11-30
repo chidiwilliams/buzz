@@ -107,6 +107,10 @@ def _add_command_options(parser: QCommandLineParser):
     word_timestamp_option = QCommandLineOption(
         ["w", "word-timestamps"], "Generate word-level timestamps."
     )
+    gigaam_short_segments_option = QCommandLineOption(
+        "gigaam-short-segments",
+        f"Split audio into shorter segments before recognition. Use only with --model-type {CommandLineModelType.GIGAAM.value}.",
+    )
     extract_speech_option = QCommandLineOption(
         ["e", "extract-speech"], "Extract speech from audio before transcribing."
     )
@@ -147,6 +151,7 @@ def _add_command_options(parser: QCommandLineParser):
             language_option,
             initial_prompt_option,
             word_timestamp_option,
+            gigaam_short_segments_option,
             extract_speech_option,
             identify_speakers_option,
             speaker_count_option,
@@ -169,6 +174,7 @@ def _add_command_options(parser: QCommandLineParser):
         "language": language_option,
         "initial_prompt": initial_prompt_option,
         "word_timestamps": word_timestamp_option,
+        "gigaam_short_segments": gigaam_short_segments_option,
         "extract_speech": extract_speech_option,
         "identify_speakers": identify_speakers_option,
         "speaker_count": speaker_count_option,
@@ -254,6 +260,8 @@ def _process_add_output_formats(parser, opts) -> typing.Set[OutputFormat]:
 def _transcription_language(parser, opts, model_type, task) -> str | None:
     language = parser.value(opts["language"]) or None
     if model_type != CommandLineModelType.GIGAAM:
+        if parser.isSet(opts["gigaam_short_segments"]):
+            raise CommandLineError(f"--gigaam-short-segments requires --model-type {CommandLineModelType.GIGAAM.value}")
         if language is not None and language not in LANGUAGES:
             raise CommandLineError("Invalid language option")
         return language
@@ -309,6 +317,7 @@ def _handle_add_command(app: Application, parser: QCommandLineParser):
         language=language,
         initial_prompt=parser.value(opts["initial_prompt"]),
         word_level_timings=parser.isSet(opts["word_timestamps"]),
+        gigaam_short_segments=parser.isSet(opts["gigaam_short_segments"]),
         extract_speech=parser.isSet(opts["extract_speech"]),
         openai_access_token=openai_access_token,
     )

@@ -169,9 +169,12 @@ class TranscriptionOptions:
     silence_threshold: float = 0.0025
     line_separator: str = "\n\n"
     transcription_step: float = 3.5
+    gigaam_short_segments: bool = False
 
     def apply_model_constraints(self) -> None:
-        if self.model.model_type == ModelType.GIGAAM:
+        if self.model.model_type != ModelType.GIGAAM:
+            self.gigaam_short_segments = False
+        else:
             self.task = Task.TRANSCRIBE
             self.word_level_timings = False
             self.initial_prompt = ""

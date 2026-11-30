@@ -35,6 +35,7 @@ class TranscriptionDAO(DAO[Transcription]):
                 hugging_face_model_id,
                 word_level_timings,
                 extract_speech,
+                gigaam_short_segments,
                 name,
                 notes
             ) VALUES (
@@ -53,6 +54,7 @@ class TranscriptionDAO(DAO[Transcription]):
                 :hugging_face_model_id,
                 :word_level_timings,
                 :extract_speech,
+                :gigaam_short_segments,
                 :name,
                 :notes
             )
@@ -99,6 +101,7 @@ class TranscriptionDAO(DAO[Transcription]):
             ":extract_speech",
             task.transcription_options.extract_speech
         )
+        query.bindValue(":gigaam_short_segments", task.transcription_options.gigaam_short_segments)
         query.bindValue(":name", None)  # name is not available in FileTranscriptionTask
         query.bindValue(":notes", None)  # notes is not available in FileTranscriptionTask
         if not query.exec():
@@ -139,6 +142,7 @@ class TranscriptionDAO(DAO[Transcription]):
                 hugging_face_model_id,
                 word_level_timings,
                 extract_speech,
+                gigaam_short_segments,
                 name,
                 notes
             ) VALUES (
@@ -157,6 +161,7 @@ class TranscriptionDAO(DAO[Transcription]):
                 :hugging_face_model_id,
                 :word_level_timings,
                 :extract_speech,
+                :gigaam_short_segments,
                 :name,
                 :notes
             )

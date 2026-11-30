@@ -621,6 +621,14 @@ msgid "Word-level timings"
 msgstr "Тайминги на уровне слов"
 
 #: buzz/widgets/transcriber/file_transcription_form_widget.py
+msgid "Short segments"
+msgstr "Короткие сегменты"
+
+#: buzz/widgets/transcriber/file_transcription_form_widget.py
+msgid "Splits audio into shorter segments before recognition. May help with frequent language switches and can change the recognized text."
+msgstr "Перед распознаванием делит аудио на более короткие сегменты. Это может помочь при частой смене языка и изменить распознанный текст."
+
+#: buzz/widgets/transcriber/file_transcription_form_widget.py
 msgid "Extract speech"
 msgstr "Извлечь речь"
 

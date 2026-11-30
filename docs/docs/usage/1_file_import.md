@@ -23,7 +23,11 @@ supported languages. GigaAM supports TXT, SRT and VTT export. Segment times
 are approximate. When speakers switch languages without a pause, check the
 transcript against the recording.
 
-For shorter subtitles, open the transcript and choose **Resize**. Leave
+For dense multilingual speech, try **Short segments** before clicking **Run**.
+This option is off by default. When enabled, GigaAM splits audio into shorter
+segments before recognition, which can change the recognized text.
+
+To resize subtitles after transcription, open the transcript and choose **Resize**. Leave
 **Create new transcript** checked to keep the original, set the desired
 subtitle length, then click **Resize**. Check the new cue boundaries during
 playback before exporting SRT or VTT.

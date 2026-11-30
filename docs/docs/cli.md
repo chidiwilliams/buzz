@@ -62,6 +62,8 @@ Options:
                                  empty to detect language.
   -p, --prompt <prompt>          Initial prompt.
   -w, --word-timestamps          Generate word-level timestamps.
+  --gigaam-short-segments       Split audio before recognition. Use only with
+                                 --model-type gigaam-multilingual-v2. Off by default.
   -e, --extract-speech           Extract speech from audio before transcribing.
   --identify-speakers            Identify speakers in the audio. Cli option available since version 1.4.6.
   --speaker-count <count>        Number of speakers in the audio. Implies
@@ -108,6 +110,9 @@ buzz add --model-type whispercpp --model-size small --srt --vtt presentation.mp4
 
 # Transcribe a Tatar recording on the CPU with GigaAM
 buzz add --model-type gigaam-multilingual-v2 --language tt --srt recording.mp3
+
+# Try shorter recognition segments for dense multilingual speech with GigaAM
+buzz add --model-type gigaam-multilingual-v2 --gigaam-short-segments --srt discussion.mp4
 
 # Transcribe an interview and label each speaker in the transcript.
 # Speaker identification options available since version 1.4.6

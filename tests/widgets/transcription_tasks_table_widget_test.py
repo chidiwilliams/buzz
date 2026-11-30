@@ -112,7 +112,8 @@ def db():
         "word_level_timings BOOLEAN DEFAULT FALSE,"  # 18
         "extract_speech BOOLEAN DEFAULT FALSE,"  # 19
         "name TEXT,"  # 20
-        "notes TEXT"  # 21
+        "notes TEXT,"  # 21
+        "gigaam_short_segments BOOLEAN DEFAULT FALSE"
         ")"
     )
     query.exec(

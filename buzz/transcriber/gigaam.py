@@ -21,6 +21,8 @@ from buzz.whisper_audio import SAMPLE_RATE
 
 _MAX_SAMPLES = 30 * SAMPLE_RATE
 _FRAME_SAMPLES = SAMPLE_RATE // 50  # 20 ms for pause detection
+_CUE_MAX_FRAMES = 14 * 50
+_CUE_MIN_FRAMES = 6 * 50
 
 
 def _onnx_session(ort, path: Path):
@@ -199,6 +201,25 @@ def _audio_chunks(
             start, pending = position, block
 
 
+def _subtitle_chunks(
+    chunks: Iterator[tuple[int, np.ndarray, np.ndarray]],
+) -> Iterator[tuple[int, np.ndarray, np.ndarray]]:
+    """Split long cues within each stock window, without shifting the next window."""
+    for start, clip, power in chunks:
+        while clip.size > _CUE_MAX_FRAMES * _FRAME_SAMPLES:
+            # Leave at least 6 seconds on each side of the quietest 140 ms window.
+            first = _CUE_MIN_FRAMES
+            last = min(_CUE_MAX_FRAMES, len(power) - first)
+            smoothed = np.convolve(power[first - 3 : last + 4], np.ones(7), mode="valid")
+            boundary = last - int(np.argmin(smoothed[::-1]))
+            cut = boundary * _FRAME_SAMPLES
+            yield start, clip[:cut], power[:boundary]
+            start += cut
+            clip = clip[cut:]
+            power = power[boundary:]
+        yield start, clip, power
+
+
 def _segment_bounds(
     start: int, clip: np.ndarray, power: np.ndarray
 ) -> tuple[int, int]:
@@ -236,7 +257,7 @@ def _estimated_samples(media, stream) -> int:
     return (media.duration or 0) * SAMPLE_RATE // av.time_base
 
 
-def _transcribe_audio(path, model, progress_callback) -> list[Segment]:
+def _transcribe_audio(path, model, progress_callback, *, short_segments=False) -> list[Segment]:
     segments = []
     progress = 0
     with av.open(path, metadata_errors="ignore") as media:
@@ -244,7 +265,10 @@ def _transcribe_audio(path, model, progress_callback) -> list[Segment]:
         if stream is None:
             raise ValueError("No audio streams found.")
         estimated_samples = _estimated_samples(media, stream)
-        for start, clip, power in _audio_chunks(_pcm_blocks(media, stream)):
+        chunks = _audio_chunks(_pcm_blocks(media, stream))
+        if short_segments:
+            chunks = _subtitle_chunks(chunks)
+        for start, clip, power in chunks:
             segment = _transcribe_chunk(model, start, clip, power)
             if segment is not None:
                 segments.append(segment)
@@ -265,6 +289,9 @@ def transcribe_gigaam(
         raise ValueError("GigaAM requires an audio file.")
     progress_callback(0)
     model = _MultilingualRNNT(Path(task.model_path), task.transcription_options.language)
-    segments = _transcribe_audio(task.file_path, model, progress_callback)
+    segments = _transcribe_audio(
+        task.file_path, model, progress_callback,
+        short_segments=task.transcription_options.gigaam_short_segments,
+    )
     progress_callback(100)
     return segments
