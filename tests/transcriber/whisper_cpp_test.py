@@ -352,6 +352,56 @@ class TestWhisperCpp:
         assert segments[1].start == 200
         assert segments[1].end == 400
 
+    def test_transcribe_word_level_timestamps_uses_detected_language(self):
+        """With language detection, the language whisper-cli detected decides
+        how tokens are grouped, as "auto" is not a non-space language."""
+        mock_json_data = {
+            "result": {"language": "zh"},
+            "transcription": [
+                {
+                    "offsets": {"from": 0, "to": 1310},
+                    "text": "",
+                    "tokens": [
+                        {"text": "[_BEG_]", "offsets": {"from": 0, "to": 0}},
+                        {"text": "今天", "offsets": {"from": 210, "to": 500}},
+                        {"text": "天", "offsets": {"from": 500, "to": 730}},
+                        {"text": "氣", "offsets": {"from": 760, "to": 1000}},
+                        {"text": "很好", "offsets": {"from": 1000, "to": 1310}},
+                    ],
+                }
+            ],
+        }
+        json_bytes = json.dumps(mock_json_data, ensure_ascii=False).encode("utf-8")
+
+        transcription_options = TranscriptionOptions(
+            language=None,
+            task=Task.TRANSCRIBE,
+            word_level_timings=True,
+            model=TranscriptionModel(
+                model_type=ModelType.WHISPER_CPP,
+                whisper_model_size=WhisperModelSize.TINY,
+            ),
+        )
+
+        task = FileTranscriptionTask(
+            transcription_options=transcription_options,
+            file_transcription_options=FileTranscriptionOptions(),
+            model_path="/fake/model/path",
+            file_path="/fake/audio.wav",
+        )
+
+        mock_process = MagicMock()
+        mock_process.stderr.readline.side_effect = [""]
+        mock_process.wait.return_value = None
+        mock_process.returncode = 0
+
+        with patch("buzz.transcriber.whisper_cpp.subprocess.Popen", return_value=mock_process):
+            with patch("buzz.transcriber.whisper_cpp.os.path.exists", return_value=False):
+                with patch("builtins.open", mock_open(read_data=json_bytes.decode("latin-1"))):
+                    segments = WhisperCpp.transcribe(task=task)
+
+        assert [segment.text for segment in segments] == ["今", "天", "天", "氣", "很", "好"]
+
     def test_transcribe_chinese_mixed_complete_and_split_chars(self):
         """Test a mix of complete and split Chinese characters."""
         # 大家好 - "Hello everyone"

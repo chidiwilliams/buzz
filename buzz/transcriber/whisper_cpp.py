@@ -526,6 +526,8 @@ class WhisperCpp:
                 task.uid, metadata_cache.WHISPER_CPP, f"{file_to_process}.json"
             )
             if task.transcription_options.word_level_timings:
+                if language == "auto":
+                    language = result.get("result", {}).get("language", language)
                 segments = WhisperCpp._parse_word_level_timings(
                     result, language, vad_enabled
                 )
