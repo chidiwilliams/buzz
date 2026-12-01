@@ -166,3 +166,29 @@ class TestOpenAIWhisperAPIMetadata:
         assert saved["language"] == "french"
         assert saved["segments"][0]["no_speech_prob"] == 0.03
         assert saved["segments"][0]["avg_logprob"] == -0.21
+
+
+class TestOpenAIWhisperAPITimestamps:
+    def test_rounds_segment_times_to_nearest_millisecond(self, tmp_path):
+        file_path = str(tmp_path / "chunk.mp3")
+        open(file_path, "wb").close()
+        task = FileTranscriptionTask(
+            file_path=file_path,
+            transcription_options=TranscriptionOptions(openai_access_token="key"),
+            file_transcription_options=FileTranscriptionOptions(file_paths=[file_path]),
+            model_path="",
+        )
+        response = Transcription(
+            text="Hello",
+            segments=[{"start": 2.01, "end": 4.35, "text": "Hello"}],
+        )
+
+        with patch(
+            "buzz.transcriber.openai_whisper_api_file_transcriber.OpenAI"
+        ) as mock_openai:
+            mock_openai.return_value.audio.transcriptions.create.return_value = response
+            transcriber = OpenAIWhisperAPIFileTranscriber(task=task)
+            segments = transcriber.get_segments_for_file(file_path)
+
+        assert segments[0].start == 2010
+        assert segments[0].end == 4350
