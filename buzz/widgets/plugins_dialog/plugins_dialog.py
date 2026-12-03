@@ -205,7 +205,45 @@ class PluginsDialog(QDialog):
     def on_item_changed(self, item: QListWidgetItem):
         plugin_id = item.data(Qt.ItemDataRole.UserRole)
         enabled = item.checkState() == Qt.CheckState.Checked
-        self.plugin_manager.set_enabled(plugin_id, enabled)
+        if not (enabled and self.plugin_manager.needs_dependency_install(plugin_id)):
+            self.plugin_manager.set_enabled(plugin_id, enabled)
+            return
+
+        # Enabling installs the plugin's pip dependencies, which can take a
+        # while: run it off the UI thread behind a modal progress dialog.
+        self._show_progress()
+        runnable = FnRunnable(
+            lambda: self.plugin_manager.set_enabled(plugin_id, True)
+        )
+        runnable.signals.finished.connect(self._close_progress)
+        runnable.signals.error.connect(
+            lambda error: self.on_enable_error(plugin_id, error)
+        )
+        QThreadPool.globalInstance().start(runnable)
+
+    def on_enable_error(self, plugin_id: str, error: str):
+        self._close_progress()
+        logging.error("Failed to enable plugin '%s': %s", plugin_id, error)
+        # The plugin stays disabled; reflect that in the list.
+        self.refresh()
+        QMessageBox.warning(
+            self,
+            _("Plugins"),
+            _("Could not install the plugin:\n{}").format(error),
+        )
+
+    def _show_progress(self):
+        self._progress = QProgressDialog(
+            _("Installing plugin..."), "", 0, 0, self
+        )
+        self._progress.setWindowModality(Qt.WindowModality.WindowModal)
+        self._progress.setCancelButton(None)
+        self._progress.show()
+
+    def _close_progress(self):
+        if self._progress is not None:
+            self._progress.close()
+            self._progress = None
 
     def on_move(self, direction: int):
         plugin_id = self._current_plugin_id()
@@ -263,12 +301,7 @@ class PluginsDialog(QDialog):
         if not url:
             return
 
-        self._progress = QProgressDialog(
-            _("Installing plugin..."), "", 0, 0, self
-        )
-        self._progress.setWindowModality(Qt.WindowModality.WindowModal)
-        self._progress.setCancelButton(None)
-        self._progress.show()
+        self._show_progress()
 
         runnable = FnRunnable(lambda: self.plugin_manager.add_from_url(url))
         runnable.signals.finished.connect(self.on_add_finished)
@@ -276,15 +309,11 @@ class PluginsDialog(QDialog):
         QThreadPool.globalInstance().start(runnable)
 
     def on_add_finished(self):
-        if self._progress is not None:
-            self._progress.close()
-            self._progress = None
+        self._close_progress()
         self.refresh()
 
     def on_add_error(self, error: str):
-        if self._progress is not None:
-            self._progress.close()
-            self._progress = None
+        self._close_progress()
         logging.error("Failed to add plugin: %s", error)
         QMessageBox.warning(
             self,
