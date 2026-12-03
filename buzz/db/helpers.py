@@ -73,8 +73,10 @@ def copy_transcriptions_from_json_to_sqlite(conn: Connection):
                         ),
                     ),
                 )
-        # os.remove(cache.tasks_list_file_path)
         conn.commit()
+        # The cached tasks have no uid, so importing them again on the next
+        # start would add every one of them a second time
+        os.remove(cache.tasks_list_file_path)
 
 
 def run_sqlite_migrations(db: Connection):
