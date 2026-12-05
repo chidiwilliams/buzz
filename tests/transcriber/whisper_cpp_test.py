@@ -402,6 +402,79 @@ class TestWhisperCpp:
 
         assert [segment.text for segment in segments] == ["今", "天", "天", "氣", "很", "好"]
 
+    @pytest.mark.parametrize("language", [None, "zh"])
+    def test_translate_word_level_timestamps_keeps_english_words(self, language):
+        """whisper-cli reports the source language even when translating, but
+        the translated text is English, so tokens are grouped into words."""
+        mock_json_data = {
+            "result": {"language": "zh"},
+            "transcription": [
+                {
+                    "offsets": {"from": 0, "to": 1000},
+                    "text": " The weather is nice.",
+                    "tokens": [
+                        {"text": "[_BEG_]", "offsets": {"from": 0, "to": 0}},
+                        {"text": " The", "offsets": {"from": 0, "to": 200}},
+                        {"text": " weather", "offsets": {"from": 200, "to": 500}},
+                        {"text": " is", "offsets": {"from": 500, "to": 700}},
+                        {"text": " nice", "offsets": {"from": 700, "to": 900}},
+                        {"text": ".", "offsets": {"from": 900, "to": 1000}},
+                    ],
+                }
+            ],
+        }
+        json_bytes = json.dumps(mock_json_data).encode("utf-8")
+
+        transcription_options = TranscriptionOptions(
+            language=language,
+            task=Task.TRANSLATE,
+            word_level_timings=True,
+            model=TranscriptionModel(
+                model_type=ModelType.WHISPER_CPP,
+                whisper_model_size=WhisperModelSize.TINY,
+            ),
+        )
+
+        task = FileTranscriptionTask(
+            transcription_options=transcription_options,
+            file_transcription_options=FileTranscriptionOptions(),
+            model_path="/fake/model/path",
+            file_path="/fake/audio.wav",
+        )
+
+        mock_process = MagicMock()
+        mock_process.stderr.readline.side_effect = [""]
+        mock_process.wait.return_value = None
+        mock_process.returncode = 0
+
+        with patch("buzz.transcriber.whisper_cpp.subprocess.Popen", return_value=mock_process):
+            with patch("buzz.transcriber.whisper_cpp.os.path.exists", return_value=False):
+                with patch("builtins.open", mock_open(read_data=json_bytes.decode("latin-1"))):
+                    segments = WhisperCpp.transcribe(task=task)
+
+        assert [segment.text for segment in segments] == ["The", "weather", "is", "nice."]
+
+    def test_cantonese_word_level_timestamps_split_into_characters(self):
+        """Cantonese is written without spaces between words, like Mandarin."""
+        result = {
+            "transcription": [
+                {
+                    "offsets": {"from": 0, "to": 1000},
+                    "text": "",
+                    "tokens": [
+                        {"text": "[_BEG_]", "offsets": {"from": 0, "to": 0}},
+                        {"text": "今日", "offsets": {"from": 0, "to": 500}},
+                        {"text": "好熱", "offsets": {"from": 500, "to": 1000}},
+                    ],
+                }
+            ],
+        }
+        result = json.loads(json.dumps(result, ensure_ascii=False).encode("utf-8").decode("latin-1"))
+
+        segments = WhisperCpp._parse_word_level_timings(result, "yue", False)
+
+        assert [segment.text for segment in segments] == ["今", "日", "好", "熱"]
+
     def test_transcribe_chinese_mixed_complete_and_split_chars(self):
         """Test a mix of complete and split Chinese characters."""
         # 大家好 - "Hello everyone"
