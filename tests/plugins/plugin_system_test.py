@@ -171,6 +171,130 @@ def test_enable_and_order(qtbot, isolated_plugins, transcription_service, plugin
         manager.remove(pid)
 
 
+DEPS_PLUGIN = (
+    VALID_PLUGIN.replace('"my_plugin"', '"deps_plugin"')
+    .replace("MyPlugin", "DepsPlugin")
+    .replace('name="My Plugin",', 'name="Deps", pip_dependencies=["somepkg>=1"],')
+)
+
+
+@pytest.fixture()
+def pip_calls(monkeypatch):
+    """Record pip installs instead of running them; set .fail to make them raise."""
+    from buzz import pip_utils
+
+    class _Recorder(list):
+        fail = False
+
+    calls = _Recorder()
+
+    def _fake_pip_install(packages, extra_args=None, progress_callback=None):
+        calls.append(list(packages))
+        if calls.fail:
+            raise RuntimeError("pip install failed with exit code 1")
+
+    monkeypatch.setattr(pip_utils, "pip_install", _fake_pip_install)
+    return calls
+
+
+def test_disabled_plugin_deps_not_installed_on_startup(
+    qtbot, isolated_plugins, transcription_service, plugin_settings, pip_calls
+):
+    plugins_dir, _deps, _secrets = isolated_plugins
+    _write_plugin(str(plugins_dir / "deps_plugin"), source=DEPS_PLUGIN)
+
+    manager = PluginManager(transcription_service, plugin_settings)
+    manager.initialize()
+
+    assert "deps_plugin" in manager.plugins
+    assert pip_calls == []
+    assert manager.needs_dependency_install("deps_plugin") is True
+
+
+def test_enabling_plugin_installs_deps_once(
+    qtbot, isolated_plugins, transcription_service, plugin_settings, pip_calls
+):
+    plugins_dir, _deps, _secrets = isolated_plugins
+    _write_plugin(str(plugins_dir / "deps_plugin"), source=DEPS_PLUGIN)
+
+    manager = PluginManager(transcription_service, plugin_settings)
+    manager.initialize()
+    manager.set_enabled("deps_plugin", True)
+
+    assert pip_calls == [["somepkg>=1"]]
+    assert manager.is_enabled("deps_plugin")
+    assert manager.needs_dependency_install("deps_plugin") is False
+
+    # Next launch: already installed, so no pip run.
+    restarted = PluginManager(transcription_service, plugin_settings)
+    restarted.initialize()
+    assert pip_calls == [["somepkg>=1"]]
+    assert restarted.is_enabled("deps_plugin")
+
+
+def test_enabling_plugin_with_failing_deps_keeps_it_disabled(
+    qtbot, isolated_plugins, transcription_service, plugin_settings, pip_calls
+):
+    plugins_dir, _deps, _secrets = isolated_plugins
+    _write_plugin(str(plugins_dir / "deps_plugin"), source=DEPS_PLUGIN)
+
+    manager = PluginManager(transcription_service, plugin_settings)
+    manager.initialize()
+    pip_calls.fail = True
+
+    with pytest.raises(RuntimeError):
+        manager.set_enabled("deps_plugin", True)
+    assert not manager.is_enabled("deps_plugin")
+
+
+def test_enabled_plugin_with_failing_deps_is_disabled_on_startup(
+    qtbot, isolated_plugins, transcription_service, plugin_settings, pip_calls
+):
+    plugins_dir, _deps, _secrets = isolated_plugins
+    _write_plugin(str(plugins_dir / "deps_plugin"), source=DEPS_PLUGIN)
+
+    # Enabled by an earlier version, but its deps are not installed for this one.
+    plugin_settings.settings.setValue("plugins/enabled/deps_plugin", True)
+    pip_calls.fail = True
+
+    manager = PluginManager(transcription_service, plugin_settings)
+    manager.initialize()
+    assert pip_calls == [["somepkg>=1"]]
+    assert not manager.is_enabled("deps_plugin")
+
+    # Not retried on the next launch.
+    restarted = PluginManager(transcription_service, plugin_settings)
+    restarted.initialize()
+    assert pip_calls == [["somepkg>=1"]]
+    assert not restarted.is_enabled("deps_plugin")
+
+
+def test_retired_bundled_plugin_is_removed(
+    qtbot, isolated_plugins, transcription_service, plugin_settings, pip_calls
+):
+    plugins_dir, _deps, _secrets = isolated_plugins
+    retired = DEPS_PLUGIN.replace('"deps_plugin"', '"deep_filter_net"')
+    _write_plugin(str(plugins_dir / "deep_filter_net"), source=retired)
+    _write_plugin(str(plugins_dir / "a"))
+
+    qsettings = plugin_settings.settings
+    qsettings.setValue("plugins/enabled/deep_filter_net", True)
+    qsettings.setValue("plugins/order", ["deep_filter_net"])
+    qsettings.setValue("plugins/config/deep_filter_net/keep_denoised_file", True)
+
+    manager = PluginManager(transcription_service, plugin_settings)
+    manager.initialize()
+
+    assert not (plugins_dir / "deep_filter_net").exists()
+    assert "deep_filter_net" not in manager.plugins
+    assert "deep_filter_net" not in manager.order
+    assert "deep_filter_net" not in manager.enabled
+    assert pip_calls == []
+    assert qsettings.value("plugins/config/deep_filter_net/keep_denoised_file") is None
+    # Other cached plugins are untouched.
+    assert "my_plugin" in manager.plugins
+
+
 def test_ai_summary_on_complete_writes_notes(monkeypatch):
     from buzz.plugins.ai_summary import plugin as ai_summary
     from buzz.plugins.base import PluginContext
@@ -419,6 +543,46 @@ def test_plugins_dialog_builds_and_wraps(qtbot):
     assert dialog.list_widget.count() == 1
     # Default size is ~50% wider than the original 560px.
     assert dialog.width() >= 800
+
+
+def test_plugins_dialog_unchecks_plugin_when_enable_fails(qtbot, monkeypatch):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtWidgets import QMessageBox
+    from buzz.widgets.plugins_dialog.plugins_dialog import PluginsDialog
+    from buzz.plugins.base import PluginMetadata
+
+    class _FakePlugin:
+        metadata = PluginMetadata(id="demo", name="Demo Plugin")
+
+    class _FakeManager:
+        order = ["demo"]
+        enabled = False
+
+        def all_plugins_in_order(self):
+            return [_FakePlugin()]
+
+        def is_enabled(self, _pid):
+            return self.enabled
+
+        def needs_dependency_install(self, _pid):
+            return True
+
+        def set_enabled(self, _pid, _enabled):
+            raise RuntimeError("pip install failed")
+
+    warnings = []
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda *args, **kwargs: warnings.append(args)
+    )
+
+    dialog = PluginsDialog(_FakeManager())
+    qtbot.addWidget(dialog)
+
+    dialog.list_widget.item(0).setCheckState(Qt.CheckState.Checked)
+
+    qtbot.waitUntil(lambda: len(warnings) == 1, timeout=5000)
+    assert dialog.list_widget.item(0).checkState() == Qt.CheckState.Unchecked
+    assert dialog._progress is None
 
 
 def test_plugin_gettext_translates(tmp_path, monkeypatch):
