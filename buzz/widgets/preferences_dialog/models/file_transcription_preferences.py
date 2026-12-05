@@ -25,12 +25,14 @@ class FileTranscriptionPreferences:
     llm_prompt: str
     llm_model: str
     output_formats: Set["OutputFormat"]
+    gigaam_short_segments: bool = False
 
     def save(self, settings: QSettings) -> None:
         settings.setValue("language", self.language)
         settings.setValue("task", self.task)
         settings.setValue("model", self.model)
         settings.setValue("word_level_timings", self.word_level_timings)
+        settings.setValue("gigaam_short_segments", self.gigaam_short_segments)
         settings.setValue("extract_speech", self.extract_speech)
         settings.setValue("initial_prompt", self.initial_prompt)
         settings.setValue("enable_llm_translation", self.enable_llm_translation)
@@ -71,6 +73,7 @@ class FileTranscriptionPreferences:
             if model.model_type.is_available()
             else TranscriptionModel.default(),
             word_level_timings=word_level_timings,
+            gigaam_short_segments=settings.value("gigaam_short_segments", False, type=bool),
             extract_speech=extract_speech,
             initial_prompt=initial_prompt,
             enable_llm_translation=enable_llm_translation,
@@ -95,6 +98,7 @@ class FileTranscriptionPreferences:
             llm_model=transcription_options.llm_model,
             llm_prompt=transcription_options.llm_prompt,
             word_level_timings=transcription_options.word_level_timings,
+            gigaam_short_segments=transcription_options.gigaam_short_segments,
             extract_speech=transcription_options.extract_speech,
             model=transcription_options.model,
             output_formats=file_transcription_options.output_formats,
@@ -115,6 +119,7 @@ class FileTranscriptionPreferences:
                 llm_model=self.llm_model,
                 llm_prompt=self.llm_prompt,
                 word_level_timings=self.word_level_timings,
+                gigaam_short_segments=self.gigaam_short_segments,
                 extract_speech=self.extract_speech,
                 model=self.model,
                 openai_access_token=openai_access_token,

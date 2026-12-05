@@ -316,6 +316,7 @@ version = "1.4.6"
 source = { editable = "." }
 dependencies = [
     { name = "accelerate" },
+    { name = "av" },
     { name = "bitsandbytes", version = "0.47.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
     { name = "bitsandbytes", version = "0.49.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
     { name = "certifi" },
@@ -353,6 +354,7 @@ dependencies = [
     { name = "pyqt6-sip" },
     { name = "pyyaml" },
     { name = "requests" },
+    { name = "sentencepiece" },
     { name = "sounddevice" },
     { name = "soundfile" },
     { name = "srt-equalizer" },
@@ -398,6 +400,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "accelerate", specifier = ">=1.14.0,<2" },
+    { name = "av", specifier = ">=16.0.1" },
     { name = "bitsandbytes", specifier = ">=0.45.0" },
     { name = "certifi", specifier = ">=2026.7.22" },
     { name = "cmake", specifier = ">=4.4.2,<5" },
@@ -435,6 +438,7 @@ requires-dist = [
     { name = "pyqt6-sip", specifier = "==13.12.0" },
     { name = "pyyaml", specifier = ">=6.0.3,<7" },
     { name = "requests", specifier = ">=2.34.2,<3" },
+    { name = "sentencepiece", specifier = ">=0.2.1" },
     { name = "sounddevice", specifier = ">=0.5.6,<0.6" },
     { name = "soundfile", specifier = ">=0.13.1,<0.14" },
     { name = "srt-equalizer", specifier = ">=0.1.10,<0.2" },

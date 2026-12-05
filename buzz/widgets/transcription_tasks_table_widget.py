@@ -6,7 +6,7 @@ from typing import Optional, List
 from uuid import UUID
 
 from PyQt6 import QtGui
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QThreadPool
 from PyQt6.QtCore import pyqtSignal, QModelIndex
 from PyQt6.QtSql import QSqlTableModel, QSqlRecord
 from PyQt6.QtGui import QKeySequence
@@ -23,8 +23,10 @@ from PyQt6.QtWidgets import (
 from buzz import metadata_cache
 from buzz.db.entity.transcription import Transcription
 from buzz.locale import _
+from buzz.model_loader import ModelType
 from buzz.settings.settings import Settings
 from buzz.transcriber.transcriber import FileTranscriptionTask, Task, TASK_LABEL_TRANSLATIONS
+from buzz.widgets.model_download_progress_dialog import ModelDownloadProgressDialog
 from buzz.widgets.record_delegate import RecordDelegate
 from buzz.widgets.transcription_record import TranscriptionRecord
 
@@ -734,7 +736,8 @@ class TranscriptionTasksTableWidget(QTableView):
 
         for transcription in restartable:
             try:
-                self.transcription_service.reset_transcription_for_restart(UUID(transcription.id))
+                if transcription.model_type != ModelType.GIGAAM.value:
+                    self.transcription_service.reset_transcription_for_restart(UUID(transcription.id))
                 self._restart_transcription_task(transcription)
             except Exception as e:
                 from PyQt6.QtWidgets import QMessageBox
@@ -753,7 +756,7 @@ class TranscriptionTasksTableWidget(QTableView):
             FileTranscriptionOptions,
             Task
         )
-        from buzz.model_loader import TranscriptionModel, ModelType
+        from buzz.model_loader import TranscriptionModel
         from buzz.transcriber.transcriber import OutputFormat
         
         # Recreate the transcription options from the database record
@@ -778,6 +781,7 @@ class TranscriptionTasksTableWidget(QTableView):
             ),
             # SQLite returns these BOOLEAN columns as 1 or 0
             word_level_timings=transcription.word_level_timings == 1,
+            gigaam_short_segments=transcription.gigaam_short_segments == 1,
             extract_speech=transcription.extract_speech == 1,
             initial_prompt="",  # Not stored in database, use default
             openai_access_token="",  # Not stored in database, use default
@@ -800,23 +804,10 @@ class TranscriptionTasksTableWidget(QTableView):
             output_formats=output_formats
         )
         
-        # Get the model path from the transcription options
-        model_path = transcription_options.model.get_local_model_path()
+        model_path = self._resolve_restart_model_path(transcription_options.model)
         if model_path is None:
-            # If model is not available locally, we need to download it
-            from buzz.model_loader import ModelDownloader
-            ModelDownloader(model=transcription_options.model).run()
-            model_path = transcription_options.model.get_local_model_path()
-        
-        if model_path is None:
-            from PyQt6.QtWidgets import QMessageBox
-            QMessageBox.warning(
-                self, 
-                _("Error"), 
-                _("Could not restart transcription: model not available and could not be downloaded.")
-            )
             return
-        
+
         # Create the new task
         task = FileTranscriptionTask(
             transcription_options=transcription_options,
@@ -837,6 +828,8 @@ class TranscriptionTasksTableWidget(QTableView):
             main_window = main_window.parent()
         
         if main_window and hasattr(main_window, 'transcriber_worker'):
+            if transcription_options.model.model_type == ModelType.GIGAAM:
+                self.transcription_service.reset_transcription_for_restart(task.uid)
             main_window.transcriber_worker.add_task(task)
         else:
             # Fallback: show error if we can't find the transcriber worker
@@ -846,3 +839,58 @@ class TranscriptionTasksTableWidget(QTableView):
                 _("Error"), 
                 _("Could not restart transcription: transcriber worker not found.")
             )
+
+    def _resolve_restart_model_path(self, model) -> Optional[str]:
+        path = model.get_local_model_path()
+        if path is not None:
+            return path
+        if model.model_type == ModelType.GIGAAM:
+            return self._download_model_for_restart(model)
+
+        from buzz.model_loader import ModelDownloader
+        from PyQt6.QtWidgets import QMessageBox
+
+        ModelDownloader(model=model).run()
+        path = model.get_local_model_path()
+        if path is None:
+            QMessageBox.warning(
+                self,
+                _("Error"),
+                _("Could not restart transcription: model not available and could not be downloaded.")
+            )
+        return path
+
+    def _download_model_for_restart(self, model) -> Optional[str]:
+        from buzz.model_loader import ModelDownloader
+
+        downloader = ModelDownloader(model=model)
+        progress = ModelDownloadProgressDialog(model_type=model.model_type, parent=self)
+        result = None
+        error = None
+        active = True
+
+        def on_finished(path: str):
+            nonlocal result
+            if active:
+                result = path
+                progress.accept()
+
+        def on_error(message: str):
+            nonlocal error
+            if active:
+                error = message
+                progress.reject()
+
+        downloader.signals.finished.connect(on_finished)
+        downloader.signals.error.connect(on_error)
+        progress.canceled.connect(downloader.cancel)
+        QThreadPool.globalInstance().start(downloader)
+        try:
+            progress.exec()
+            if error is not None:
+                raise RuntimeError(error)
+            return None if progress.wasCanceled() else result
+        finally:
+            active = False
+            downloader.cancel()
+            progress.deleteLater()

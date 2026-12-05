@@ -23,11 +23,14 @@ class ModelTypeComboBox(QComboBox):
             ]
 
         for model_type in model_types:
-            self.addItem(model_type.value)
+            self.addItem(model_type.display_name, model_type.value)
 
-        self.currentTextChanged.connect(self.on_text_changed)
+        self.currentIndexChanged.connect(self.on_index_changed)
         if default_model is not None:
-            self.setCurrentText(default_model.value)
+            index = self.findData(default_model.value)
+            if index >= 0:
+                self.setCurrentIndex(index)
 
-    def on_text_changed(self, text: str):
-        self.changed.emit(ModelType(text))
+    def on_index_changed(self, index: int):
+        if index >= 0:
+            self.changed.emit(ModelType(self.itemData(index)))

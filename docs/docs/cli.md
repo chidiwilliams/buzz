@@ -16,7 +16,8 @@ Options:
   -t, --task <task>              The task to perform. Allowed: translate,
                                  transcribe. Default: transcribe.
   -m, --model-type <model-type>  Model type. Allowed: whisper, whispercpp,
-                                 huggingface, fasterwhisper, openaiapi. Default:
+                                 huggingface, fasterwhisper, openaiapi,
+                                 gigaam-multilingual-v2. Alias: gigaam. Default:
                                  whisper.
   -s, --model-size <model-size>  Model size. Use only when --model-type is
                                  whisper, whispercpp, or fasterwhisper. Allowed:
@@ -61,6 +62,8 @@ Options:
                                  empty to detect language.
   -p, --prompt <prompt>          Initial prompt.
   -w, --word-timestamps          Generate word-level timestamps.
+  --gigaam-short-segments       Split audio before recognition. Use only with
+                                 --model-type gigaam-multilingual-v2. Off by default.
   -e, --extract-speech           Extract speech from audio before transcribing.
   --identify-speakers            Identify speakers in the audio. Cli option available since version 1.4.6.
   --speaker-count <count>        Number of speakers in the audio. Implies
@@ -104,6 +107,12 @@ buzz add --task translate --language fr --model-type openaiapi meeting-fr.mp3
 
 # Transcribe a video with the Whisper.cpp "small" model, exporting SRT and VTT subtitles
 buzz add --model-type whispercpp --model-size small --srt --vtt presentation.mp4
+
+# Transcribe a Tatar recording on the CPU with GigaAM
+buzz add --model-type gigaam-multilingual-v2 --language tt --srt recording.mp3
+
+# Try shorter recognition segments for dense multilingual speech with GigaAM
+buzz add --model-type gigaam-multilingual-v2 --gigaam-short-segments --srt discussion.mp4
 
 # Transcribe an interview and label each speaker in the transcript.
 # Speaker identification options available since version 1.4.6

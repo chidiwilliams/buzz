@@ -17,6 +17,22 @@ To contribute a new language translation to Buzz:
 3. Run `make translation_mo` to compile the translations, then test your changes.
 4. Create a new pull request with your changes.
 
+## Updating GigaAM file models
+
+**GigaAM Multilingual-v2** has a public CLI name, `gigaam-multilingual-v2`, and a
+compatible alias, `gigaam`. Saved tasks and preferences use the identifier
+`GigaAM`. All three refer to Multilingual-v2. Give another model, such as a
+RU/EN CTC model, its own identifier, CLI name and display name so that restarting
+a saved job still selects the model the user chose.
+
+For a compatible update of Multilingual-v2, change the pinned snapshot revision,
+file hashes and download size in [gigaam_model.py](buzz/gigaam_model.py). Each
+revision has its own cache directory. Check the snapshot's audio format, model
+inputs, tokenizer and supported languages against the [file decoder](buzz/transcriber/gigaam.py)
+and the [language selector](buzz/transcriber/transcriber.py). Exercise a fresh
+download and an offline restart from history, then compare text and subtitle
+times on the same file, including its final utterance.
+
 ## Troubleshooting
 
 If you encounter any issues, please open an issue on the Buzz GitHub repository. Here are a few tips to gather data about the issue, so it is easier for us to fix.

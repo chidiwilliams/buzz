@@ -17,6 +17,7 @@ from buzz.transcriber.transcriber import (
     FileTranscriptionTask,
     FileTranscriptionOptions,
     TranscriptionOptions,
+    GIGAAM_LANGUAGES,
     LANGUAGES,
     OutputFormat,
 )
@@ -34,6 +35,13 @@ class CommandLineModelType(enum.Enum):
     HUGGING_FACE = "huggingface"
     FASTER_WHISPER = "fasterwhisper"
     OPEN_AI_WHISPER_API = "openaiapi"
+    GIGAAM = "gigaam-multilingual-v2"
+
+    @classmethod
+    def _missing_(cls, value):
+        if value == "gigaam":
+            return cls.GIGAAM
+        return None
 
 
 class CommandLineDiarizer(enum.Enum):
@@ -66,7 +74,7 @@ def _add_command_options(parser: QCommandLineParser):
     )
     model_type_option = QCommandLineOption(
         ["m", "model-type"],
-        f"Model type. Allowed: {join_values(CommandLineModelType)}. Default: {CommandLineModelType.WHISPER.value}.",
+        f"Model type. Allowed: {join_values(CommandLineModelType)}. The alias gigaam selects {CommandLineModelType.GIGAAM.value}. Default: {CommandLineModelType.WHISPER.value}.",
         "model-type",
         CommandLineModelType.WHISPER.value,
     )
@@ -89,7 +97,7 @@ def _add_command_options(parser: QCommandLineParser):
     )
     language_option = QCommandLineOption(
         ["l", "language"],
-        f'Language code. Allowed: {", ".join(sorted([k + " (" + LANGUAGES[k].title() + ")" for k in LANGUAGES]))}. Leave empty to detect language.',
+        f'Language code. Allowed: {", ".join(sorted([k + " (" + LANGUAGES[k].title() + ")" for k in LANGUAGES]))}. Leave empty to detect language. GigaAM also accepts ky (Kyrgyz) and auto.',
         "code",
         "",
     )
@@ -98,6 +106,10 @@ def _add_command_options(parser: QCommandLineParser):
     )
     word_timestamp_option = QCommandLineOption(
         ["w", "word-timestamps"], "Generate word-level timestamps."
+    )
+    gigaam_short_segments_option = QCommandLineOption(
+        "gigaam-short-segments",
+        f"Split audio into shorter segments before recognition. Use only with --model-type {CommandLineModelType.GIGAAM.value}.",
     )
     extract_speech_option = QCommandLineOption(
         ["e", "extract-speech"], "Extract speech from audio before transcribing."
@@ -139,6 +151,7 @@ def _add_command_options(parser: QCommandLineParser):
             language_option,
             initial_prompt_option,
             word_timestamp_option,
+            gigaam_short_segments_option,
             extract_speech_option,
             identify_speakers_option,
             speaker_count_option,
@@ -161,6 +174,7 @@ def _add_command_options(parser: QCommandLineParser):
         "language": language_option,
         "initial_prompt": initial_prompt_option,
         "word_timestamps": word_timestamp_option,
+        "gigaam_short_segments": gigaam_short_segments_option,
         "extract_speech": extract_speech_option,
         "identify_speakers": identify_speakers_option,
         "speaker_count": speaker_count_option,
@@ -243,6 +257,26 @@ def _process_add_output_formats(parser, opts) -> typing.Set[OutputFormat]:
     return output_formats
 
 
+def _transcription_language(parser, opts, model_type, task) -> str | None:
+    language = parser.value(opts["language"]) or None
+    if model_type != CommandLineModelType.GIGAAM:
+        if parser.isSet(opts["gigaam_short_segments"]):
+            raise CommandLineError(f"--gigaam-short-segments requires --model-type {CommandLineModelType.GIGAAM.value}")
+        if language is not None and language not in LANGUAGES:
+            raise CommandLineError("Invalid language option")
+        return language
+
+    if task != Task.TRANSCRIBE or parser.isSet(opts["word_timestamps"]):
+        raise CommandLineError("GigaAM supports transcription with segment-level timings only")
+    if parser.isSet(opts["initial_prompt"]):
+        raise CommandLineError("GigaAM does not support an initial prompt")
+    if language in (None, "auto"):
+        return None
+    if language not in GIGAAM_LANGUAGES:
+        raise CommandLineError(f"GigaAM does not support language '{language}'")
+    return language
+
+
 def _handle_add_command(app: Application, parser: QCommandLineParser):
     parser.clearPositionalArguments()
     parser.addPositionalArgument("files", "Input file paths", "[file file file...]")
@@ -260,18 +294,14 @@ def _handle_add_command(app: Application, parser: QCommandLineParser):
     model_type = parse_enum_option(opts["model_type"], parser, CommandLineModelType)
     model_size = parse_enum_option(opts["model_size"], parser, WhisperModelSize)
 
+    language = _transcription_language(parser, opts, model_type, task)
+
     model_path, model = _resolve_model(
         model_type,
         model_size,
         parser.value(opts["hugging_face_model_id"]),
         parser.value(opts["custom_model_id"]),
     )
-
-    language = parser.value(opts["language"])
-    if language == "":
-        language = None
-    elif LANGUAGES.get(language) is None:
-        raise CommandLineError("Invalid language option")
 
     output_formats = _process_add_output_formats(parser, opts)
 
@@ -287,6 +317,7 @@ def _handle_add_command(app: Application, parser: QCommandLineParser):
         language=language,
         initial_prompt=parser.value(opts["initial_prompt"]),
         word_level_timings=parser.isSet(opts["word_timestamps"]),
+        gigaam_short_segments=parser.isSet(opts["gigaam_short_segments"]),
         extract_speech=parser.isSet(opts["extract_speech"]),
         openai_access_token=openai_access_token,
     )
