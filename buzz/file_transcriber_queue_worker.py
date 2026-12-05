@@ -524,15 +524,12 @@ class FileTranscriberQueueWorker(QObject):
         return True
 
     def _create_transcriber(self):
-        # Imported here rather than at module level: they pull in openai, torch and
-        # transformers, which would otherwise add seconds to app startup.
-        from buzz.transcriber.openai_whisper_api_file_transcriber import (
-            OpenAIWhisperAPIFileTranscriber,
-        )
-        from buzz.transcriber.whisper_file_transcriber import WhisperFileTranscriber
-
         model_type = self.current.task.transcription_options.model.model_type
         if model_type == ModelType.OPEN_AI_WHISPER_API:
+            from buzz.transcriber.openai_whisper_api_file_transcriber import (
+                OpenAIWhisperAPIFileTranscriber,
+            )
+
             self.current.transcriber = OpenAIWhisperAPIFileTranscriber(
                 task=self.current.task
             )
@@ -541,7 +538,10 @@ class FileTranscriberQueueWorker(QObject):
             or model_type == ModelType.HUGGING_FACE
             or model_type == ModelType.WHISPER
             or model_type == ModelType.FASTER_WHISPER
+            or model_type == ModelType.GIGAAM
         ):
+            from buzz.transcriber.whisper_file_transcriber import WhisperFileTranscriber
+
             self.current.transcriber = WhisperFileTranscriber(task=self.current.task)
         else:
             raise Exception(f"Unknown model type: {model_type}")

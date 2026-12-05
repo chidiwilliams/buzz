@@ -59,8 +59,8 @@ class AdvancedSettingsDialog(QDialog):
 
     def _setup_transcription_section(self, layout: QFormLayout):
         transcription_settings_title = _("Speech recognition settings")
-        transcription_settings_title_label = QLabel(f"<h4>{transcription_settings_title}</h4>", self)
-        layout.addRow("", transcription_settings_title_label)
+        self.transcription_settings_title_label = QLabel(f"<h4>{transcription_settings_title}</h4>", self)
+        layout.addRow("", self.transcription_settings_title_label)
 
         self.initial_prompt_text_edit = InitialPromptTextEdit(
             self.transcription_options.initial_prompt,
@@ -72,6 +72,12 @@ class AdvancedSettingsDialog(QDialog):
         )
 
         layout.addRow(_("Initial Prompt:"), self.initial_prompt_text_edit)
+
+    def set_initial_prompt_visible(self, visible: bool) -> None:
+        layout = self.layout()
+        layout.setRowVisible(self.transcription_settings_title_label, visible)
+        layout.setRowVisible(self.initial_prompt_text_edit, visible)
+        self.initial_prompt_text_edit.setEnabled(visible)
 
     def _setup_translation_section(self, layout: QFormLayout):
         translation_settings_title = _("Translation settings")

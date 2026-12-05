@@ -4,13 +4,11 @@ import logging
 import multiprocessing
 import re
 import os
+import platform
 import sys
 
 # Preload CUDA libraries before importing torch - required for subprocess contexts
 from buzz import cuda_setup  # noqa: F401
-
-import torch
-import platform
 
 from buzz.transcriber.cuda_device import cuda_works
 from platformdirs import user_cache_dir
@@ -24,16 +22,10 @@ from PyQt6.QtCore import QObject
 from buzz import metadata_cache, whisper_audio
 from buzz.conn import pipe_stderr
 from buzz.model_loader import ModelType, map_language_to_mms
-from buzz.transformers_whisper import TransformersTranscriber
 from buzz.transcriber.file_transcriber import FileTranscriber
 from buzz.transcriber.transcriber import FileTranscriptionTask, Segment, Task, DEFAULT_WHISPER_TEMPERATURE
-from buzz.transcriber.whisper_cpp import WhisperCpp
 
 import av
-import faster_whisper
-import whisper
-import stable_whisper
-from stable_whisper import WhisperResult
 
 PROGRESS_REGEX = re.compile(r"\d+(\.\d+)?%")
 
@@ -111,6 +103,7 @@ class WhisperFileTranscriber(FileTranscriber):
     ) -> None:
         super().__init__(task, parent)
         self.segments = []
+        self.received_segments = False
         self.started_process = False
         self.stopped = False
         self.recv_pipe = None
@@ -129,8 +122,12 @@ class WhisperFileTranscriber(FileTranscriber):
             "Starting whisper file transcription, task = %s", self.transcription_task
         )
 
-        if torch.cuda.is_available():
-            logging.debug(f"CUDA version detected: {torch.version.cuda}")
+        is_gigaam = self.transcription_task.transcription_options.model.model_type == ModelType.GIGAAM
+        if not is_gigaam:
+            import torch
+
+            if torch.cuda.is_available():
+                logging.debug(f"CUDA version detected: {torch.version.cuda}")
 
         self.recv_pipe, self.send_pipe = multiprocessing.Pipe(duplex=False)
 
@@ -166,18 +163,18 @@ class WhisperFileTranscriber(FileTranscriber):
         except OSError:
             pass
 
-        # Close the receive pipe to unblock the read_line thread
+        # The last message can still be queued when the child exits. Drain
+        # the receive end before closing it, so a valid result is not lost.
+        if self.read_line_thread and self.read_line_thread.is_alive():
+            self.read_line_thread.join(timeout=3)
+            if self.read_line_thread.is_alive():
+                logging.warning("Read line thread didn't terminate gracefully in transcribe()")
+
         try:
             if self.recv_pipe and not self.recv_pipe.closed:
                 self.recv_pipe.close()
         except OSError:
             pass
-
-        # Join read_line_thread with timeout to prevent hanging
-        if self.read_line_thread and self.read_line_thread.is_alive():
-            self.read_line_thread.join(timeout=3)
-            if self.read_line_thread.is_alive():
-                logging.warning("Read line thread didn't terminate gracefully in transcribe()")
 
         self.started_process = False
 
@@ -189,13 +186,16 @@ class WhisperFileTranscriber(FileTranscriber):
             len(self.segments),
         )
 
+        if is_gigaam and self.stopped:
+            raise Exception("Transcription was canceled")
+
         if self.current_process.exitcode != 0:
             # Check if the process was terminated (likely due to cancellation).
             # ``multiprocessing`` reports a process killed by a signal as the
             # negated signal number (-15 for SIGTERM, sent when the user stops
             # the transcription or closes the app), while shell-style exit codes
             # 124-143 report the same thing as 128 + signal number.
-            if (
+            if not is_gigaam and (
                 self.current_process.exitcode < 0
                 or self.current_process.exitcode in [124, 125, 126, 127, 128, 130, 137, 143]
             ):
@@ -207,6 +207,8 @@ class WhisperFileTranscriber(FileTranscriber):
                 logging.error("Whisper process failed (exit code: %s): %s", self.current_process.exitcode, error)
                 raise Exception(error)
 
+        if is_gigaam and not self.received_segments:
+            raise RuntimeError("GigaAM worker returned no result")
         return self.segments
 
     @classmethod
@@ -261,6 +263,16 @@ class WhisperFileTranscriber(FileTranscriber):
                     segments = cls.transcribe_faster_whisper(task)
                 elif task.transcription_options.model.model_type == ModelType.WHISPER:
                     segments = cls.transcribe_openai_whisper(task)
+                elif task.transcription_options.model.model_type == ModelType.GIGAAM:
+                    from buzz.transcriber.gigaam import transcribe_gigaam
+
+                    if not task.model_path:
+                        raise FileNotFoundError(
+                            "GigaAM model is unavailable. Download it in Preferences → Models."
+                        )
+                    segments = transcribe_gigaam(
+                        task, lambda percent: stderr_conn.send(f"{percent}%")
+                    )
                 else:
                     raise Exception(
                         f"Invalid model type: {task.transcription_options.model.model_type}"
@@ -277,6 +289,8 @@ class WhisperFileTranscriber(FileTranscriber):
 
     @classmethod
     def transcribe_whisper_cpp(cls, task: FileTranscriptionTask) -> List[Segment]:
+        from buzz.transcriber.whisper_cpp import WhisperCpp
+
         return WhisperCpp.transcribe(task)
 
     @classmethod
@@ -286,6 +300,8 @@ class WhisperFileTranscriber(FileTranscriber):
                 "Hugging Face model is not available locally. "
                 "The model download did not complete, try downloading it again."
             )
+
+        from buzz.transformers_whisper import TransformersTranscriber
 
         model = TransformersTranscriber(task.model_path)
 
@@ -333,6 +349,9 @@ class WhisperFileTranscriber(FileTranscriber):
                 "Faster Whisper model is not available locally. "
                 "Check BUZZ_MODEL_ROOT and download the model into that cache first."
             )
+
+        import faster_whisper
+        import torch
 
         model_root_dir = user_cache_dir("Buzz")
         model_root_dir = os.path.join(model_root_dir, "models")
@@ -415,6 +434,9 @@ class WhisperFileTranscriber(FileTranscriber):
 
     @classmethod
     def transcribe_openai_whisper(cls, task: FileTranscriptionTask) -> List[Segment]:
+        import torch
+        import whisper
+
         force_cpu = os.getenv("BUZZ_FORCE_CPU", "false")
         if force_cpu != "false":
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
@@ -437,8 +459,10 @@ class WhisperFileTranscriber(FileTranscriber):
             torch.load = original_torch_load
 
         if task.transcription_options.word_level_timings:
+            import stable_whisper
+
             stable_whisper.modify_model(model)
-            result: WhisperResult = model.transcribe(
+            result = model.transcribe(
                 audio=whisper_audio.load_audio(task.file_path),
                 language=task.transcription_options.language,
                 task=task.transcription_options.task.value,
@@ -555,6 +579,7 @@ class WhisperFileTranscriber(FileTranscriber):
                     for segment in segments_dict
                 ]
                 self.segments = segments
+                self.received_segments = True
             elif line.startswith("error = "):
                 self.error_message = line[8:]
             else:
