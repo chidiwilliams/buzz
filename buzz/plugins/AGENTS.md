@@ -14,7 +14,8 @@ one subclass of `BuzzPlugin`. Plugins can:
 - React when the user **closes the transcription viewer**, e.g. to export a
   transcript they edited.
 - Run **custom code** and import parts of Buzz.
-- Declare **pip dependencies** that get installed into the user cache on load.
+- Declare **pip dependencies** that get installed into the user cache when the
+  plugin is enabled.
 - Expose **configuration** fields (text, multi-line text, checkbox, password)
   shown in a generated settings dialog.
 - Provide **localized** names/descriptions/labels.
@@ -331,9 +332,13 @@ values from `context.config[field.key]` in your hooks.
 
 ## Dependencies
 
-List pip requirements in `metadata.pip_dependencies`. On first load the manager
-installs them into the shared `plugins_deps` cache folder (tracked so they are
-not reinstalled unnecessarily). Prefer packages already bundled with Buzz (e.g.
+List pip requirements in `metadata.pip_dependencies`. The manager installs them
+into the shared `plugins_deps` cache folder (tracked so they are not reinstalled
+unnecessarily) only for **enabled** plugins: when the user enables the plugin
+(or adds it by URL), and on startup for enabled plugins whose dependencies are
+not installed yet. Disabled plugins never trigger an install. If the install
+fails on startup the plugin is disabled, so it is not retried on every launch;
+re-enabling it retries the install. Prefer packages already bundled with Buzz (e.g.
 `openai`) and declare nothing when possible — dependency install can fail
 offline. See `buzz/pip_utils.py` for how pip is invoked across environments
 (frozen builds, sandboxes).
@@ -419,6 +424,10 @@ my_plugin/
 6. To ship it bundled: add the id to `loader.BUNDLED_PLUGIN_IDS` and add the
    folder to `Buzz.spec` `datas` (e.g. `("buzz/plugins/<id>", "plugins/<id>")`).
 7. Add tests under `tests/plugins/` (see `plugin_system_test.py`).
+
+To stop shipping a bundled plugin, remove its id from `BUNDLED_PLUGIN_IDS` and
+add it to `loader.RETIRED_BUNDLED_PLUGIN_IDS`, so the copy already in users'
+cache folders (and its saved settings) is removed on the next launch.
 
 ## Reference: the `ai_summary` plugin
 

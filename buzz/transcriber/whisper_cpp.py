@@ -342,7 +342,7 @@ class WhisperCpp:
         """Parse word-level timings from whisper-cli JSON output."""
         segments = []
         transcription = result.get("transcription", [])
-        non_space_languages = {"zh", "ja", "th", "lo", "km", "my"}
+        non_space_languages = {"zh", "yue", "ja", "th", "lo", "km", "my"}
         is_non_space_language = language in non_space_languages
 
         # Filter out bogus / uncommitted chunk fragments superseded by a subsequent chunk
@@ -526,8 +526,15 @@ class WhisperCpp:
                 task.uid, metadata_cache.WHISPER_CPP, f"{file_to_process}.json"
             )
             if task.transcription_options.word_level_timings:
+                parse_language = language
+                if task.transcription_options.task == Task.TRANSLATE:
+                    # Translated output is English, while whisper-cli still
+                    # reports the source language in result.language
+                    parse_language = "en"
+                elif language == "auto":
+                    parse_language = result.get("result", {}).get("language", language)
                 segments = WhisperCpp._parse_word_level_timings(
-                    result, language, vad_enabled
+                    result, parse_language, vad_enabled
                 )
             else:
                 segments = WhisperCpp._parse_segment_timings(result)

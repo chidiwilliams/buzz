@@ -49,6 +49,7 @@ class PluginManager:
         loader.ensure_deps_on_path()
         loader.copy_bundled_plugins()
         self._load_state()
+        self._remove_retired_plugins()
         for path in loader.discover_plugin_dirs():
             try:
                 plugin = loader.load_plugin_from_dir(path)
@@ -60,17 +61,39 @@ class PluginManager:
                     )
                     continue
                 self.plugins[plugin.metadata.id] = plugin
+                # Dependencies of disabled plugins are installed only when the
+                # user enables them, so they never slow down startup.
+                if not self.enabled.get(plugin.metadata.id, False):
+                    continue
                 try:
                     self._install_deps_if_needed(plugin)
                 except Exception as exc:
+                    # Disable it so a failing install is not retried (and does
+                    # not delay startup) on every launch. Re-enabling it from
+                    # the Plugins dialog retries the install.
                     logger.warning(
-                        "Dependency install failed for plugin '%s': %s",
+                        "Dependency install failed for plugin '%s', disabling it: %s",
                         plugin.metadata.id,
                         exc,
                     )
+                    self.enabled[plugin.metadata.id] = False
             except Exception as exc:
                 logger.warning("Failed to load plugin at %s: %s", path, exc)
+        # Also persists any plugins disabled above.
         self._reconcile_order()
+
+    def _remove_retired_plugins(self) -> None:
+        plugins_dir = loader.get_plugins_dir()
+        for plugin_id in loader.RETIRED_BUNDLED_PLUGIN_IDS:
+            if not os.path.isdir(os.path.join(plugins_dir, plugin_id)):
+                continue
+            logger.info("Removing retired bundled plugin '%s'", plugin_id)
+            try:
+                self.remove(plugin_id)
+            except Exception as exc:
+                logger.warning(
+                    "Failed to remove retired plugin '%s': %s", plugin_id, exc
+                )
 
     # --- ordered iteration ----------------------------------------------
     def enabled_plugins_in_order(self) -> List[BuzzPlugin]:
@@ -226,8 +249,29 @@ class PluginManager:
 
     # --- enable / order --------------------------------------------------
     def set_enabled(self, plugin_id: str, enabled: bool) -> None:
+        """Enable or disable a plugin.
+
+        Enabling installs the plugin's pip dependencies first, which may take a
+        while; call it off the UI thread when ``needs_dependency_install`` is
+        true. If the install fails the exception propagates and the plugin
+        stays disabled.
+        """
+        if enabled:
+            plugin = self.plugins.get(plugin_id)
+            if plugin is not None:
+                self._install_deps_if_needed(plugin)
         self.enabled[plugin_id] = enabled
         self._save_state()
+
+    def needs_dependency_install(self, plugin_id: str) -> bool:
+        """Return True if enabling the plugin would run a pip install."""
+        plugin = self.plugins.get(plugin_id)
+        if plugin is None:
+            return False
+        deps = list(plugin.metadata.pip_dependencies or [])
+        if not deps:
+            return False
+        return self._read_installed_marker().get(plugin_id) != sorted(deps)
 
     def is_enabled(self, plugin_id: str) -> bool:
         return self.enabled.get(plugin_id, False)
@@ -294,29 +338,33 @@ class PluginManager:
         if not deps:
             return
 
-        deps_dir = loader.get_plugins_deps_dir()
-        marker_path = os.path.join(deps_dir, _INSTALLED_DEPS_FILE)
-        installed = {}
-        if os.path.isfile(marker_path):
-            try:
-                with open(marker_path) as f:
-                    installed = json.load(f)
-            except (json.JSONDecodeError, IOError):
-                installed = {}
-
+        installed = self._read_installed_marker()
         if installed.get(plugin.metadata.id) == sorted(deps):
             return
 
         from buzz import pip_utils
 
+        deps_dir = loader.get_plugins_deps_dir()
         pip_utils.pip_install(deps, extra_args=["--target", deps_dir])
 
         installed[plugin.metadata.id] = sorted(deps)
         try:
-            with open(marker_path, "w") as f:
+            with open(os.path.join(deps_dir, _INSTALLED_DEPS_FILE), "w") as f:
                 json.dump(installed, f)
         except IOError as exc:
             logger.warning("Failed to write deps marker: %s", exc)
+
+    @staticmethod
+    def _read_installed_marker() -> dict:
+        marker_path = os.path.join(loader.get_plugins_deps_dir(), _INSTALLED_DEPS_FILE)
+        if not os.path.isfile(marker_path):
+            return {}
+        try:
+            with open(marker_path) as f:
+                installed = json.load(f)
+        except (json.JSONDecodeError, IOError):
+            return {}
+        return installed if isinstance(installed, dict) else {}
 
     # --- internals -------------------------------------------------------
     def _context(self, plugin: BuzzPlugin) -> PluginContext:
