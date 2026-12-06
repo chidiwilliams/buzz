@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: \n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 16:50+0200\n"
+"POT-Creation-Date: 2026-12-06 15:39+0200\n"
 "PO-Revision-Date: 2026-09-11 18:58+0300\n"
 "Last-Translator: Éric Duarte <contacto@ericdq.com>\n"
 "Language-Team: \n"
@@ -490,6 +490,7 @@ msgstr "Detener"
 
 # automatic translation
 #: buzz/widgets/transcriber/languages_combo_box.py
+#: buzz/widgets/transcriber/transcription_options_group_box.py
 msgid "Detect Language"
 msgstr "Detectar idioma"
 
@@ -1019,6 +1020,18 @@ msgid "Remove"
 msgstr "Eliminar"
 
 #: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid ""
+"Could not install the plugin:\n"
+"{}"
+msgstr ""
+"No se pudo instalar el complemento:\n"
+"{}"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Installing plugin..."
+msgstr "Instalando complemento..."
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
 msgid "Remove plugin"
 msgstr "Eliminar complemento"
 
@@ -1035,20 +1048,8 @@ msgid "Plugin URL (.zip):"
 msgstr "URL del complemento (.zip):"
 
 #: buzz/widgets/plugins_dialog/plugins_dialog.py
-msgid "Installing plugin..."
-msgstr "Instalando complemento..."
-
-#: buzz/widgets/plugins_dialog/plugins_dialog.py
 msgid "Add plugin failed"
 msgstr "Error al añadir el complemento"
-
-#: buzz/widgets/plugins_dialog/plugins_dialog.py
-msgid ""
-"Could not install the plugin:\n"
-"{}"
-msgstr ""
-"No se pudo instalar el complemento:\n"
-"{}"
 
 #: buzz/widgets/plugins_dialog/plugin_settings_dialog.py
 msgid "Plugin not available."
@@ -1987,6 +1988,10 @@ msgstr ""
 "Esta transcripción es demasiado larga para alinearla de una vez. Es posible "
 "que sus segmentos no tengan marcas de tiempo utilizables."
 
+#: buzz/transcriber/recording_transcriber.py
+msgid "The transcription engine failed to start."
+msgstr ""
+
 #: buzz/transcriber/recording_transcriber.py buzz/model_loader.py
 msgid "A connection error occurred"
 msgstr "Se ha producido un error de conexión"
@@ -2138,6 +2143,13 @@ msgstr "Déjalo vacío para guardar junto al archivo de origen."
 msgid "Include timestamps"
 msgstr "Incluir marcas de tiempo"
 
+#: buzz/plugins/engines.py
+#, python-brace-format
+msgid ""
+"The transcription engine is not available. Enable the plugin '{plugin}' in "
+"Help > Plugins."
+msgstr ""
+
 #: buzz/plugins/transcript_resizer/plugin.py
 msgid "Automatic Transcript Resizer"
 msgstr "Redimensionador automático de transcripciones"
@@ -2208,7 +2220,10 @@ msgid ""
 "When a transcript is changed in the transcript viewer, export it again in "
 "the formats chosen when it was transcribed, once the viewer is closed. "
 "Transcripts that were not exported are skipped."
-msgstr "Cuando se modifica una transcripción en el visor de transcripciones, se vuelve a exportar en los formatos elegidos al transcribirla, una vez cerrado el visor. Las transcripciones que no se exportaron se omiten."
+msgstr ""
+"Cuando se modifica una transcripción en el visor de transcripciones, se "
+"vuelve a exportar en los formatos elegidos al transcribirla, una vez cerrado "
+"el visor. Las transcripciones que no se exportaron se omiten."
 
 #: buzz/plugins/reexport_after_editing/plugin.py
 msgid "File name"
@@ -2219,7 +2234,11 @@ msgid ""
 "Name of the exported files, without extension. Available variables: "
 "{{ input_file_name }}, {{ task }}, {{ language }}, {{ model_type }}, "
 "{{ model_size }}, {{ date_time }}. A file with the same name is overwritten."
-msgstr "Nombre de los archivos exportados, sin extensión. Variables disponibles: {{ input_file_name }}, {{ task }}, {{ language }}, {{ model_type }}, {{ model_size }}, {{ date_time }}. Un archivo con el mismo nombre se sobrescribe."
+msgstr ""
+"Nombre de los archivos exportados, sin extensión. Variables disponibles: "
+"{{ input_file_name }}, {{ task }}, {{ language }}, {{ model_type }}, "
+"{{ model_size }}, {{ date_time }}. Un archivo con el mismo nombre se "
+"sobrescribe."
 
 #: buzz/plugins/ai_summary/plugin.py
 msgid "AI Summary"
@@ -2256,6 +2275,64 @@ msgstr "Guardar resumen en un archivo"
 #: buzz/plugins/ai_summary/plugin.py
 msgid "Output folder (for file)"
 msgstr "Carpeta de salida (para el archivo)"
+
+#: buzz/plugins/gigaam/plugin.py
+msgid ""
+"GigaAM Multilingual-v2 speech recognition on the CPU. Supports 21 languages, "
+"including Bashkir, Tatar and Kazakh."
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+#, python-brace-format
+msgid "Multilingual-v2 (ONNX INT8, {size} MB)"
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+msgid "Downloaded from Hugging Face on first use."
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+msgid "Kyrgyz"
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+#, fuzzy
+msgid "Maximum segment length (seconds)"
+msgstr "Intervalo de fusión (segundos)"
+
+#: buzz/plugins/gigaam/plugin.py
+msgid ""
+"Audio is split at pauses into pieces of at most this length. Shorter pieces "
+"give shorter subtitle lines."
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+msgid "The GigaAM model is not downloaded."
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+msgid "GigaAM requires an audio file."
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+#, fuzzy
+msgid "GigaAM speech recognition"
+msgstr "Configuración de reconocimiento de voz"
+
+#: buzz/plugins/gigaam/plugin.py
+msgid ""
+"Adds the GigaAM Multilingual-v2 engine to the Model list of file and live "
+"transcription. It runs on the CPU and supports 21 languages, including "
+"Bashkir, Tatar and Kazakh. The model (811 MB) is downloaded on first use."
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+msgid "CPU threads"
+msgstr ""
+
+#: buzz/plugins/gigaam/plugin.py
+msgid "Number of CPU threads GigaAM uses."
+msgstr ""
 
 #: buzz/file_transcriber_queue_worker.py
 msgid ""

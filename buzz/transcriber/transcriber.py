@@ -5,7 +5,7 @@ import os
 import uuid
 from dataclasses import dataclass, field
 from random import randint
-from typing import Dict, List, Optional, Tuple, Set
+from typing import Any, Dict, List, Optional, Tuple, Set
 
 from dataclasses_json import dataclass_json, config, Exclude
 
@@ -160,6 +160,8 @@ class TranscriptionOptions:
     silence_threshold: float = 0.0025
     line_separator: str = "\n\n"
     transcription_step: float = 3.5
+    # ModelType.PLUGIN: values of the engine's options, keyed by option key.
+    plugin_options: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass()
@@ -247,6 +249,17 @@ SUPPORTED_AUDIO_FORMATS = ";;".join(
 )
 
 
+def _model_size_label(model: TranscriptionModel) -> str:
+    """The ``{{ model_size }}`` of export file names."""
+    from buzz.model_loader import ModelType
+
+    if model.model_type == ModelType.PLUGIN:
+        return safe_filename_component(model.plugin_model_id or "")
+    if model.whisper_model_size is not None:
+        return model.whisper_model_size.value
+    return ""
+
+
 def get_output_file_path(
     file_path: str,
     task: Task,
@@ -275,12 +288,7 @@ def get_output_file_path(
         .replace("{{ task }}", task.value)
         .replace("{{ language }}", language or "")
         .replace("{{ model_type }}", model.model_type.value)
-        .replace(
-            "{{ model_size }}",
-            model.whisper_model_size.value
-            if model.whisper_model_size is not None
-            else "",
-        )
+        .replace("{{ model_size }}", _model_size_label(model))
         .replace("{{ date_time }}", date_time_now)
         + f".{output_format.value}"
     )

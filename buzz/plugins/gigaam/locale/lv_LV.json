@@ -1,0 +1,14 @@
+{
+  "GigaAM Multilingual-v2 speech recognition on the CPU. Supports 21 languages, including Bashkir, Tatar and Kazakh.": "GigaAM Multilingual-v2 runas atpazīšana uz CPU. Atbalsta 21 valodu, tostarp baškīru, tatāru un kazahu.",
+  "Kyrgyz": "Kirgīzu",
+  "GigaAM speech recognition": "GigaAM runas atpazīšana",
+  "Adds the GigaAM Multilingual-v2 engine to the Model list of file and live transcription. It runs on the CPU and supports 21 languages, including Bashkir, Tatar and Kazakh. The model (811 MB) is downloaded on first use.": "Pievieno GigaAM Multilingual-v2 dzinēju failu un tiešraides transkripcijas modeļu sarakstam. Tas darbojas uz CPU un atbalsta 21 valodu, tostarp baškīru, tatāru un kazahu. Modelis (811 MB) tiek lejupielādēts pirmajā lietošanas reizē.",
+  "The GigaAM model is not downloaded.": "GigaAM modelis nav lejupielādēts.",
+  "GigaAM requires an audio file.": "GigaAM nepieciešams audio fails.",
+  "Downloaded from Hugging Face on first use.": "Tiek lejupielādēts no Hugging Face pirmajā lietošanas reizē.",
+  "Maximum segment length (seconds)": "Maksimālais segmenta garums (sekundes)",
+  "Audio is split at pauses into pieces of at most this length. Shorter pieces give shorter subtitle lines.": "Audio tiek sadalīts pauzēs gabalos, kas nav garāki par šo garumu. Īsāki gabali dod īsākas subtitru rindas.",
+  "CPU threads": "CPU pavedieni",
+  "Number of CPU threads GigaAM uses.": "CPU pavedienu skaits, ko izmanto GigaAM.",
+  "Multilingual-v2 (ONNX INT8, {size} MB)": "Multilingual-v2 (ONNX INT8, {size} MB)"
+}

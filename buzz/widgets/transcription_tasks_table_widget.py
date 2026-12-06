@@ -774,7 +774,9 @@ class TranscriptionTasksTableWidget(QTableView):
             model=TranscriptionModel(
                 model_type=ModelType(transcription.model_type) if transcription.model_type else ModelType.WHISPER,
                 whisper_model_size=whisper_model_size,
-                hugging_face_model_id=transcription.hugging_face_model_id
+                hugging_face_model_id=transcription.hugging_face_model_id,
+                plugin_engine_id=transcription.plugin_engine_id,
+                plugin_model_id=transcription.plugin_model_id,
             ),
             # SQLite returns these BOOLEAN columns as 1 or 0
             word_level_timings=transcription.word_level_timings == 1,
@@ -783,7 +785,8 @@ class TranscriptionTasksTableWidget(QTableView):
             openai_access_token="",  # Not stored in database, use default
             enable_llm_translation=False,  # Not stored in database, use default
             llm_prompt="",  # Not stored in database, use default
-            llm_model=""  # Not stored in database, use default
+            llm_model="",  # Not stored in database, use default
+            plugin_options=_load_plugin_options(transcription.plugin_options),
         )
         
         # Recreate the file transcription options
@@ -800,6 +803,22 @@ class TranscriptionTasksTableWidget(QTableView):
             output_formats=output_formats
         )
         
+        if (
+            transcription_options.model.model_type == ModelType.PLUGIN
+            and not transcription_options.model.is_available()
+        ):
+            from PyQt6.QtWidgets import QMessageBox
+            from buzz.plugins import engines
+
+            QMessageBox.warning(
+                self,
+                _("Error"),
+                engines.engine_unavailable_message(
+                    transcription_options.model.plugin_engine_id
+                ),
+            )
+            return
+
         # Get the model path from the transcription options
         model_path = transcription_options.model.get_local_model_path()
         if model_path is None:
@@ -846,3 +865,16 @@ class TranscriptionTasksTableWidget(QTableView):
                 _("Error"), 
                 _("Could not restart transcription: transcriber worker not found.")
             )
+
+
+def _load_plugin_options(raw) -> dict:
+    """Parse the plugin engine options saved with a transcription."""
+    import json
+
+    if not raw:
+        return {}
+    try:
+        options = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    return options if isinstance(options, dict) else {}

@@ -357,6 +357,8 @@ class FileTranscriberQueueWorker(QObject):
         # Assigned by MainWindow after construction. Duck-typed to avoid an
         # import cycle with the plugins package.
         self.plugin_manager = None
+        # Threads of canceled plugin engines that are still winding down.
+        self._detached_threads: List[QThread] = []
         # Use QueuedConnection to ensure run() is called in the correct thread context
         # and doesn't block signal handlers
         self.trigger_run.connect(self.run, Qt.ConnectionType.QueuedConnection)
@@ -543,6 +545,10 @@ class FileTranscriberQueueWorker(QObject):
             or model_type == ModelType.FASTER_WHISPER
         ):
             self.current.transcriber = WhisperFileTranscriber(task=self.current.task)
+        elif model_type == ModelType.PLUGIN:
+            from buzz.transcriber.plugin_file_transcriber import PluginFileTranscriber
+
+            self.current.transcriber = PluginFileTranscriber(task=self.current.task)
         else:
             raise Exception(f"Unknown model type: {model_type}")
 
@@ -595,13 +601,28 @@ class FileTranscriberQueueWorker(QObject):
         transcriber = self.current.transcriber
         thread = self._create_transcriber_thread(transcriber.run)
 
-        transcriber.progress.connect(self.on_task_progress)
-        transcriber.download_progress.connect(self.on_task_download_progress)
-        transcriber.error.connect(self.on_task_error)
-        transcriber.completed.connect(self.on_task_completed)
-
         task = self.current.task
         activity_token = self.current.activity_token
+
+        # A canceled plugin engine is not waited for (see cancel_task), so its
+        # signals can arrive after the queue moved on. Drop those.
+        transcriber.progress.connect(
+            lambda progress: self._is_current(task, activity_token)
+            and self.on_task_progress(progress)
+        )
+        transcriber.download_progress.connect(
+            lambda fraction: self._is_current(task, activity_token)
+            and self.on_task_download_progress(fraction)
+        )
+        transcriber.error.connect(
+            lambda error: self._is_current(task, activity_token)
+            and self.on_task_error(error)
+        )
+        transcriber.completed.connect(
+            lambda segments: self._is_current(task, activity_token)
+            and self.on_task_completed(segments)
+        )
+
         transcriber.error.connect(lambda: self._on_task_finished(task, activity_token))
         transcriber.completed.connect(
             lambda: self._on_task_finished(task, activity_token)
@@ -744,12 +765,39 @@ class FileTranscriberQueueWorker(QObject):
                 self._on_task_finished(task, activity_token)
                 return
 
+            if transcriber_thread is not None and self._is_plugin_transcriber(
+                transcriber
+            ):
+                # Plugin engines run in this process and stop cooperatively,
+                # possibly only after a long step such as loading a model.
+                # Terminating a thread running Python code can deadlock the
+                # app, so release the queue now and let the thread finish.
+                self._detach_thread(transcriber_thread)
+                self._on_task_finished(task, activity_token)
+                return
+
             if transcriber_thread is not None:
                 if not transcriber_thread.wait(5000):
                     logging.warning("Transcriber thread did not terminate gracefully")
                     transcriber_thread.terminate()
                     transcriber_thread.wait()
                     self._on_task_finished(task, activity_token)
+
+    @staticmethod
+    def _is_plugin_transcriber(transcriber) -> bool:
+        from buzz.transcriber.plugin_file_transcriber import PluginFileTranscriber
+
+        return isinstance(transcriber, PluginFileTranscriber)
+
+    def _detach_thread(self, thread: QThread):
+        self._detached_threads.append(thread)
+
+        def forget():
+            if thread in self._detached_threads:
+                self._detached_threads.remove(thread)
+
+        thread.finished.connect(forget)
+        self.current.transcriber_thread = None
 
     def on_task_error(self, error: str):
         if (
@@ -804,6 +852,14 @@ class FileTranscriberQueueWorker(QObject):
         self.tasks_queue.put(None)
         if self.current.transcriber is not None:
             self.current.transcriber.stop()
+
+        # Give canceled plugin engines a moment to return before Qt shuts down.
+        for thread in list(self._detached_threads):
+            try:
+                thread.wait(10000)
+            except RuntimeError:  # already deleted
+                pass
+        self._detached_threads.clear()
 
         # Terminate the speech extraction process if one is still running.
         self._terminate_speech_extractor_process()

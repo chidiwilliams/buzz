@@ -177,7 +177,10 @@ class FileTranscriberWidget(QWidget):
         self.reset_transcriber_controls()
         self.reset_model_download()
 
-        if model_path == "" and self.transcription_options.model.model_type != ModelType.OPEN_AI_WHISPER_API:
+        if model_path == "" and self.transcription_options.model.model_type not in (
+            ModelType.OPEN_AI_WHISPER_API,
+            ModelType.PLUGIN,
+        ):
             show_model_download_error_dialog(
                 self,
                 self.tr("Model path is empty. Check BUZZ_MODEL_ROOT and ensure the model is available offline"),
@@ -224,6 +227,9 @@ class FileTranscriberWidget(QWidget):
 
         if (self.transcription_options.model.model_type == ModelType.HUGGING_FACE
                 and self.transcription_options.model.hugging_face_model_id == ""):
+            button_enabled = False
+
+        if not self.transcription_options.model.is_available():
             button_enabled = False
 
         self.run_button.setEnabled(button_enabled)

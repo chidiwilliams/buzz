@@ -4,6 +4,7 @@ from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QCheckBox, QFormLayout, QHBoxLayout
 
 from buzz.locale import _
+from buzz.model_loader import ModelType
 from buzz.transcriber.transcriber import (
     TranscriptionOptions,
     FileTranscriptionOptions,
@@ -78,10 +79,23 @@ class FileTranscriptionFormWidget(QWidget):
         layout.addLayout(file_transcription_layout)
         self.setLayout(layout)
 
+        self._update_word_level_timings_visibility()
+
+    def _update_word_level_timings_visibility(self):
+        model = self.transcription_options.model
+        supported = True
+        if model.model_type == ModelType.PLUGIN:
+            registered = model.plugin_engine()
+            supported = (
+                registered is not None and registered.engine.supports_word_level_timings
+            )
+        self.word_level_timings_checkbox.setVisible(supported)
+
     def on_transcription_options_changed(
         self, transcription_options: TranscriptionOptions
     ):
         self.transcription_options = transcription_options
+        self._update_word_level_timings_visibility()
         self.transcription_options_changed.emit(
             (self.transcription_options, self.file_transcription_options)
         )

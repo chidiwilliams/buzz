@@ -5,16 +5,16 @@ from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QFormLayout,
-    QCheckBox,
-    QPlainTextEdit,
     QDialogButtonBox,
     QLabel,
 )
 
 from buzz.locale import _
-from buzz.plugins.base import ConfigFieldType
-from buzz.widgets.line_edit import LineEdit
-from buzz.widgets.password_line_edit import PasswordLineEdit
+from buzz.plugins.base import _coerce_bool  # noqa: F401 - re-exported
+from buzz.widgets.plugins_dialog.config_field_editor import (
+    config_editor_value,
+    create_config_editor,
+)
 
 
 class PluginSettingsDialog(QDialog):
@@ -77,32 +77,10 @@ class PluginSettingsDialog(QDialog):
         layout.addWidget(button_box)
 
     def _create_editor(self, field, value):
-        if field.type == ConfigFieldType.BOOL:
-            checkbox = QCheckBox(self)
-            checkbox.setChecked(_coerce_bool(value))
-            return checkbox
-        if field.type == ConfigFieldType.TEXTAREA:
-            editor = QPlainTextEdit(self)
-            editor.setPlainText(str(value) if value is not None else "")
-            editor.setMinimumHeight(100)
-            return editor
-        if field.type == ConfigFieldType.PASSWORD:
-            return PasswordLineEdit(
-                str(value) if value is not None else "",
-                field.placeholder,
-                self,
-            )
-        editor = LineEdit(str(value) if value is not None else "", self)
-        if field.placeholder:
-            editor.setPlaceholderText(field.placeholder)
-        return editor
+        return create_config_editor(field, value, self)
 
     def _editor_value(self, field, editor):
-        if field.type == ConfigFieldType.BOOL:
-            return editor.isChecked()
-        if field.type == ConfigFieldType.TEXTAREA:
-            return editor.toPlainText()
-        return editor.text()
+        return config_editor_value(field, editor)
 
     def on_accept(self):
         values = {
@@ -112,12 +90,3 @@ class PluginSettingsDialog(QDialog):
         self.plugin_manager.set_config(self.plugin_id, values)
         self.accept()
 
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1", "yes", "on")
-    if isinstance(value, int):
-        return value != 0
-    return bool(value)

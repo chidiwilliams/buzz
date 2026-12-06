@@ -19,7 +19,9 @@ class TranscriptionRecord:
             else None,
             hugging_face_model_id=record.value("hugging_face_model_id")
             if record.value("hugging_face_model_id")
-            else None
+            else None,
+            plugin_engine_id=record.value("plugin_engine_id") or None,
+            plugin_model_id=record.value("plugin_model_id") or None,
         )
 
     @staticmethod
