@@ -661,8 +661,8 @@ class TestTranscriberMetadata:
         # A generator, like the real pipeline, so it can only be read once
         pipeline.transcribe.return_value = ((s for s in [whisper_segment]), info)
 
-        with patch(f"{MODULE}.faster_whisper.WhisperModel"), patch(
-            f"{MODULE}.faster_whisper.BatchedInferencePipeline", return_value=pipeline
+        with patch("faster_whisper.WhisperModel"), patch(
+            "faster_whisper.BatchedInferencePipeline", return_value=pipeline
         ), patch(f"{MODULE}.whisper_audio.load_audio"), patch(
             f"{MODULE}.cuda_works", return_value=False
         ):
@@ -692,7 +692,7 @@ class TestTranscriberMetadata:
         model = Mock()
         model.transcribe.return_value = result
 
-        with patch(f"{MODULE}.whisper.load_model", return_value=model), patch(
+        with patch("whisper.load_model", return_value=model), patch(
             f"{MODULE}.whisper_audio.load_audio"
         ), patch(f"{MODULE}.cuda_works", return_value=False):
             segments = WhisperFileTranscriber.transcribe_openai_whisper(task)
@@ -708,8 +708,8 @@ class TestTranscriberMetadata:
         model = Mock()
         model.transcribe.return_value = result
 
-        with patch(f"{MODULE}.whisper.load_model", return_value=model), patch(
-            f"{MODULE}.stable_whisper.modify_model"
+        with patch("whisper.load_model", return_value=model), patch(
+            "stable_whisper.modify_model"
         ), patch(f"{MODULE}.whisper_audio.load_audio"), patch(
             f"{MODULE}.cuda_works", return_value=False
         ):
@@ -728,7 +728,7 @@ class TestTranscriberMetadata:
         model = Mock(is_mms_model=False)
         model.transcribe.return_value = result
 
-        with patch(f"{MODULE}.TransformersTranscriber", return_value=model):
+        with patch("buzz.transformers_whisper.TransformersTranscriber", return_value=model):
             segments = WhisperFileTranscriber.transcribe_hugging_face(task)
 
         assert [segment.text for segment in segments] == ["Hello"]

@@ -34,6 +34,7 @@ class Transcription(Entity):
     name: str | None = None
     notes: str | None = None
     metadata: str = "[]"
+    gigaam_short_segments: int | None = None
 
     @property
     def id_as_uuid(self):

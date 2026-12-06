@@ -10,29 +10,34 @@ from buzz.transcriber.transcriber import LANGUAGES
 
 
 class LanguagesComboBox(QComboBox):
-    """LanguagesComboBox displays a list of languages available to use with Whisper"""
+    """Display the languages available for a transcription model."""
 
     # language is a language key from whisper.tokenizer.LANGUAGES or '' for "detect language"
     languageChanged = pyqtSignal(str)
 
     def __init__(
-        self, default_language: Optional[str], parent: Optional[QWidget] = None
+        self,
+        default_language: Optional[str],
+        parent: Optional[QWidget] = None,
+        language_labels: Optional[dict[str, str]] = None,
     ) -> None:
         super().__init__(parent)
 
-        favorite_languages = os.getenv("BUZZ_FAVORITE_LANGUAGES", '')
-        favorite_languages = favorite_languages.split(",")
-        favorite_languages = [(lang, LANGUAGES[lang].title()) for lang in favorite_languages
-                              if lang in LANGUAGES]
+        favorites = os.getenv("BUZZ_FAVORITE_LANGUAGES", "").split(",")
+        favorite_languages = [
+            (lang, LANGUAGES[lang].title())
+            for lang in favorites
+            if language_labels is None and lang in LANGUAGES
+        ]
         if favorite_languages:
             favorite_languages.insert(0, ("-------", "-------"))
             favorite_languages.append(("-------", "-------"))
 
-        whisper_languages = sorted(
-            [(lang, LANGUAGES[lang].title()) for lang in LANGUAGES],
+        languages = sorted(
+            [(lang, label.title()) for lang, label in (LANGUAGES if language_labels is None else language_labels).items()],
             key=lambda lang: lang[1],
         )
-        self.languages = [("", _("Detect Language"))] + favorite_languages + whisper_languages
+        self.languages = [("", _("Detect Language"))] + favorite_languages + languages
 
         model = QStandardItemModel()
         for lang in self.languages:

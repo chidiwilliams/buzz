@@ -5,12 +5,13 @@ from PyQt6.QtCore import pyqtSignal, QLocale
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QGroupBox, QWidget, QFormLayout, QComboBox, QLabel, QHBoxLayout
 
+from buzz.gigaam_model import GIGAAM_MODEL_SIZE_MB
 from buzz.locale import _
 from buzz.settings.settings import Settings
 from buzz.widgets.icon import INFO_ICON_PATH
 from buzz.model_loader import ModelType, WhisperModelSize, model_root_dir, is_mms_model
 from buzz.settings.whisper_cpp_custom_models import get_custom_models
-from buzz.transcriber.transcriber import TranscriptionOptions, Task
+from buzz.transcriber.transcriber import GIGAAM_LANGUAGES, TranscriptionOptions, Task
 from buzz.widgets.model_type_combo_box import ModelTypeComboBox
 from buzz.widgets.openai_api_key_line_edit import OpenAIAPIKeyLineEdit
 from buzz.widgets.transcriber.advanced_settings_button import AdvancedSettingsButton
@@ -90,6 +91,13 @@ class TranscriptionOptionsGroupBox(QGroupBox):
         )
         self.languages_combo_box.languageChanged.connect(self.on_language_changed)
 
+        self.gigaam_languages_combo_box = LanguagesComboBox(
+            default_language=self.transcription_options.language,
+            parent=self,
+            language_labels=GIGAAM_LANGUAGES,
+        )
+        self.gigaam_languages_combo_box.languageChanged.connect(self.on_language_changed)
+
         # MMS language input (text field for ISO 639-3 codes)
         self.mms_language_line_edit = MMSLanguageLineEdit(
             default_language="eng", parent=self
@@ -121,15 +129,20 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             self.whisper_model_size_layout = None
             self.form_layout.addRow("", self.whisper_model_size_combo_box)
 
+        self.gigaam_model_label = QLabel(
+            _("21 languages · CPU · ONNX INT8 · {size} MB").format(size=GIGAAM_MODEL_SIZE_MB),
+            self,
+        )
+        self.form_layout.addRow("", self.gigaam_model_label)
         self.form_layout.addRow("", self.hugging_face_search_line_edit)
         self.form_layout.addRow(_("Api Key:"), self.openai_access_token_edit)
         self.form_layout.addRow(_("Task:"), self.tasks_combo_box)
         self.form_layout.addRow(_("Language:"), self.languages_combo_box)
+        self.form_layout.addRow(_("Language:"), self.gigaam_languages_combo_box)
         self.form_layout.addRow(_("Language:"), self.mms_language_line_edit)
 
-        self.reset_visible_rows()
-
         self.form_layout.addRow("", self.advanced_settings_button)
+        self.reset_visible_rows()
 
         self.setLayout(self.form_layout)
 
@@ -168,6 +181,10 @@ class TranscriptionOptionsGroupBox(QGroupBox):
     def reset_visible_rows(self):
         model_type = self.transcription_options.model.model_type
         whisper_model_size = self.transcription_options.model.whisper_model_size
+        is_gigaam = model_type == ModelType.GIGAAM
+        self.form_layout.setRowVisible(self.gigaam_model_label, is_gigaam)
+        self.form_layout.setRowVisible(self.tasks_combo_box, not is_gigaam)
+        self.advanced_settings_dialog.set_initial_prompt_visible(model_type.supports_initial_prompt)
 
         self.hugging_face_search_line_edit.search_native_asr = model_type == ModelType.HUGGING_FACE
         if (model_type == ModelType.HUGGING_FACE
@@ -188,18 +205,9 @@ class TranscriptionOptionsGroupBox(QGroupBox):
         self._populate_whisper_model_size_combo_box()
 
         self.form_layout.setRowVisible(
-            self.whisper_model_size_combo_box,
-            (model_type == ModelType.WHISPER)
-            or (model_type == ModelType.WHISPER_CPP)
-            or (model_type == ModelType.FASTER_WHISPER),
+            self.whisper_model_size_layout or self.whisper_model_size_combo_box,
+            model_type in (ModelType.WHISPER, ModelType.WHISPER_CPP, ModelType.FASTER_WHISPER),
         )
-        if self.whisper_model_size_layout is not None:
-            self.form_layout.setRowVisible(
-                self.whisper_model_size_layout,
-                (model_type == ModelType.WHISPER)
-                or (model_type == ModelType.WHISPER_CPP)
-                or (model_type == ModelType.FASTER_WHISPER),
-            )
 
         self.form_layout.setRowVisible(
             self.openai_access_token_edit, model_type == ModelType.OPEN_AI_WHISPER_API
@@ -216,11 +224,8 @@ class TranscriptionOptionsGroupBox(QGroupBox):
 
     def on_model_type_changed(self, model_type: ModelType):
         self.transcription_options.model.model_type = model_type
-        if not model_type.supports_initial_prompt:
-            self.transcription_options.initial_prompt = ""
-
         if (self.transcription_options.model.whisper_model_size == WhisperModelSize.LUMII
-                and model_type != ModelType.WHISPER_CPP):
+                and model_type not in (ModelType.WHISPER_CPP, ModelType.GIGAAM)):
             self.transcription_options.model.whisper_model_size = WhisperModelSize.LARGEV3TURBO
 
         self.reset_visible_rows()
@@ -306,14 +311,15 @@ class TranscriptionOptionsGroupBox(QGroupBox):
         model_type = self.transcription_options.model.model_type
         model_id = self.transcription_options.model.hugging_face_model_id
 
+        is_gigaam = model_type == ModelType.GIGAAM
+
         # Check if this is an MMS model
         is_mms = (model_type == ModelType.HUGGING_FACE and is_mms_model(model_id))
 
-        # Show MMS language input for MMS models, show dropdown for others
         self.form_layout.setRowVisible(self.mms_language_line_edit, is_mms)
-        self.form_layout.setRowVisible(self.languages_combo_box, not is_mms)
+        self.form_layout.setRowVisible(self.languages_combo_box, not (is_mms or is_gigaam))
+        self.form_layout.setRowVisible(self.gigaam_languages_combo_box, is_gigaam)
 
-        # Sync the language value when switching between MMS and non-MMS
         if is_mms:
             # When switching to MMS, use the MMS language input value
             mms_lang = self.mms_language_line_edit.language()
@@ -321,10 +327,9 @@ class TranscriptionOptionsGroupBox(QGroupBox):
                 self.transcription_options.language = mms_lang
                 self.transcription_options_changed.emit(self.transcription_options)
         else:
-            # When switching from MMS to a regular model, use the dropdown's current value
-            # This prevents invalid MMS language codes (like "eng") being used with Whisper
-            current_index = self.languages_combo_box.currentIndex()
-            dropdown_lang = self.languages_combo_box.languages[current_index][0]
+            # Read the selected model's language, preserving each dropdown's selection.
+            combo = self.gigaam_languages_combo_box if is_gigaam else self.languages_combo_box
+            dropdown_lang = combo.languages[combo.currentIndex()][0]
             if self.transcription_options.language != dropdown_lang:
                 self.transcription_options.language = dropdown_lang if dropdown_lang else None
                 self.transcription_options_changed.emit(self.transcription_options)
