@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Tuple, Set
 from dataclasses_json import dataclass_json, config, Exclude
 
 from buzz.locale import _
-from buzz.model_loader import TranscriptionModel
+from buzz.model_loader import ModelType, TranscriptionModel
 from buzz.paths import safe_filename_component
 from buzz.settings.settings import Settings
 
@@ -142,6 +142,15 @@ LANGUAGES = {
 }
 
 
+GIGAAM_LANGUAGES = {
+    code: LANGUAGES[code] for code in (
+        "az", "ba", "be", "de", "en", "es", "fr", "hy", "it", "ka", "kk",
+        "nl", "pl", "pt", "ro", "ru", "tg", "tk", "tt", "uz",
+    )
+}
+GIGAAM_LANGUAGES["ky"] = _("Kyrgyz")
+
+
 @dataclass()
 class TranscriptionOptions:
     language: Optional[str] = None
@@ -160,6 +169,14 @@ class TranscriptionOptions:
     silence_threshold: float = 0.0025
     line_separator: str = "\n\n"
     transcription_step: float = 3.5
+
+    def apply_model_constraints(self) -> None:
+        if self.model.model_type == ModelType.GIGAAM:
+            self.task = Task.TRANSCRIBE
+            self.word_level_timings = False
+            self.initial_prompt = ""
+            if self.language not in GIGAAM_LANGUAGES:
+                self.language = None
 
 
 @dataclass()
@@ -214,6 +231,12 @@ class FileTranscriptionTask:
     def __post_init__(self):
         # Ensure shared UI settings do not affect queued task
         self.transcription_options = copy.deepcopy(self.transcription_options)
+        self.transcription_options.apply_model_constraints()
+        model = self.transcription_options.model
+        if model.model_type == ModelType.GIGAAM:
+            model.whisper_model_size = None
+            model.hugging_face_model_id = ""
+            model.custom_model_id = None
 
 
 class OutputFormat(enum.Enum):

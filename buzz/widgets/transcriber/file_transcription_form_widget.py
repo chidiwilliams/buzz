@@ -4,6 +4,7 @@ from PyQt6.QtCore import pyqtSignal, Qt
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QCheckBox, QFormLayout, QHBoxLayout
 
 from buzz.locale import _
+from buzz.model_loader import ModelType
 from buzz.transcriber.transcriber import (
     TranscriptionOptions,
     FileTranscriptionOptions,
@@ -46,8 +47,8 @@ class FileTranscriptionFormWidget(QWidget):
             self.on_word_level_timings_changed
         )
 
-        file_transcription_layout = QFormLayout()
-        file_transcription_layout.addRow("", self.word_level_timings_checkbox)
+        self.file_transcription_layout = QFormLayout()
+        self.file_transcription_layout.addRow("", self.word_level_timings_checkbox)
 
         self.extract_speech_checkbox = QCheckBox(_("Extract speech"))
         self.extract_speech_checkbox.setChecked(
@@ -57,7 +58,7 @@ class FileTranscriptionFormWidget(QWidget):
             self.on_extract_speech_changed
         )
 
-        file_transcription_layout.addRow("", self.extract_speech_checkbox)
+        self.file_transcription_layout.addRow("", self.extract_speech_checkbox)
 
         export_format_layout = QHBoxLayout()
         for output_format in OutputFormat:
@@ -72,16 +73,24 @@ class FileTranscriptionFormWidget(QWidget):
             )
             export_format_layout.addWidget(export_format_checkbox)
 
-        file_transcription_layout.addRow(_("Export:"), export_format_layout)
+        self.file_transcription_layout.addRow(_("Export:"), export_format_layout)
 
         layout.addWidget(transcription_options_group_box)
-        layout.addLayout(file_transcription_layout)
+        layout.addLayout(self.file_transcription_layout)
         self.setLayout(layout)
+        self.update_word_level_timings()
+
+    def update_word_level_timings(self):
+        self.file_transcription_layout.setRowVisible(
+            self.word_level_timings_checkbox,
+            self.transcription_options.model.model_type != ModelType.GIGAAM,
+        )
 
     def on_transcription_options_changed(
         self, transcription_options: TranscriptionOptions
     ):
         self.transcription_options = transcription_options
+        self.update_word_level_timings()
         self.transcription_options_changed.emit(
             (self.transcription_options, self.file_transcription_options)
         )

@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QFileDialog,
 )
 
+from buzz.gigaam_model import GIGAAM_MODEL_SIZE_MB
 from buzz.locale import _
 from buzz.paths import resolve_document_portal_path
 from buzz.model_loader import (
@@ -207,7 +208,10 @@ class ModelsPreferencesWidget(QWidget):
     def reset(self):
         # reset buttons
         path = self.model.get_local_model_path()
-        is_custom = self.model.whisper_model_size == WhisperModelSize.CUSTOM
+        is_custom = (
+            self.model.model_type != ModelType.GIGAAM
+            and self.model.whisper_model_size == WhisperModelSize.CUSTOM
+        )
         self.download_button.setVisible(path is None and not is_custom)
         self.download_button.setEnabled(not is_custom)
         self.delete_button.setVisible(self.model.is_deletable())
@@ -262,6 +266,10 @@ class ModelsPreferencesWidget(QWidget):
         self._populate_model_list(downloaded_item, available_item)
 
     def _populate_model_list(self, downloaded_item, available_item):
+        if self.model.model_type == ModelType.GIGAAM:
+            self._add_gigaam_model(downloaded_item, available_item)
+            return
+
         for model_size in WhisperModelSize:
             # Skip custom size for OpenAI Whisper
             if (self.model.model_type == ModelType.WHISPER and
@@ -315,6 +323,15 @@ class ModelsPreferencesWidget(QWidget):
                         and self.model.custom_model_id == custom_model.id):
                     item.setSelected(True)
                 parent.addChild(item)
+
+    def _add_gigaam_model(self, downloaded_item, available_item):
+        downloaded = self.model.get_local_model_path() is not None
+        item = QTreeWidgetItem(downloaded_item if downloaded else available_item)
+        label = str(self.model)
+        if not downloaded:
+            label += f" · {GIGAAM_MODEL_SIZE_MB} MB"
+        item.setText(0, label)
+        item.setSelected(True)
 
     def on_model_type_changed(self, model_type: ModelType):
         self.model.model_type = model_type

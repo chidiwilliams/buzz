@@ -46,11 +46,18 @@ import huggingface_hub
 import zipfile
 from dataclasses import dataclass
 from typing import Optional, List, Tuple
+from threading import Lock
 
 from PyQt6.QtCore import QObject, pyqtSignal, QRunnable
 from platformdirs import user_cache_dir
 from huggingface_hub.errors import LocalEntryNotFoundError
 
+from buzz.gigaam_model import (
+    GIGAAM_MODEL_LABEL,
+    GIGAAM_MODEL_NAME,
+    download_gigaam_snapshot,
+    get_cached_gigaam_snapshot,
+)
 from buzz.locale import _
 
 # Configure huggingface_hub HTTP backend.
@@ -180,6 +187,12 @@ class ModelType(enum.Enum):
     FASTER_WHISPER = "Faster Whisper"
     WHISPER = "OpenAI Whisper"
     OPEN_AI_WHISPER_API = "OpenAI Whisper API"
+    # Persisted identifier for Multilingual-v2. Other GigaAM models need their own ID.
+    GIGAAM = "GigaAM"
+
+    @property
+    def display_name(self) -> str:
+        return GIGAAM_MODEL_NAME if self is ModelType.GIGAAM else self.value
 
     @classmethod
     def _missing_(cls, value):
@@ -214,6 +227,7 @@ class ModelType(enum.Enum):
             ModelType.WHISPER,
             ModelType.WHISPER_CPP,
             ModelType.FASTER_WHISPER,
+            ModelType.GIGAAM,
         )
 
 
@@ -474,6 +488,8 @@ class TranscriptionModel:
                 return f"Faster Whisper ({self.whisper_model_size})"
             case ModelType.OPEN_AI_WHISPER_API:
                 return "OpenAI Whisper API"
+            case ModelType.GIGAAM:
+                return GIGAAM_MODEL_LABEL
             case _:
                 raise Exception("Unknown model type")
 
@@ -482,17 +498,21 @@ class TranscriptionModel:
             self.model_type == ModelType.WHISPER
             or self.model_type == ModelType.WHISPER_CPP
             or self.model_type == ModelType.FASTER_WHISPER
+            or self.model_type == ModelType.GIGAAM
         ) and self.get_local_model_path() is not None
 
     def open_file_location(self):
         model_path = self.get_local_model_path()
+        if model_path is None:
+            return
+        if self.model_type == ModelType.GIGAAM:
+            self.open_path(model_path)
+            return
 
         if (self.model_type == ModelType.HUGGING_FACE
                 or self.model_type == ModelType.FASTER_WHISPER):
             model_path = os.path.dirname(model_path)
 
-        if model_path is None:
-            return
         self.open_path(path=os.path.dirname(model_path))
 
     @staticmethod
@@ -530,6 +550,11 @@ class TranscriptionModel:
 
     def delete_local_file(self):
         model_path = self.get_local_model_path()
+
+        if self.model_type == ModelType.GIGAAM:
+            if model_path is not None:
+                shutil.rmtree(model_path)
+            return
 
         if self.model_type in (ModelType.HUGGING_FACE,
                                ModelType.FASTER_WHISPER):
@@ -587,6 +612,9 @@ class TranscriptionModel:
         os.remove(model_path)
 
     def get_local_model_path(self) -> Optional[str]:
+        if self.model_type == ModelType.GIGAAM:
+            return get_cached_gigaam_snapshot(model_root_dir)
+
         if self.model_type == ModelType.WHISPER_CPP:
             file_path = get_whisper_cpp_file_path(
                 size=self.whisper_model_size,
@@ -823,15 +851,39 @@ def download_from_huggingface(
     # Use a single worker on Windows to avoid this issue.
     max_workers = 1 if sys.platform == "win32" else 8
 
+    result, exitcode = _run_model_download(
+        _snapshot_download_worker,
+        (repo_id, allow_patterns, model_root_dir, 60, max_workers),
+        on_process,
+    )
+
+    if result is None:
+        logging.error("snapshot_download subprocess produced no result (exitcode=%s)", exitcode)
+        return ""
+
+    status, model_root = result
+    if status != 'ok':
+        logging.error("snapshot_download subprocess error: %s", model_root)
+        return ""
+
+    try:
+        open(os.path.join(model_root, DOWNLOAD_COMPLETE_MARKER), "w").close()
+    except OSError:
+        pass
+
+    return model_root
+
+
+def _run_model_download(worker, args, on_process):
     result_queue = multiprocessing.Queue()
     proc = multiprocessing.Process(
-        target=_snapshot_download_worker,
-        args=(result_queue, repo_id, allow_patterns, model_root_dir, 60, max_workers),
+        target=worker,
+        args=(result_queue, *args),
         daemon=True,
     )
+    proc.start()
     if on_process is not None:
         on_process(proc)
-    proc.start()
 
     # Read the result from the queue BEFORE joining. On Windows the queue's
     # feeder thread may not have flushed the result to the underlying pipe by
@@ -854,21 +906,8 @@ def download_from_huggingface(
 
     proc.join()
 
-    if result is None:
-        logging.error("snapshot_download subprocess produced no result (exitcode=%s)", proc.exitcode)
-        return ""
-
-    status, model_root = result
-    if status != 'ok':
-        logging.error("snapshot_download subprocess error: %s", model_root)
-        return ""
-
-    try:
-        open(os.path.join(model_root, DOWNLOAD_COMPLETE_MARKER), "w").close()
-    except OSError:
-        pass
-
-    return model_root
+    result_queue.close()
+    return result, proc.exitcode
 
 
 def download_faster_whisper_model(
@@ -930,9 +969,13 @@ class ModelDownloader(QRunnable):
         self.stopped = False
         self.custom_model_url = custom_model_url
         self._download_process: Optional[multiprocessing.Process] = None
+        self._process_lock = Lock()
 
     def _register_process(self, proc: multiprocessing.Process):
-        self._download_process = proc
+        with self._process_lock:
+            self._download_process = proc
+            if self.stopped and proc.is_alive():
+                proc.terminate()
 
     def _download_whisper_cpp(self) -> None:
         if self.custom_model_url:
@@ -1053,10 +1096,30 @@ class ModelDownloader(QRunnable):
 
         self.signals.finished.emit(model_path)
 
+    def _download_gigaam(self) -> None:
+        self.signals.progress.emit((0, 100))
+        try:
+            result, exitcode = _run_model_download(
+                download_gigaam_snapshot, (model_root_dir,), self._register_process,
+            )
+            if result is None:
+                raise RuntimeError(f"GigaAM model download stopped (exit code {exitcode})")
+            status, path = result
+            if status != "ok":
+                raise RuntimeError(path)
+            if not self.stopped:
+                self.signals.finished.emit(path)
+        except Exception as exc:
+            if not self.stopped:
+                logging.exception("GigaAM model download failed")
+                self.signals.error.emit(str(exc))
+
     def _download_openai_whisper_api(self) -> None:
         self.signals.finished.emit("")
 
     def run(self) -> None:
+        if self.stopped:
+            return
         logging.debug("Downloading model: %s, %s", self.model,
                       self.model.hugging_face_model_id)
 
@@ -1068,6 +1131,8 @@ class ModelDownloader(QRunnable):
             self._download_faster_whisper()
         elif self.model.model_type == ModelType.HUGGING_FACE:
             self._download_hugging_face()
+        elif self.model.model_type == ModelType.GIGAAM:
+            self._download_gigaam()
         elif self.model.model_type == ModelType.OPEN_AI_WHISPER_API:
             self._download_openai_whisper_api()
         else:
@@ -1349,7 +1414,8 @@ class ModelDownloader(QRunnable):
         return True
 
     def cancel(self):
-        self.stopped = True
-        if self._download_process is not None and self._download_process.is_alive():
-            self._download_process.terminate()
-            self._download_process = None
+        with self._process_lock:
+            self.stopped = True
+            if self._download_process is not None and self._download_process.is_alive():
+                self._download_process.terminate()
+                self._download_process = None

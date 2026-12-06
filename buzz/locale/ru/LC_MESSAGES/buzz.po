@@ -2195,3 +2195,12 @@ msgid ""
 msgstr ""
 "Не удалось извлечь речь! Проверьте подключение к интернету — возможно, нужно "
 "скачать модель."
+
+#: buzz/transcriber/transcriber.py
+msgid "Kyrgyz"
+msgstr "Киргизский"
+
+#: buzz/widgets/transcriber/transcription_options_group_box.py
+#, python-brace-format
+msgid "21 languages · CPU · ONNX INT8 · {size} MB"
+msgstr "21 язык · CPU · ONNX INT8 · {size} МБ"

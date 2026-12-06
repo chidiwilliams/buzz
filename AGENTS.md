@@ -1,1 +1,2 @@
 - Use uv to run tests and any scripts
+- For GigaAM model IDs and snapshot updates, see [Updating GigaAM file models](CONTRIBUTING.md#updating-gigaam-file-models).
