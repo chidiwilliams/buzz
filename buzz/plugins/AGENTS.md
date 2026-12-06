@@ -14,10 +14,13 @@ one subclass of `BuzzPlugin`. Plugins can:
 - React when the user **closes the transcription viewer**, e.g. to export a
   transcript they edited.
 - Run **custom code** and import parts of Buzz.
+- Add **speech recognition engines** that users pick in the transcription
+  dialogs, with their own models, languages and options (since 1.4.6, see
+  "Transcription engines" below).
 - Declare **pip dependencies** that get installed into the user cache when the
   plugin is enabled.
-- Expose **configuration** fields (text, multi-line text, checkbox, password)
-  shown in a generated settings dialog.
+- Expose **configuration** fields (text, multi-line text, checkbox, password,
+  choice, integer, decimal) shown in a generated settings dialog.
 - Provide **localized** names/descriptions/labels.
 
 ### Where plugins live
@@ -41,6 +44,10 @@ enable/disable, reorder execution, edit settings.
   dependency install, hook dispatch.
 - `post_processing.py` — runs post-transcription hooks off the UI thread and
   marshals DB access back to the main thread.
+- `engines.py` — registry of the transcription engines of enabled plugins, the
+  remembered engine options, and building a `TranscriptionRequest`.
+- `../transcriber/plugin_file_transcriber.py` — runs an engine's file
+  transcription in the transcription queue.
 
 ## The plugin contract
 
@@ -114,6 +121,7 @@ hook are logged and never break the pipeline or other plugins.
 |------|-----------------|
 | `check_skip`, `before_transcription`, `after_transcription`, `on_complete` | 1.4.5 |
 | `on_viewer_closed` | 1.4.6 |
+| `transcription_engines` (see "Transcription engines") | 1.4.6 |
 
 Older Buzz versions never call a hook they don't know, so a plugin that
 implements `on_viewer_closed` still loads on 1.4.5; the hook just doesn't run.
@@ -316,6 +324,181 @@ When adding a new engine or data source, save its data with
 `metadata_cache.save_metadata(task.uid, ...)` in the transcriber, add a name
 constant to `buzz/metadata_cache.py`, and document it in this table.
 
+## Transcription engines
+
+**Available since Buzz 1.4.6.** A plugin can add speech recognition engines.
+The engines of **enabled** plugins appear by name in the **Model** drop-down
+of the file import, folder watch and live recording dialogs, after Buzz's own
+engines. Disabling or removing the plugin removes them; a dialog whose saved
+choice was a missing engine falls back to a built-in model.
+
+Return engine instances from `transcription_engines()` (return the same
+instances each time; it is called whenever plugins are loaded, enabled or
+disabled):
+
+```python
+from buzz.plugins.base import (
+    BuzzPlugin, ConfigField, ConfigFieldType, EngineModel,
+    LiveTranscriptionSession, PluginMetadata, TranscriptionEngine,
+    TranscriptionRequest, import_plugin_module, plugin_gettext,
+)
+from buzz.transcriber.transcriber import Segment
+
+_ = plugin_gettext(__file__)
+
+
+class MyEngine(TranscriptionEngine):
+    id = "my_engine"                 # unique within the plugin
+    name = "My Engine"               # shown in the Model drop-down
+    description = _("Tooltip text")
+    supports_file_transcription = True
+    supports_live_transcription = False
+    supports_translation = False     # shows the Task drop-down
+    supports_initial_prompt = False  # enables the initial prompt
+    supports_word_level_timings = False
+    supports_language_detection = True  # adds "Detect Language"
+
+    def models(self, context):                 # [] hides the model choice
+        return [EngineModel(id="base", name=_("Base (300 MB)"))]
+
+    def languages(self, model_id, context):    # None hides the language choice
+        return ["en", "de", ("xx", _("Some Language"))]
+
+    def options(self, model_id, context):      # engine specific options
+        return [ConfigField(key="beam_size", label=_("Beam size"),
+                            type=ConfigFieldType.INTEGER, default=5,
+                            minimum=1, maximum=10)]
+
+    def model_path(self, model_id, context):   # None = needs download
+        ...
+
+    def download_model(self, model_id, context, progress, is_canceled):
+        ...  # progress(done_bytes, total_bytes); return the path
+
+    def transcribe_file(self, request: TranscriptionRequest, context):
+        runtime = import_plugin_module(__file__, "runtime")  # heavy imports here
+        ...
+        return [Segment(start=0, end=1500, text="Hello")]  # milliseconds
+
+    def start_live_session(self, request, context):
+        return MySession(...)  # a LiveTranscriptionSession
+
+
+class MyPlugin(BuzzPlugin):
+    metadata = PluginMetadata(id="my_plugin", name=_("My Plugin"))
+
+    def __init__(self):
+        self._engines = [MyEngine()]
+
+    def transcription_engines(self):
+        return self._engines
+```
+
+### Engine methods and when Buzz calls them
+
+| Method | Thread | Purpose |
+|--------|--------|---------|
+| `models(context)` | main* | Models shown in a drop-down under the Model row. Empty list: no model row; `request.model_id` is `""`. |
+| `languages(model_id, context)` | main* | Language codes (or `(code, label)` pairs) of the model. Buzz labels the codes it knows (`buzz.transcriber.transcriber.LANGUAGES`). `None`: no language row; `request.language` is `None`. |
+| `options(model_id, context)` | main* | `ConfigField`s shown as extra rows in the transcription dialog (all field types work; prefer not to use `PASSWORD` here, use plugin settings for secrets). |
+| `model_path(model_id, context)` | main* | Path of the local model if it is ready, `None` if it must be downloaded, `""` (the default) if the engine needs no local model. **Must be fast**: called when the user clicks Run/Record and when a transcription is restarted. |
+| `download_model(model_id, context, progress, is_canceled)` | background | Download the model, calling `progress(done, total)` (bytes) and returning early when `is_canceled()` is true. Return the model path; raise with a readable message on failure. Buzz shows the progress dialog and its Cancel button. |
+| `transcribe_file(request, context)` | transcription worker | Transcribe `request.file_path`; return `list[Segment]` (times in ms). |
+| `start_live_session(request, context)` | live recording worker | Load the model once and return a `LiveTranscriptionSession`. |
+| `LiveTranscriptionSession.transcribe(samples, initial_prompt)` | live recording worker | Transcribe a few seconds of **mono float32 16 kHz** audio (Buzz resamples) and return the text. |
+| `LiveTranscriptionSession.close()` | live recording worker | Free the model when recording stops. |
+
+\* Mostly the main thread, while the user picks options, but also worker
+threads: e.g. `options` when a transcription starts, `languages` from the
+Enhanced Language Detection hook. Keep these methods cheap and thread-safe:
+no network, no model loading, and no
+heavy imports (import numpy, onnxruntime, torch, … inside `transcribe_file` /
+`start_live_session`, or keep them in a helper module loaded with
+`import_plugin_module`). Exceptions in `models`, `languages` and `options`
+are logged and treated as "none", so a broken engine cannot break the dialog.
+No engine method may touch Qt widgets or the database.
+
+### `TranscriptionRequest`
+
+Built by Buzz from the user's choices:
+
+- `model_id`, `model_path` — the chosen model and what `model_path` /
+  `download_model` returned.
+- `language` — chosen code, or `None` for automatic detection.
+- `task` — `"transcribe"`, or `"translate"` (to English) if
+  `supports_translation`.
+- `initial_prompt` — only filled if `supports_initial_prompt`. In live
+  recording it is the previous chunk's text.
+- `word_level_timings` — only `True` if `supports_word_level_timings` and the
+  user asked for them; return one `Segment` per word then.
+- `options` — values of the engine's `options()`, keyed by `ConfigField.key`
+  and converted to the field's type. Always contains every option of the model
+  (missing values fall back to the remembered value, then the default).
+- File transcription only: `file_path`, `transcription_id` (= `task.uid`, for
+  `metadata_cache`), `task_info` (the `FileTranscriptionTask`),
+  `progress(fraction)` (0.0–1.0) and `is_canceled()`.
+
+### Cancellation and errors
+
+Engines run inside Buzz's process (plugin code can't be sent to Buzz's model
+subprocesses), so cancellation is cooperative: check `request.is_canceled()`
+between chunks of work and return early. When the user cancels, Buzz marks
+the transcription **Canceled** and moves on to the next one at once; the
+engine's thread keeps running until `transcribe_file` returns, and its result
+is discarded. Buzz never kills it, but while it runs it still uses CPU and
+memory next to the next transcription, so check often. When Buzz quits it
+waits up to 10 seconds for such a thread. Raise an exception with a
+user-readable message on failure: it is shown as the transcription's error.
+
+### What Buzz does around an engine
+
+- **The other plugins' hooks run as for Buzz's own engines.** File
+  transcriptions with a plugin engine go through the same queue: speech
+  extraction, `before_transcription`, `check_skip`, the engine, speaker
+  identification, export, `after_transcription`, save, `on_complete`. In those
+  hooks `task.transcription_options.model.model_type` is `ModelType.PLUGIN`,
+  `model.plugin_engine_id` is `"<plugin id>/<engine id>"` and
+  `model.plugin_model_id` the engine's model id. Live recording runs no hooks,
+  as with Buzz's own engines.
+- Save the engine's raw output (probabilities, chunk boundaries, detected
+  language, …) with `metadata_cache.save_metadata(request.transcription_id,
+  "<plugin id>_...", data)` in `transcribe_file`, so other plugins can read it
+  in `after_transcription` / `on_complete`. Document the format.
+- **Selection and options are remembered.** The chosen engine and model are
+  saved with the dialog's other preferences (file import, folder watch, live
+  recording). The language and option values are remembered per engine, in the
+  `plugins/engine_options/<plugin id>/<engine id>` settings key, shared by all
+  dialogs. A transcription stores its engine, model and option values in the
+  database, so restarting it uses the same settings.
+- **When the plugin is disabled**, the dialogs show a built-in model instead,
+  while folder watch keeps the plugin engine and its transcriptions fail with
+  a message asking to enable the plugin (rather than silently switching to
+  another model). Restarting such a transcription shows the same message.
+- The bundled Enhanced Language Detection plugin only runs for plugin engines
+  when the language is "Detect Language", and only applies a detected
+  language the engine lists. Engines should still cope with an unexpected
+  `request.language` set by another plugin, e.g. by detecting the language
+  instead.
+- **Settings vs. options.** Use `PluginMetadata.config_fields` (the Plugins
+  dialog, read from `context.config`) for things that rarely change, such as
+  API keys or CPU threads, and `options()` for per-transcription choices.
+- In the export file name template, `{{ model_type }}` is `Plugin` and
+  `{{ model_size }}` the engine's model id. Engines without translation
+  support always get the task "transcribe"; the dialog resets a hidden
+  "Translate" choice.
+- The command line interface does not offer plugin engines.
+
+### Reference: the `gigaam` plugin
+
+`gigaam/` is the worked example: an ONNX speech recognizer with a pinned,
+checksum-verified model download (`model.py`, streamed with byte progress and
+cooperative cancel), its own language list, an `INTEGER` option (maximum
+segment length), a plugin setting (CPU threads), file and live transcription,
+and the `gigaam` metadata cache file:
+`{"model", "revision", "language", "max_segment_seconds", "chunks": [{"chunk_start",
+"chunk_end", "start", "end", "text"}]}` (seconds; `chunk_*` is the decoded
+audio window, `start`/`end` the segment with silence trimmed).
+
 ## Configuration fields
 
 Declare config via `ConfigField`. Types (`ConfigFieldType`):
@@ -325,10 +508,18 @@ Declare config via `ConfigField`. Types (`ConfigFieldType`):
 - `BOOL` — checkbox.
 - `PASSWORD` — masked input with a show/hide toggle. **Stored in the OS keyring**,
   never in plain settings.
+- `CHOICE` — drop-down of `choices`, a list of `(value, label)` pairs; the value
+  is stored. *(since 1.4.6)*
+- `INTEGER` — whole number spin box, bounded by `minimum` / `maximum`, with
+  `step`. *(since 1.4.6)*
+- `FLOAT` — decimal spin box, also with `decimals`. *(since 1.4.6)*
 
 Each field has `key`, `label`, optional `type`, `default`, `description`,
-`placeholder`. The settings dialog is generated automatically from these. Read
-values from `context.config[field.key]` in your hooks.
+`placeholder`, `choices`, `minimum`, `maximum`, `step`, `decimals`. The
+settings dialog is generated automatically from these. Read values from
+`context.config[field.key]` in your hooks; `BOOL`, `CHOICE`, `INTEGER` and
+`FLOAT` values are converted to their type (`ConfigField.coerce`). Older Buzz
+versions don't know the 1.4.6 types; a plugin using them needs 1.4.6.
 
 ## Dependencies
 
@@ -407,9 +598,14 @@ Layout:
 ```
 my_plugin/
   plugin.py            # required: defines one BuzzPlugin subclass
+  runtime.py           # optional helper modules, loaded with import_plugin_module
   locale/              # optional: <locale>.json translation files
     lv_LV.json
 ```
+
+`plugin.py` is imported on its own, not as a package, so it cannot `import`
+its sibling files. Use `import_plugin_module(__file__, "runtime")` (since
+1.4.6), ideally inside the function that needs it.
 
 ## Checklist for creating a plugin
 
@@ -421,9 +617,12 @@ my_plugin/
    (for bundled plugins, provide all locales listed under **Localization** and
    keep the keys matching the English source strings exactly).
 5. Keep `pip_dependencies` minimal; reuse bundled packages.
-6. To ship it bundled: add the id to `loader.BUNDLED_PLUGIN_IDS` and add the
+6. For a transcription engine, subclass `TranscriptionEngine`, return it from
+   `transcription_engines()`, and follow the thread rules of "Transcription
+   engines"; check `request.is_canceled()` regularly.
+7. To ship it bundled: add the id to `loader.BUNDLED_PLUGIN_IDS` and add the
    folder to `Buzz.spec` `datas` (e.g. `("buzz/plugins/<id>", "plugins/<id>")`).
-7. Add tests under `tests/plugins/` (see `plugin_system_test.py`).
+8. Add tests under `tests/plugins/` (see `plugin_system_test.py`).
 
 To stop shipping a bundled plugin, remove its id from `BUNDLED_PLUGIN_IDS` and
 add it to `loader.RETIRED_BUNDLED_PLUGIN_IDS`, so the copy already in users'

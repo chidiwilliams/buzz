@@ -36,6 +36,7 @@ BUNDLED_PLUGIN_IDS = [
     "enhanced_language_detection",
     "skip_already_transcribed",
     "reexport_after_editing",
+    "gigaam",
 ]
 
 # Plugins that earlier versions bundled and copied into the user folder, but that

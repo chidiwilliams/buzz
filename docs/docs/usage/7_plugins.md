@@ -4,7 +4,7 @@ title: Plugins
 
 Plugins are available since Buzz version **1.4.5**.
 
-Plugins extend Buzz's transcription pipeline without requiring changes to the core application. They can process audio before transcription, modify transcription results, and run custom actions after a transcription is saved (such as exporting to additional formats or generating summaries).
+Plugins extend Buzz's transcription pipeline without requiring changes to the core application. They can process audio before transcription, modify transcription results, and run custom actions after a transcription is saved (such as exporting to additional formats or generating summaries). Since Buzz **1.4.6** plugins can also add new speech recognition engines.
 
 **To manage plugins:**
 
@@ -23,6 +23,14 @@ Generates a summary of the transcript using an OpenAI-compatible API (e.g. OpenA
 ### Enhanced Language Detection
 
 Automatically detects the spoken language before transcription begins using a local Whisper model. Useful when transcribing files with unknown languages. Can optionally download the tiny Whisper model if no local model is available.
+
+### GigaAM speech recognition
+
+*Available since Buzz version **1.4.6**.*
+
+Adds the **GigaAM** engine to the **Model** list of file import, folder watch and live recording. GigaAM Multilingual-v2 runs on the CPU and supports 21 languages, including Bashkir, Tatar and Kazakh, where it is often much more accurate than Whisper. The model (811 MB) is downloaded from Hugging Face the first time you use it.
+
+When GigaAM is selected you can pick the language (or let it detect the language) and the maximum segment length. The number of CPU threads it uses is set in the plugin's settings.
 
 ### Export to DOCX
 
@@ -47,6 +55,20 @@ Skips transcription if results for the imported file have already been produced.
 
 This is useful when re-importing a folder of files where some have already been transcribed, or when watching a folder automatically.
 
+## Transcription engines from plugins
+
+*Available since Buzz version **1.4.6**.*
+
+A plugin can add speech recognition engines. Once the plugin is enabled, its engines are listed by name in the **Model** drop-down of the file import, folder watch and live recording windows, next to Whisper.cpp, Faster Whisper and the other built-in engines. Disabling the plugin removes them again.
+
+Depending on what the engine offers, selecting it shows:
+
+- a **model** choice; the model is downloaded with progress the first time it is used;
+- a **language** choice, with **Detect Language** if the engine can detect it;
+- the engine's own **options**, such as the segment length.
+
+Buzz remembers the model, language and options you chose for each engine. Transcriptions made with a plugin engine go through the other plugins as usual, so e.g. Export to DOCX or AI Summary work with them too.
+
 ## Building your own plugin
 
 The built-in plugins are a good starting point for writing a custom plugin. Browse the source code in [buzz/plugins](https://github.com/chidiwilliams/buzz/tree/main/buzz/plugins) to see how they are structured and which hooks they use. Alternatively point your AI coding agent to this folder and ask to crete the plugin you need.
@@ -62,5 +84,7 @@ A plugin implements the hooks it needs. Each hook runs at a set point:
 | `after_transcription` | After transcription, before the result is saved. Can change the result. | 1.4.5 |
 | `on_complete` | After the result is saved. For actions such as exporting or summarizing. | 1.4.5 |
 | `on_viewer_closed` | After the user closes a transcript's viewer window. Tells the plugin whether the transcript was changed while it was open, e.g. to export the edited transcript. | 1.4.6 |
+
+To add a speech recognition engine, a plugin returns `TranscriptionEngine` objects from its `transcription_engines` method (since 1.4.6). An engine lists its models, languages and options, downloads its model and transcribes files and, optionally, live recordings. The bundled GigaAM plugin ([buzz/plugins/gigaam](https://github.com/chidiwilliams/buzz/tree/main/buzz/plugins/gigaam)) is a complete example, and [buzz/plugins/AGENTS.md](https://github.com/chidiwilliams/buzz/blob/main/buzz/plugins/AGENTS.md) documents the API.
 
 If you build something useful, please share it with the Buzz community! Open a [GitHub Discussion](https://github.com/chidiwilliams/buzz/discussions) or submit a pull request to have your plugin considered for inclusion as a built-in.

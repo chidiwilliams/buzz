@@ -132,7 +132,15 @@ class RecordingTranscriberWidget(QWidget):
             default_value=default_model,
         )
 
-        if selected_model is None or selected_model.model_type not in model_types:
+        if selected_model is None:
+            selected_model = default_model
+        elif selected_model.model_type == ModelType.PLUGIN:
+            from buzz.plugins import engines
+
+            registered = selected_model.plugin_engine()
+            if registered is None or registered not in engines.list_engines(live=True):
+                selected_model = default_model
+        elif selected_model.model_type not in model_types:
             selected_model = default_model
 
         return selected_model
@@ -568,6 +576,9 @@ class RecordingTranscriberWidget(QWidget):
                 and self.transcription_options.model.hugging_face_model_id == ""):
             button_enabled = False
 
+        if not self.transcription_options.model.is_available():
+            button_enabled = False
+
         self.record_button.setEnabled(button_enabled)
 
     def on_device_changed(self, device_id: int):
@@ -666,7 +677,10 @@ class RecordingTranscriberWidget(QWidget):
         self.reset_recording_controls()
         self.model_loader = None
 
-        if model_path == "" and self.transcription_options.model.model_type != ModelType.OPEN_AI_WHISPER_API:
+        if model_path == "" and self.transcription_options.model.model_type not in (
+            ModelType.OPEN_AI_WHISPER_API,
+            ModelType.PLUGIN,
+        ):
             self.on_transcriber_error("")
             logging.error("Model path is empty, cannot start recording.")
             return

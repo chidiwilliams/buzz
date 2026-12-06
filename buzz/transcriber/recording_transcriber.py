@@ -154,10 +154,12 @@ class RecordingTranscriber(QObject):
                         time.sleep(0.5)
 
         except PortAudioError as exc:
+            self._close_plugin_session(model)
             self.error.emit(str(exc))
             logging.exception("PortAudio error during recording")
             return
         except Exception as exc:
+            self._close_plugin_session(model)
             logging.exception("Unexpected error during recording")
             self.error.emit(str(exc))
             return
@@ -166,6 +168,9 @@ class RecordingTranscriber(QObject):
 
     def _load_model(self):
         model_path = self.model_path
+
+        if self.transcription_options.model.model_type == ModelType.PLUGIN:
+            return self._load_plugin_session()
 
         if self.transcription_options.model.model_type == ModelType.WHISPER_CPP:
             self.start_local_whisper_server()
@@ -248,8 +253,47 @@ class RecordingTranscriber(QObject):
 
         return TransformersTranscriber(model_path)
 
+    def _load_plugin_session(self):
+        from buzz.plugins import engines
+
+        model = self.transcription_options.model
+        registered = model.plugin_engine()
+        if registered is None:
+            self.error.emit(engines.engine_unavailable_message(model.plugin_engine_id))
+            return None
+        try:
+            request = engines.build_request(
+                registered, self.transcription_options, self.model_path
+            )
+            session = registered.engine.start_live_session(
+                request, registered.context()
+            )
+        except Exception as exc:
+            logging.exception("Engine '%s' failed to start live session", registered.key)
+            self.error.emit(str(exc))
+            return None
+        if session is None:
+            self.error.emit(_("The transcription engine failed to start."))
+        return session
+
+    def _transcribe_plugin(self, samples, session, initial_prompt):
+        if self.sample_rate != whisper_audio.SAMPLE_RATE and samples.size:
+            # Engines always get 16 kHz audio, whatever the microphone records.
+            target_size = int(round(samples.size * whisper_audio.SAMPLE_RATE / self.sample_rate))
+            samples = np.interp(
+                np.linspace(0, samples.size - 1, num=target_size),
+                np.arange(samples.size),
+                samples,
+            ).astype(np.float32)
+        engine = self.transcription_options.model.plugin_engine()
+        prompt = initial_prompt if engine and engine.engine.supports_initial_prompt else ""
+        return {"text": session.transcribe(samples, prompt) or ""}
+
     def _transcribe(self, samples, model, initial_prompt):
         model_type = self.transcription_options.model.model_type
+
+        if model_type == ModelType.PLUGIN:
+            return self._transcribe_plugin(samples, model, initial_prompt)
 
         if model_type == ModelType.WHISPER:
             return self._transcribe_whisper(samples, model, initial_prompt)
@@ -381,7 +425,16 @@ class RecordingTranscriber(QObject):
         os.unlink(temp_filename)
         return result
 
+    def _close_plugin_session(self, session):
+        if self.transcription_options.model.model_type != ModelType.PLUGIN or not session:
+            return
+        try:
+            session.close()
+        except Exception:
+            logging.exception("Failed to close the live transcription session")
+
     def _cleanup_model(self, model):
+        self._close_plugin_session(model)
         if model:
             del model
         # Nothing to free if no backend imported torch (whisper.cpp and the API)

@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime
 from uuid import UUID
@@ -6,7 +7,25 @@ from PyQt6.QtSql import QSqlDatabase
 
 from buzz.db.dao.dao import DAO
 from buzz.db.entity.transcription import Transcription
+from buzz.model_loader import ModelType
 from buzz.transcriber.transcriber import FileTranscriptionTask
+
+
+def _plugin_options(task: FileTranscriptionTask) -> dict:
+    """The engine option values the task runs with, for restarting it later.
+
+    Tasks from folder watch carry no values, as the engine uses the ones
+    remembered for it; resolve them now.
+    """
+    options = task.transcription_options
+    registered = options.model.plugin_engine()
+    if registered is None:
+        return dict(options.plugin_options or {})
+    from buzz.plugins import engines
+
+    return engines.resolve_options(
+        registered, options.model.plugin_model_id or "", options.plugin_options
+    )
 
 
 class TranscriptionDAO(DAO[Transcription]):
@@ -36,7 +55,10 @@ class TranscriptionDAO(DAO[Transcription]):
                 word_level_timings,
                 extract_speech,
                 name,
-                notes
+                notes,
+                plugin_engine_id,
+                plugin_model_id,
+                plugin_options
             ) VALUES (
                 :id,
                 :export_formats,
@@ -54,7 +76,10 @@ class TranscriptionDAO(DAO[Transcription]):
                 :word_level_timings,
                 :extract_speech,
                 :name,
-                :notes
+                :notes,
+                :plugin_engine_id,
+                :plugin_model_id,
+                :plugin_options
             )
             """
         )
@@ -83,6 +108,7 @@ class TranscriptionDAO(DAO[Transcription]):
             ":whisper_model_size",
             task.transcription_options.model.whisper_model_size.value
             if task.transcription_options.model.whisper_model_size
+            and task.transcription_options.model.model_type != ModelType.PLUGIN
             else None,
         )
         query.bindValue(
@@ -101,6 +127,18 @@ class TranscriptionDAO(DAO[Transcription]):
         )
         query.bindValue(":name", None)  # name is not available in FileTranscriptionTask
         query.bindValue(":notes", None)  # notes is not available in FileTranscriptionTask
+        model = task.transcription_options.model
+        is_plugin = model.model_type == ModelType.PLUGIN
+        query.bindValue(
+            ":plugin_engine_id", model.plugin_engine_id if is_plugin else None
+        )
+        query.bindValue(
+            ":plugin_model_id", model.plugin_model_id if is_plugin else None
+        )
+        query.bindValue(
+            ":plugin_options",
+            json.dumps(_plugin_options(task), default=str) if is_plugin else None,
+        )
         if not query.exec():
             raise Exception(query.lastError().text())
 
@@ -140,7 +178,10 @@ class TranscriptionDAO(DAO[Transcription]):
                 word_level_timings,
                 extract_speech,
                 name,
-                notes
+                notes,
+                plugin_engine_id,
+                plugin_model_id,
+                plugin_options
             ) VALUES (
                 :id,
                 :export_formats,
@@ -158,7 +199,10 @@ class TranscriptionDAO(DAO[Transcription]):
                 :word_level_timings,
                 :extract_speech,
                 :name,
-                :notes
+                :notes,
+                :plugin_engine_id,
+                :plugin_model_id,
+                :plugin_options
             )
             """
         )
