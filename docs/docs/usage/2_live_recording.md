@@ -65,7 +65,7 @@ and [Virtual Audio Cable](https://vac.muzychenko.net/en/)).
 
 ### Record audio playing from computer (Windows)
 
-To transcribe system audio you need to configure virtual audio device and connect output from the applications you whant to transcribe to this virtual speaker. After that you can select it as source in the Buzz.
+To transcribe system audio you need to configure virtual audio device and connect output from the applications you want to transcribe to this virtual speaker. After that you can select it as source in the Buzz.
 
 1. Install [VB CABLE](https://vb-audio.com/Cable/) as virtual audio device. 
 
