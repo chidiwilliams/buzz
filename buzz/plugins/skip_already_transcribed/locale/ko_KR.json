@@ -1,0 +1,8 @@
+{
+  "Skip Already Transcribed": "이미 받아쓴 파일 건너뛰기",
+  "Skip transcription if results already exist on disk or in the database": "결과가 디스크나 데이터베이스에 이미 있으면 받아쓰기를 건너뜁니다",
+  "Check for existing result files": "결과 파일이 있는지 확인",
+  "Skip if a .txt, .srt, or .vtt file matching the audio filename is found next to it": "오디오 파일 옆에 이름이 같은 .txt, .srt, .vtt 파일이 있으면 건너뜁니다",
+  "Check in transcription database": "받아쓰기 데이터베이스에서 확인",
+  "Skip if this file has already been transcribed and the record exists in the database": "이 파일을 이미 받아썼고 데이터베이스에 기록이 있으면 건너뜁니다"
+}
