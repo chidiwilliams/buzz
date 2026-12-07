@@ -1,0 +1,6 @@
+{
+  "Enhanced language detection": "향상된 언어 감지",
+  "Detect the spoken language with whisper.cpp before transcription (using the largest downloaded model, or the tiny model otherwise) and use it for the transcription and exported file names. Only runs when the language is set to auto-detect.": "받아쓰기 전에 whisper.cpp로 말하는 언어를 감지해(다운로드한 모델 중 가장 큰 모델, 없으면 tiny 모델 사용) 받아쓰기와 내보낸 파일 이름에 씁니다. 언어를 자동 감지로 두었을 때만 작동합니다.",
+  "Download tiny model if none available": "쓸 모델이 없으면 tiny 모델 다운로드",
+  "If no whisper.cpp model is downloaded, download the tiny model to use for language detection.": "다운로드한 whisper.cpp 모델이 없으면 언어를 감지할 tiny 모델을 다운로드합니다."
+}

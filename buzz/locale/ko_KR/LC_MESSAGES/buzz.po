@@ -1,0 +1,2108 @@
+# Korean translation for Buzz.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-11-20 16:50+0200\n"
+"PO-Revision-Date: 2026-12-07 10:16+0900\n"
+"Last-Translator: CokeRoach <341704930+CokeRoach@users.noreply.github.com>\n"
+"Language-Team: Korean\n"
+"Language: ko_KR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: buzz/widgets/import_url_dialog.py buzz/settings/shortcut.py
+msgid "Import URL"
+msgstr "URL 가져오기"
+
+#: buzz/widgets/import_url_dialog.py
+msgid "https://example.com/audio.mp3"
+msgstr "https://example.com/audio.mp3"
+
+#: buzz/widgets/import_url_dialog.py
+#: buzz/widgets/preferences_dialog/preferences_dialog.py
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+#: buzz/widgets/plugins_dialog/plugin_settings_dialog.py
+#: buzz/widgets/main_window.py
+msgid "Ok"
+msgstr "확인"
+
+#: buzz/widgets/import_url_dialog.py
+#: buzz/widgets/preferences_dialog/preferences_dialog.py
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+#: buzz/widgets/plugins_dialog/plugin_settings_dialog.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+#: buzz/widgets/model_download_progress_dialog.py buzz/widgets/main_window.py
+msgid "Cancel"
+msgstr "취소"
+
+#: buzz/widgets/import_url_dialog.py
+msgid "URL:"
+msgstr "URL:"
+
+#: buzz/widgets/import_url_dialog.py
+msgid "Invalid URL"
+msgstr "잘못된 URL"
+
+#: buzz/widgets/import_url_dialog.py
+msgid "The URL you entered is invalid."
+msgstr "입력한 URL이 올바르지 않습니다."
+
+#: buzz/widgets/presentation_window.py
+msgid "Live Transcript Presentation"
+msgstr "실시간 자막 화면"
+
+#: buzz/widgets/system_tray.py
+msgid "Show Buzz"
+msgstr "Buzz 열기"
+
+#: buzz/widgets/system_tray.py buzz/widgets/menu_bar.py
+msgid "Quit"
+msgstr "종료"
+
+#: buzz/widgets/preferences_dialog/shortcuts_editor_preferences_widget.py
+msgid "Reset to Defaults"
+msgstr "기본값으로 되돌리기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "English"
+msgstr "영어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Catalan"
+msgstr "카탈루냐어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Danish"
+msgstr "덴마크어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Dutch"
+msgstr "네덜란드어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "French"
+msgstr "프랑스어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "German"
+msgstr "독일어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Spanish"
+msgstr "스페인어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Italian"
+msgstr "이탈리아어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Japanese"
+msgstr "일본어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Latvian"
+msgstr "라트비아어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Polish"
+msgstr "폴란드어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Portuguese (Brazil)"
+msgstr "포르투갈어(브라질)"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Russian"
+msgstr "러시아어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Turkish"
+msgstr "튀르키예어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/transcriber/transcriber.py
+msgid "Ukrainian"
+msgstr "우크라이나어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Chinese (Simplified)"
+msgstr "중국어(간체)"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Chinese (Traditional)"
+msgstr "중국어(번체)"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Restart required!"
+msgstr "다시 시작해야 적용됩니다!"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Ui Language"
+msgstr "화면 언어"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Font Size"
+msgstr "글자 크기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Minimize to system tray"
+msgstr "최소화하면 시스템 트레이로 보내기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Close to system tray"
+msgstr "닫으면 시스템 트레이로 보내기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid ""
+"Keep Buzz running when the main window is closed. Use Quit in the tray menu "
+"to exit."
+msgstr "창을 닫아도 Buzz를 계속 실행합니다. 완전히 끝내려면 트레이 메뉴에서 종료를 누르세요."
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Test"
+msgstr "테스트"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "OpenAI API key"
+msgstr "OpenAI API 키"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "OpenAI base url"
+msgstr "OpenAI 기본 URL"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "OpenAI API model"
+msgstr "OpenAI API 모델"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Default export file name"
+msgstr "내보내기 기본 파일 이름"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Enable live recording transcription export"
+msgstr "실시간 녹음 받아쓰기 내보내기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Browse"
+msgstr "찾아보기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Export folder"
+msgstr "내보내기 폴더"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Live recording mode"
+msgstr "실시간 녹음 방식"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid ""
+"Note: Live recording export settings will be moved to the Advanced Settings "
+"in the Live Recording screen in a future version."
+msgstr "참고: 실시간 녹음 내보내기 설정은 이후 버전에서 실시간 녹음 화면의 고급 설정으로 옮겨집니다."
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Use 8-bit quantization to reduce memory usage"
+msgstr "메모리를 덜 쓰도록 8비트 양자화 사용"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid ""
+"Applies to Huggingface and Faster Whisper models. Reduces GPU memory usage "
+"but may slightly decrease transcription quality."
+msgstr "Hugging Face와 Faster Whisper 모델에 적용됩니다. GPU 메모리를 덜 쓰지만 받아쓰기 품질이 조금 떨어질 수 있습니다."
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Reduce GPU RAM"
+msgstr "GPU 메모리 줄이기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Use only CPU and disable GPU acceleration"
+msgstr "CPU만 사용하고 GPU 가속 끄기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
+msgstr "큰 모델이 GPU 메모리에 들어가지 않아 Buzz가 멈추면 켜세요"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Disable GPU"
+msgstr "GPU 끄기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Prevent system sleep while transcriptions are queued"
+msgstr "대기 중인 받아쓰기가 있으면 절전 모드로 들어가지 않기"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "OpenAI API Key Test"
+msgstr "OpenAI API 키 테스트"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid ""
+"Your API key is valid. Buzz will use this key to perform Whisper API "
+"transcriptions and AI translations."
+msgstr "API 키가 올바릅니다. Buzz는 이 키로 Whisper API 받아쓰기와 AI 번역을 합니다."
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid "Invalid API key"
+msgstr "잘못된 API 키"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid ""
+"API supports only base64 characters (A-Za-z0-9+/=_-). Other characters in "
+"API key may cause errors."
+msgstr "API 키에는 base64 문자(A-Za-z0-9+/=_-)만 쓸 수 있습니다. 다른 문자가 있으면 오류가 날 수 있습니다."
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Select Export Folder"
+msgstr "내보내기 폴더 선택"
+
+#: buzz/widgets/preferences_dialog/general_preferences_widget.py
+msgid ""
+"OpenAI API returned invalid response. Please check the API url or your key. "
+"Transcription and translation may still work if the API does not support key "
+"validation."
+msgstr "OpenAI API가 잘못된 응답을 보냈습니다. API URL이나 키를 확인하세요. API가 키 확인을 지원하지 않아도 받아쓰기와 번역은 될 수 있습니다."
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+msgid "Enable folder watch"
+msgstr "폴더 감시 사용"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+msgid "Delete processed files"
+msgstr "처리한 파일 삭제"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+msgid "Note: Audio playback will not be available"
+msgstr "참고: 오디오를 재생할 수 없게 됩니다"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+msgid "Input folder"
+msgstr "입력 폴더"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+#: buzz/plugins/export_docx/plugin.py
+msgid "Output folder"
+msgstr "출력 폴더"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+#: buzz/widgets/transcriber/file_transcriber_widget.py
+msgid "Speaker identification"
+msgstr "화자 구분"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+msgid "Select Input Folder"
+msgstr "입력 폴더 선택"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+msgid "Select Output Folder"
+msgstr "출력 폴더 선택"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+#: buzz/widgets/transcription_tasks_table_widget.py
+#: buzz/widgets/update_dialog.py buzz/widgets/main_window.py
+#: buzz/model_loader.py
+msgid "Error"
+msgstr "오류"
+
+#: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
+msgid ""
+"The output folder cannot be the input folder or a subfolder of it. This "
+"would cause transcriptions to be processed repeatedly. Please choose a "
+"different output folder."
+msgstr "출력 폴더는 입력 폴더나 그 하위 폴더일 수 없습니다. 받아쓰기가 계속 반복됩니다. 다른 출력 폴더를 고르세요."
+
+#: buzz/widgets/preferences_dialog/preferences_dialog.py
+msgid "Preferences"
+msgstr "환경설정"
+
+#: buzz/widgets/preferences_dialog/preferences_dialog.py
+msgid "General"
+msgstr "일반"
+
+#: buzz/widgets/preferences_dialog/preferences_dialog.py
+msgid "Models"
+msgstr "모델"
+
+#: buzz/widgets/preferences_dialog/preferences_dialog.py
+msgid "Shortcuts"
+msgstr "단축키"
+
+#: buzz/widgets/preferences_dialog/preferences_dialog.py
+msgid "Folder Watch"
+msgstr "폴더 감시"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "What model should I use?"
+msgstr "어떤 모델을 쓰면 좋을까요?"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Group"
+msgstr "그룹"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Huggingface ID of a Faster whisper model"
+msgstr "Faster Whisper 모델의 Hugging Face ID"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Name for the custom model"
+msgstr "사용자 지정 모델 이름"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Add local model file"
+msgstr "컴퓨터의 모델 파일 추가"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Add model from URL"
+msgstr "URL로 모델 추가"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Download"
+msgstr "다운로드"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Show file location"
+msgstr "파일 위치 보기"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Delete"
+msgstr "삭제"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Downloaded"
+msgstr "다운로드됨"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Available for Download"
+msgstr "다운로드할 수 있음"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Download link to Whisper.cpp ggml model file"
+msgstr "Whisper.cpp ggml 모델 파일의 다운로드 주소"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+#: buzz/widgets/transcriber/transcription_options_group_box.py
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Custom"
+msgstr "사용자 지정"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Select Whisper.cpp model file"
+msgstr "Whisper.cpp 모델 파일 선택"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Whisper.cpp model"
+msgstr "Whisper.cpp 모델"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "All files"
+msgstr "모든 파일"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Delete Model"
+msgstr "모델 삭제"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Are you sure you want to delete the selected model?"
+msgstr "선택한 모델을 삭제할까요?"
+
+#: buzz/widgets/preferences_dialog/models_preferences_widget.py
+msgid "Download failed"
+msgstr "다운로드 실패"
+
+#: buzz/widgets/audio_file_player_loader.py
+msgid "Loading audio"
+msgstr "오디오 불러오는 중"
+
+#: buzz/widgets/audio_file_player_loader.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Could not load audio"
+msgstr "오디오를 불러올 수 없습니다"
+
+#: buzz/widgets/audio_file_player_loader.py
+msgid "Audio file not found: {}"
+msgstr "오디오 파일을 찾을 수 없습니다: {}"
+
+#: buzz/widgets/record_button.py buzz/widgets/main_window_toolbar.py
+msgid "Record"
+msgstr "녹음"
+
+#: buzz/widgets/record_button.py
+msgid "Stop"
+msgstr "중지"
+
+#: buzz/widgets/transcriber/languages_combo_box.py
+msgid "Detect Language"
+msgstr "언어 자동 감지"
+
+#: buzz/widgets/transcriber/mms_language_line_edit.py
+msgid "e.g., eng, fra, deu"
+msgstr "예: eng, fra, kor"
+
+#: buzz/widgets/transcriber/mms_language_line_edit.py
+msgid ""
+"Enter an ISO 639-3 language code (3 letters).\n"
+"Examples: eng (English), fra (French), deu (German),\n"
+"spa (Spanish), lav (Latvian)"
+msgstr ""
+"ISO 639-3 언어 코드(3글자)를 입력하세요.\n"
+"예: eng(영어), fra(프랑스어), deu(독일어),\n"
+"spa(스페인어), kor(한국어)"
+
+#: buzz/widgets/transcriber/file_transcriber_widget.py
+msgid "Run"
+msgstr "실행"
+
+#: buzz/widgets/transcriber/transcription_options_group_box.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Model:"
+msgstr "모델:"
+
+#: buzz/widgets/transcriber/transcription_options_group_box.py
+#: buzz/transcriber/recording_transcriber.py
+msgid "First time use of a model may take up to several minutest to load."
+msgstr "모델을 처음 쓸 때는 불러오는 데 몇 분 걸릴 수 있습니다."
+
+#: buzz/widgets/transcriber/transcription_options_group_box.py
+msgid "Api Key:"
+msgstr "API 키:"
+
+#: buzz/widgets/transcriber/transcription_options_group_box.py
+msgid "Task:"
+msgstr "작업:"
+
+#: buzz/widgets/transcriber/transcription_options_group_box.py
+msgid "Language:"
+msgstr "언어:"
+
+#: buzz/widgets/transcriber/initial_prompt_text_edit.py
+msgid "Enter prompt..."
+msgstr "프롬프트를 입력하세요..."
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Advanced Settings"
+msgstr "고급 설정"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Speech recognition settings"
+msgstr "음성 인식 설정"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Initial Prompt:"
+msgstr "초기 프롬프트:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Translation settings"
+msgstr "번역 설정"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Enable AI translation"
+msgstr "AI 번역 사용"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "AI model:"
+msgstr "AI 모델:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Open documentation for AI translation models"
+msgstr "AI 번역 모델 설명서 열기"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid ""
+"Please translate each text sent to you from English to Spanish. Translation "
+"will be used in an automated system, please do not add any comments or "
+"notes, just the translation."
+msgstr "보내 드리는 글을 영어에서 한국어로 번역해 주세요. 번역은 자동화된 시스템에서 사용되므로 설명이나 메모는 붙이지 말고 번역문만 보내 주세요."
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Instructions for AI:"
+msgstr "AI에게 보낼 지시문:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Recording settings"
+msgstr "녹음 설정"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Silence threshold:"
+msgstr "무음 기준값:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Line separator:"
+msgstr "줄 구분 기호:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Transcription step:"
+msgstr "받아쓰기 간격:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Hide unconfirmed"
+msgstr "확정되지 않은 글 숨기기"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Enable live recording export"
+msgstr "실시간 녹음 내보내기 사용"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Export folder:"
+msgstr "내보내기 폴더:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Export file name:"
+msgstr "내보내기 파일 이름:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Text file (.txt)"
+msgstr "텍스트 파일 (.txt)"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "CSV (.csv)"
+msgstr "CSV (.csv)"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid "Export file type:"
+msgstr "내보내기 파일 형식:"
+
+#: buzz/widgets/transcriber/advanced_settings_dialog.py
+msgid ""
+"Limit export entries\n"
+"(0 = export all):"
+msgstr ""
+"내보낼 항목 수\n"
+"(0이면 모두 내보냄):"
+
+#: buzz/widgets/transcriber/file_transcription_form_widget.py
+msgid "Word-level timings"
+msgstr "단어별 시간 정보"
+
+#: buzz/widgets/transcriber/file_transcription_form_widget.py
+msgid "Extract speech"
+msgstr "음성만 추출"
+
+#: buzz/widgets/transcriber/file_transcription_form_widget.py
+msgid "Export:"
+msgstr "내보내기:"
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+msgid "Identify speakers"
+msgstr "화자 구분"
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+msgid ""
+"Identify speakers after transcription and add speaker labels to the exported "
+"transcripts. Transcription will take longer."
+msgstr "받아쓰기가 끝난 뒤 화자를 구분해 내보낸 글에 화자 이름을 넣습니다. 받아쓰기 시간이 더 걸립니다."
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "MSDD"
+msgstr "MSDD"
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Sortformer"
+msgstr "Sortformer"
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Auto"
+msgstr "자동"
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Set the known number of speakers, or use Auto to detect it."
+msgstr "화자 수를 알면 정해 주고, 모르면 자동으로 두세요."
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Merge speaker sentences"
+msgstr "같은 화자의 문장 합치기"
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Speakers:"
+msgstr "화자 수:"
+
+#: buzz/widgets/transcriber/speaker_identification_options_widget.py
+#: buzz/widgets/transcription_tasks_table_widget.py
+#: buzz/plugins/ai_summary/plugin.py
+msgid "Model"
+msgstr "모델"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Huggingface ID of a model"
+msgstr "모델의 Hugging Face ID"
+
+#: buzz/widgets/transcriber/advanced_settings_button.py
+msgid "Advanced..."
+msgstr "고급..."
+
+#: buzz/widgets/main_window_toolbar.py
+msgid "New File Transcription"
+msgstr "새 파일 받아쓰기"
+
+#: buzz/widgets/main_window_toolbar.py
+msgid "New URL Transcription"
+msgstr "새 URL 받아쓰기"
+
+#: buzz/widgets/main_window_toolbar.py
+msgid "Open Transcript"
+msgstr "받아쓴 글 열기"
+
+#: buzz/widgets/main_window_toolbar.py buzz/settings/shortcut.py
+msgid "Cancel Transcription"
+msgstr "받아쓰기 취소"
+
+#: buzz/widgets/main_window_toolbar.py buzz/widgets/main_window.py
+#: buzz/settings/shortcut.py
+msgid "Clear History"
+msgstr "기록 지우기"
+
+#: buzz/widgets/main_window_toolbar.py buzz/widgets/update_dialog.py
+msgid "Update Available"
+msgstr "업데이트 있음"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "In Progress"
+msgstr "진행 중"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Completed"
+msgstr "완료"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Failed"
+msgstr "실패"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Canceled"
+msgstr "취소됨"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Queued"
+msgstr "대기 중"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Skipped"
+msgstr "건너뜀"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "File Name / URL"
+msgstr "파일 이름 / URL"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Task"
+msgstr "작업"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Status"
+msgstr "상태"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Date Completed"
+msgstr "완료한 날짜"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Date Added"
+msgstr "추가한 날짜"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Notes"
+msgstr "메모"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Reset Column Order"
+msgstr "열 순서 되돌리기"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Restart Transcription"
+msgstr "받아쓰기 다시 시작"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Rename"
+msgstr "이름 바꾸기"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Add/Edit Notes"
+msgstr "메모 추가/편집"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Rename Transcription"
+msgstr "받아쓰기 이름 바꾸기"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Enter new name:"
+msgstr "새 이름을 입력하세요:"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Enter some relevant notes for this transcription:"
+msgstr "이 받아쓰기에 관한 메모를 입력하세요:"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Cannot Restart"
+msgstr "다시 시작할 수 없음"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Only failed, canceled, or skipped transcriptions can be restarted."
+msgstr "실패하거나 취소되거나 건너뛴 받아쓰기만 다시 시작할 수 있습니다."
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Failed to restart transcription: {}"
+msgstr "받아쓰기를 다시 시작하지 못했습니다: {}"
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid ""
+"Could not restart transcription: model not available and could not be "
+"downloaded."
+msgstr "받아쓰기를 다시 시작하지 못했습니다: 모델이 없고 다운로드할 수도 없습니다."
+
+#: buzz/widgets/transcription_tasks_table_widget.py
+msgid "Could not restart transcription: transcriber worker not found."
+msgstr "받아쓰기를 다시 시작하지 못했습니다: 받아쓰기 작업기를 찾을 수 없습니다."
+
+#: buzz/widgets/cuda_installer_widget.py
+msgid "Nvidia GPU Acceleration"
+msgstr "Nvidia GPU 가속"
+
+#: buzz/widgets/cuda_installer_widget.py
+msgid "Install Nvidia GPU Acceleration?"
+msgstr "Nvidia GPU 가속을 설치할까요?"
+
+#: buzz/widgets/cuda_installer_widget.py
+msgid ""
+"Installing GPU acceleration for Nvidia GPUS allows Buzz to transcribe audio "
+"significantly faster using CUDA. For other GPU brands this acceleration will "
+"have no effect. CUDA is not needed to run whisper.cpp.\n"
+"\n"
+"This will download and install PyTorch with CUDA support (~8 GB). Buzz must "
+"be restarted after installation."
+msgstr ""
+"Nvidia GPU 가속을 설치하면 CUDA로 훨씬 빠르게 받아쓸 수 있습니다. 다른 회사의 GPU에는 효과가 없습니다. whisper.cpp는 CUDA가 없어도 됩니다.\n"
+"\n"
+"CUDA를 지원하는 PyTorch(약 8GB)를 다운로드해 설치합니다. 설치한 뒤에는 Buzz를 다시 시작해야 합니다."
+
+#: buzz/widgets/cuda_installer_widget.py
+msgid "Install GPU Support"
+msgstr "GPU 지원 설치"
+
+#: buzz/widgets/cuda_installer_widget.py
+msgid "Not Now"
+msgstr "나중에"
+
+#: buzz/widgets/cuda_installer_widget.py
+msgid "Installation complete! Restart Buzz to enable GPU acceleration."
+msgstr "설치했습니다! GPU 가속을 쓰려면 Buzz를 다시 시작하세요."
+
+#: buzz/widgets/cuda_installer_widget.py buzz/widgets/about_dialog.py
+msgid "Close"
+msgstr "닫기"
+
+#: buzz/widgets/cuda_installer_widget.py
+msgid "Installation failed: {}"
+msgstr "설치하지 못했습니다: {}"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Live Recording"
+msgstr "실시간 녹음"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Click Record to begin..."
+msgstr "녹음을 누르면 시작합니다..."
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Waiting for AI translation..."
+msgstr "AI 번역을 기다리는 중..."
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Microphone:"
+msgstr "마이크:"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Show in new window"
+msgstr "새 창에서 보기"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Text Size:"
+msgstr "글자 크기:"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Theme"
+msgstr "테마"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Light"
+msgstr "밝게"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Dark"
+msgstr "어둡게"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Text Color"
+msgstr "글자 색"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Background Color"
+msgstr "배경색"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Fullscreen"
+msgstr "전체 화면"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Copy"
+msgstr "복사"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Copy transcription to clipboard"
+msgstr "받아쓴 글을 클립보드에 복사"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Nothing to copy!"
+msgstr "복사할 내용이 없습니다!"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Copy failed"
+msgstr "복사 실패"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Copied!"
+msgstr "복사했습니다!"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Select Text Color"
+msgstr "글자 색 선택"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "Select Background Color"
+msgstr "배경색 선택"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid "An error occurred while starting a new recording:"
+msgstr "새 녹음을 시작하는 중 오류가 발생했습니다:"
+
+#: buzz/widgets/recording_transcriber_widget.py
+msgid ""
+"Please check your audio devices or check the application logs for more "
+"information."
+msgstr "오디오 장치를 확인하거나 앱 로그에서 자세한 내용을 확인하세요."
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Plugins"
+msgstr "플러그인"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid ""
+"Plugins run with full access to your system. Only install plugins from "
+"sources you trust."
+msgstr "플러그인은 컴퓨터 전체에 접근할 수 있습니다. 믿을 수 있는 곳의 플러그인만 설치하세요."
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Add by URL..."
+msgstr "URL로 추가..."
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Settings..."
+msgstr "설정..."
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Move Up"
+msgstr "위로 이동"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Move Down"
+msgstr "아래로 이동"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Remove"
+msgstr "제거"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Remove plugin"
+msgstr "플러그인 제거"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Remove plugin '{}'?"
+msgstr "'{}' 플러그인을 제거할까요?"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Add plugin"
+msgstr "플러그인 추가"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Plugin URL (.zip):"
+msgstr "플러그인 URL (.zip):"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Installing plugin..."
+msgstr "플러그인 설치 중..."
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid "Add plugin failed"
+msgstr "플러그인 추가 실패"
+
+#: buzz/widgets/plugins_dialog/plugins_dialog.py
+msgid ""
+"Could not install the plugin:\n"
+"{}"
+msgstr ""
+"플러그인을 설치할 수 없습니다:\n"
+"{}"
+
+#: buzz/widgets/plugins_dialog/plugin_settings_dialog.py
+msgid "Plugin not available."
+msgstr "사용할 수 없는 플러그인입니다."
+
+#: buzz/widgets/update_dialog.py
+msgid "A new version of Buzz is available!"
+msgstr "새 Buzz 버전이 나왔습니다!"
+
+#: buzz/widgets/update_dialog.py
+msgid "Current version:"
+msgstr "현재 버전:"
+
+#: buzz/widgets/update_dialog.py
+msgid "New version:"
+msgstr "새 버전:"
+
+#: buzz/widgets/update_dialog.py
+msgid "Release Notes:"
+msgstr "릴리스 노트:"
+
+#: buzz/widgets/update_dialog.py
+msgid "Download and Install"
+msgstr "다운로드하고 설치"
+
+#: buzz/widgets/update_dialog.py
+msgid "No download URL available for your platform."
+msgstr "이 운영체제에 맞는 다운로드 주소가 없습니다."
+
+#: buzz/widgets/update_dialog.py
+msgid "Downloading file {} of {}..."
+msgstr "파일 {} / {} 다운로드 중..."
+
+#: buzz/widgets/update_dialog.py
+msgid "Downloading file {} of {} ({:.1f} MB / {:.1f} MB)..."
+msgstr "파일 {} / {} 다운로드 중 ({:.1f} MB / {:.1f} MB)..."
+
+#: buzz/widgets/update_dialog.py
+msgid "Download Failed"
+msgstr "다운로드 실패"
+
+#: buzz/widgets/update_dialog.py
+msgid "Failed to download the update: {}"
+msgstr "업데이트를 다운로드하지 못했습니다: {}"
+
+#: buzz/widgets/update_dialog.py
+msgid "Failed to save the installer: {}"
+msgstr "설치 파일을 저장하지 못했습니다: {}"
+
+#: buzz/widgets/update_dialog.py
+msgid "Download complete!"
+msgstr "다운로드했습니다!"
+
+#: buzz/widgets/update_dialog.py
+msgid "Failed to run the installer: {}"
+msgstr "설치 파일을 실행하지 못했습니다: {}"
+
+#: buzz/widgets/about_dialog.py buzz/widgets/menu_bar.py
+msgid "About"
+msgstr "정보"
+
+#: buzz/widgets/about_dialog.py
+msgid "Version"
+msgstr "버전"
+
+#: buzz/widgets/about_dialog.py
+msgid "Check for updates"
+msgstr "업데이트 확인"
+
+#: buzz/widgets/about_dialog.py
+msgid "Show logs"
+msgstr "로그 보기"
+
+#: buzz/widgets/about_dialog.py
+msgid "Install CUDA Acceleration"
+msgstr "CUDA 가속 설치"
+
+#: buzz/widgets/about_dialog.py
+msgid "You're up to date!"
+msgstr "최신 버전입니다!"
+
+#: buzz/widgets/audio_meter_widget.py
+msgid "Average volume"
+msgstr "평균 음량"
+
+#: buzz/widgets/audio_meter_widget.py
+msgid "Queue"
+msgstr "대기열"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Unassigned"
+msgstr "지정 안 됨"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "Choose an identified speaker or type a new speaker name."
+msgstr "구분된 화자를 고르거나 새 화자 이름을 입력하세요."
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "Start"
+msgstr "시작"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "End"
+msgstr "끝"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "Speaker"
+msgstr "화자"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+#: buzz/widgets/transcription_viewer/transcription_view_mode_tool_button.py
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Text"
+msgstr "텍스트"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+#: buzz/widgets/transcription_viewer/transcription_view_mode_tool_button.py
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Translation"
+msgstr "번역"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid ""
+"Double-click to edit. Select multiple rows and right-click to assign "
+"speakers."
+msgstr "두 번 클릭하면 고칠 수 있습니다. 여러 줄을 선택해 오른쪽 클릭하면 화자를 지정할 수 있습니다."
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "Assign Speaker"
+msgstr "화자 지정"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "New Speaker…"
+msgstr "새 화자…"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "New Speaker"
+msgstr "새 화자"
+
+#: buzz/widgets/transcription_viewer/transcription_segments_editor_widget.py
+msgid "Speaker name:"
+msgstr "화자 이름:"
+
+#: buzz/widgets/transcription_viewer/transcription_view_mode_tool_button.py
+msgid "View"
+msgstr "보기"
+
+#: buzz/widgets/transcription_viewer/transcription_view_mode_tool_button.py
+msgid "Timestamps"
+msgstr "시간 표시"
+
+#: buzz/widgets/transcription_viewer/transcription_view_mode_tool_button.py
+msgid "Speakers"
+msgstr "화자"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Speaker:"
+msgstr "화자:"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Export"
+msgstr "내보내기"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translate"
+msgstr "번역"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Resize"
+msgstr "자막 길이 조정"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Identify Speakers"
+msgstr "화자 구분"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Find"
+msgstr "찾기"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Show/Hide Search Bar (Ctrl+F)"
+msgstr "검색창 보이기/숨기기 (Ctrl+F)"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Find:"
+msgstr "찾기:"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Enter text to find..."
+msgstr "찾을 내용을 입력하세요..."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Previous match (Shift+Enter)"
+msgstr "이전 결과 (Shift+Enter)"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Next match (Ctrl+Enter)"
+msgstr "다음 결과 (Ctrl+Enter)"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Clear"
+msgstr "지우기"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Playback Controls:"
+msgstr "재생 조작:"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Loop Segment"
+msgstr "구간 반복"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Enable/disable looping when clicking on transcript segments"
+msgstr "받아쓴 글의 구간을 클릭했을 때 반복 재생할지 정합니다"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Follow Audio"
+msgstr "오디오 따라가기"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Enable/disable following the current audio position in the transcript. When "
+"enabled, automatically scrolls to current text."
+msgstr "받아쓴 글에서 지금 재생되는 위치를 따라갈지 정합니다. 켜면 지금 말하는 글로 자동으로 이동합니다."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Scroll to Current"
+msgstr "지금 위치로 이동"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Scroll to the currently spoken text"
+msgstr "지금 말하는 글로 이동"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "1 of 100+ matches"
+msgstr "1 / 100개 이상 일치"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "1 of "
+msgstr "1 /"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid " matches"
+msgstr "개 일치"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "No matches found"
+msgstr "일치하는 내용이 없습니다"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid " of 100+ matches"
+msgstr " / 100개 이상 일치"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid " of "
+msgstr " /"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "All speakers"
+msgstr "모든 화자"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "No segments for this speaker."
+msgstr "이 화자가 말한 구간이 없습니다."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "API Key Required"
+msgstr "API 키 필요"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Please enter OpenAI API Key in preferences"
+msgstr "환경설정에서 OpenAI API 키를 입력하세요"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Speaker identification is already in progress in another window"
+msgstr "다른 창에서 이미 화자를 구분하고 있습니다"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Settings"
+msgstr "설정"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Create new transcript"
+msgstr "새 받아쓰기로 만들기"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Extend end time"
+msgstr "끝나는 시간 늘리기"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Extend endings by up to (seconds)"
+msgstr "끝나는 시간을 최대 몇 초 늘릴지"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Extend endings"
+msgstr "끝나는 시간 늘리기"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Resize Options"
+msgstr "자막 길이 조정 옵션"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Desired subtitle length"
+msgstr "원하는 자막 길이"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Available only if word level timings were disabled during transcription"
+msgstr "단어별 시간 정보 없이 받아쓴 경우에만 쓸 수 있습니다"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Merge Options"
+msgstr "합치기 옵션"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid "Merge by gap"
+msgstr "간격으로 합치기"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid "Split by punctuation"
+msgstr "문장 부호로 나누기"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid "Split by max length"
+msgstr "최대 길이로 나누기"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Merge"
+msgstr "합치기"
+
+#: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
+msgid "Available only if word level timings were enabled during transcription"
+msgstr "단어별 시간 정보를 켜고 받아쓴 경우에만 쓸 수 있습니다"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "3/8 Loading alignment model (retrying with cache...)"
+msgstr "3/8 맞춤 모델 불러오는 중 (캐시로 다시 시도 중...)"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid ""
+"Failed to load alignment model. Please check your internet connection and "
+"try again."
+msgstr "맞춤 모델을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요."
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "5/8 Preparing transcripts"
+msgstr "5/8 받아쓴 글 준비 중"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "0/0 Error identifying speakers"
+msgstr "0/0 화자 구분 중 오류"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid ""
+"Speaker identification is not available: failed to load required libraries."
+msgstr "화자 구분을 쓸 수 없습니다: 필요한 라이브러리를 불러오지 못했습니다."
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "1/8 Collecting transcripts"
+msgstr "1/8 받아쓴 글 모으는 중"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "2/8 Loading audio"
+msgstr "2/8 오디오 불러오는 중"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "3/8 Loading alignment model"
+msgstr "3/8 맞춤 모델 불러오는 중"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "4/8 Processing audio"
+msgstr "4/8 오디오 처리 중"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "6/8 Identifying speakers"
+msgstr "6/8 화자 구분 중"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "7/8 Mapping speakers to transcripts"
+msgstr "7/8 받아쓴 글에 화자 연결 중"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "8/8 Identification done"
+msgstr "8/8 화자 구분 완료"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Step 1: Identify speakers"
+msgstr "1단계: 화자 구분"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Identify"
+msgstr "구분하기"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Ready to identify speakers"
+msgstr "화자를 구분할 준비가 됐습니다"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Audio file not found"
+msgstr "오디오 파일을 찾을 수 없습니다"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Step 2: Name speakers"
+msgstr "2단계: 화자 이름 정하기"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Play sample"
+msgstr "음성 들어 보기"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Save as new recording"
+msgstr "새 녹음으로 저장"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Save"
+msgstr "저장"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Cancelling..."
+msgstr "취소하는 중..."
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Cancelled"
+msgstr "취소됨"
+
+#: buzz/widgets/transcription_viewer/speaker_identification_widget.py
+msgid "Showing the result of the previous identification"
+msgstr "이전에 구분한 결과를 보여 줍니다"
+
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "DOCX – Speakers"
+msgstr "DOCX – 화자 포함"
+
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Save File"
+msgstr "파일 저장"
+
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Text files"
+msgstr "텍스트 파일"
+
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Include timestamps for each speaker turn?"
+msgstr "화자가 바뀔 때마다 시간을 넣을까요?"
+
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Word documents"
+msgstr "Word 문서"
+
+#: buzz/widgets/transcription_viewer/export_transcription_menu.py
+msgid "Export Failed"
+msgstr "내보내기 실패"
+
+#: buzz/widgets/model_download_progress_dialog.py
+msgid "Downloading model"
+msgstr "모델 다운로드 중"
+
+#: buzz/widgets/model_download_progress_dialog.py
+msgid "remaining"
+msgstr "남음"
+
+#: buzz/widgets/menu_bar.py
+msgid "Import File..."
+msgstr "파일 가져오기..."
+
+#: buzz/widgets/menu_bar.py
+msgid "Import URL..."
+msgstr "URL 가져오기..."
+
+#: buzz/widgets/menu_bar.py
+msgid "Import Folder..."
+msgstr "폴더 가져오기..."
+
+#: buzz/widgets/menu_bar.py
+msgid "Preferences..."
+msgstr "환경설정..."
+
+#: buzz/widgets/menu_bar.py
+msgid "Help"
+msgstr "도움말"
+
+#: buzz/widgets/menu_bar.py
+msgid "Plugins..."
+msgstr "플러그인..."
+
+#: buzz/widgets/menu_bar.py
+msgid "File"
+msgstr "파일"
+
+#: buzz/widgets/main_window.py
+msgid ""
+"Are you sure you want to delete the selected transcription(s)? This action "
+"cannot be undone."
+msgstr "선택한 받아쓰기를 삭제할까요? 이 작업은 되돌릴 수 없습니다."
+
+#: buzz/widgets/main_window.py
+msgid "Select audio file"
+msgstr "오디오 파일 선택"
+
+#: buzz/widgets/main_window.py
+msgid "Select folder"
+msgstr "폴더 선택"
+
+#: buzz/widgets/main_window.py
+msgid "Unable to save OpenAI API key to keyring"
+msgstr "OpenAI API 키를 키 저장소에 저장하지 못했습니다"
+
+#: buzz/transcriber/local_whisper_cpp_server_transcriber.py
+#: buzz/transcriber/recording_transcriber.py
+msgid "Whisper server failed to start. Check logs for details."
+msgstr "Whisper 서버를 시작하지 못했습니다. 자세한 내용은 로그를 확인하세요."
+
+#: buzz/transcriber/local_whisper_cpp_server_transcriber.py
+#: buzz/transcriber/recording_transcriber.py
+msgid ""
+"Whisper server failed to start due to insufficient memory. Please try again "
+"with a smaller model. To force CPU mode use BUZZ_FORCE_CPU=TRUE environment "
+"variable."
+msgstr "메모리가 부족해 Whisper 서버를 시작하지 못했습니다. 더 작은 모델로 다시 시도하세요. CPU로만 쓰려면 BUZZ_FORCE_CPU=TRUE 환경 변수를 설정하세요."
+
+#: buzz/transcriber/transcriber.py
+msgid "Translate to English"
+msgstr "영어로 번역"
+
+#: buzz/transcriber/transcriber.py
+msgid "Transcribe"
+msgstr "받아쓰기"
+
+#: buzz/transcriber/transcriber.py
+msgid "Chinese"
+msgstr "중국어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Korean"
+msgstr "한국어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Portuguese"
+msgstr "포르투갈어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Arabic"
+msgstr "아랍어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Swedish"
+msgstr "스웨덴어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Indonesian"
+msgstr "인도네시아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Hindi"
+msgstr "힌디어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Finnish"
+msgstr "핀란드어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Vietnamese"
+msgstr "베트남어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Hebrew"
+msgstr "히브리어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Greek"
+msgstr "그리스어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Malay"
+msgstr "말레이어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Czech"
+msgstr "체코어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Romanian"
+msgstr "루마니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Hungarian"
+msgstr "헝가리어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Tamil"
+msgstr "타밀어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Norwegian"
+msgstr "노르웨이어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Thai"
+msgstr "태국어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Urdu"
+msgstr "우르두어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Croatian"
+msgstr "크로아티아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Bulgarian"
+msgstr "불가리아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Lithuanian"
+msgstr "리투아니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Latin"
+msgstr "라틴어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Maori"
+msgstr "마오리어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Malayalam"
+msgstr "말라얄람어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Welsh"
+msgstr "웨일스어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Slovak"
+msgstr "슬로바키아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Telugu"
+msgstr "텔루구어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Persian"
+msgstr "페르시아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Bengali"
+msgstr "벵골어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Serbian"
+msgstr "세르비아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Azerbaijani"
+msgstr "아제르바이잔어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Slovenian"
+msgstr "슬로베니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Kannada"
+msgstr "칸나다어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Estonian"
+msgstr "에스토니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Macedonian"
+msgstr "마케도니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Breton"
+msgstr "브르타뉴어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Basque"
+msgstr "바스크어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Icelandic"
+msgstr "아이슬란드어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Armenian"
+msgstr "아르메니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Nepali"
+msgstr "네팔어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Mongolian"
+msgstr "몽골어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Bosnian"
+msgstr "보스니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Kazakh"
+msgstr "카자흐어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Albanian"
+msgstr "알바니아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Swahili"
+msgstr "스와힐리어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Galician"
+msgstr "갈리시아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Marathi"
+msgstr "마라티어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Punjabi"
+msgstr "펀자브어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Sinhala"
+msgstr "싱할라어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Khmer"
+msgstr "크메르어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Shona"
+msgstr "쇼나어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Yoruba"
+msgstr "요루바어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Somali"
+msgstr "소말리어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Afrikaans"
+msgstr "아프리칸스어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Occitan"
+msgstr "오크어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Georgian"
+msgstr "조지아어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Belarusian"
+msgstr "벨라루스어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Tajik"
+msgstr "타지크어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Sindhi"
+msgstr "신드어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Gujarati"
+msgstr "구자라트어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Amharic"
+msgstr "암하라어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Yiddish"
+msgstr "이디시어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Lao"
+msgstr "라오어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Uzbek"
+msgstr "우즈베크어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Faroese"
+msgstr "페로어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Haitian Creole"
+msgstr "아이티 크레올어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Pashto"
+msgstr "파슈토어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Turkmen"
+msgstr "투르크멘어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Nynorsk"
+msgstr "노르웨이어(뉘노르스크)"
+
+#: buzz/transcriber/transcriber.py
+msgid "Maltese"
+msgstr "몰타어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Sanskrit"
+msgstr "산스크리트어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Luxembourgish"
+msgstr "룩셈부르크어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Myanmar"
+msgstr "미얀마어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Tibetan"
+msgstr "티베트어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Tagalog"
+msgstr "타갈로그어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Malagasy"
+msgstr "말라가시어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Assamese"
+msgstr "아삼어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Tatar"
+msgstr "타타르어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Hawaiian"
+msgstr "하와이어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Lingala"
+msgstr "링갈라어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Hausa"
+msgstr "하우사어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Bashkir"
+msgstr "바시키르어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Javanese"
+msgstr "자바어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Sundanese"
+msgstr "순다어"
+
+#: buzz/transcriber/transcriber.py
+msgid "Cantonese"
+msgstr "광둥어"
+
+#: buzz/transcriber/speaker_identifier.py
+msgid ""
+"Most of the transcript does not match the audio. Check that the audio file, "
+"language and timestamps are correct."
+msgstr "받아쓴 글이 대부분 오디오와 맞지 않습니다. 오디오 파일, 언어, 시간 정보가 맞는지 확인하세요."
+
+#: buzz/transcriber/speaker_identifier.py
+msgid ""
+"This transcript is too long to align at once. Its segments may have no "
+"usable timestamps."
+msgstr "받아쓴 글이 너무 길어서 한 번에 맞출 수 없습니다. 구간에 쓸 수 있는 시간 정보가 없을 수도 있습니다."
+
+#: buzz/transcriber/recording_transcriber.py buzz/model_loader.py
+msgid "A connection error occurred"
+msgstr "연결 오류가 발생했습니다"
+
+#: buzz/transcriber/recording_transcriber.py
+msgid "Starting Whisper.cpp..."
+msgstr "Whisper.cpp 시작 중..."
+
+#: buzz/transcriber/recording_transcriber.py
+msgid "Starting transcription..."
+msgstr "받아쓰기 시작 중..."
+
+#: buzz/model_loader.py
+msgid "Custom model URL is not provided"
+msgstr "사용자 지정 모델 URL이 없습니다"
+
+#: buzz/settings/shortcut.py
+msgid "Open Record Window"
+msgstr "녹음 창 열기"
+
+#: buzz/settings/shortcut.py
+msgid "Import File"
+msgstr "파일 가져오기"
+
+#: buzz/settings/shortcut.py
+msgid "Open Preferences Window"
+msgstr "환경설정 창 열기"
+
+#: buzz/settings/shortcut.py
+msgid "View Transcript Text"
+msgstr "받아쓴 글 보기"
+
+#: buzz/settings/shortcut.py
+msgid "View Transcript Translation"
+msgstr "번역문 보기"
+
+#: buzz/settings/shortcut.py
+msgid "View Transcript Timestamps"
+msgstr "시간 표시 보기"
+
+#: buzz/settings/shortcut.py
+msgid "Search Transcript"
+msgstr "받아쓴 글에서 찾기"
+
+#: buzz/settings/shortcut.py
+msgid "Go to Next Transcript Search Result"
+msgstr "다음 검색 결과로 이동"
+
+#: buzz/settings/shortcut.py
+msgid "Go to Previous Transcript Search Result"
+msgstr "이전 검색 결과로 이동"
+
+#: buzz/settings/shortcut.py
+msgid "Scroll to Current Text"
+msgstr "지금 말하는 글로 이동"
+
+#: buzz/settings/shortcut.py
+msgid "Play/Pause Audio"
+msgstr "오디오 재생/일시 정지"
+
+#: buzz/settings/shortcut.py
+msgid "Replay Current Segment"
+msgstr "지금 구간 다시 재생"
+
+#: buzz/settings/shortcut.py
+msgid "Toggle Playback Controls"
+msgstr "재생 조작 보이기/숨기기"
+
+#: buzz/settings/shortcut.py
+msgid "Decrease Segment Start Time"
+msgstr "구간 시작 시간 당기기"
+
+#: buzz/settings/shortcut.py
+msgid "Increase Segment Start Time"
+msgstr "구간 시작 시간 늦추기"
+
+#: buzz/settings/shortcut.py
+msgid "Decrease Segment End Time"
+msgstr "구간 끝 시간 당기기"
+
+#: buzz/settings/shortcut.py
+msgid "Increase Segment End Time"
+msgstr "구간 끝 시간 늦추기"
+
+#: buzz/settings/recording_transcriber_mode.py
+msgid "Append below"
+msgstr "아래에 이어 쓰기"
+
+#: buzz/settings/recording_transcriber_mode.py
+msgid "Append above"
+msgstr "위에 이어 쓰기"
+
+#: buzz/settings/recording_transcriber_mode.py
+msgid "Append and correct"
+msgstr "이어 쓰며 고치기"
+
+#: buzz/plugins/enhanced_language_detection/plugin.py
+msgid "Enhanced language detection"
+msgstr "향상된 언어 감지"
+
+#: buzz/plugins/enhanced_language_detection/plugin.py
+msgid ""
+"Detect the spoken language with whisper.cpp before transcription (using the "
+"largest downloaded model, or the tiny model otherwise) and use it for the "
+"transcription and exported file names. Only runs when the language is set to "
+"auto-detect."
+msgstr "받아쓰기 전에 whisper.cpp로 말하는 언어를 감지해(다운로드한 모델 중 가장 큰 모델, 없으면 tiny 모델 사용) 받아쓰기와 내보낸 파일 이름에 씁니다. 언어를 자동 감지로 두었을 때만 작동합니다."
+
+#: buzz/plugins/enhanced_language_detection/plugin.py
+msgid "Download tiny model if none available"
+msgstr "쓸 모델이 없으면 tiny 모델 다운로드"
+
+#: buzz/plugins/enhanced_language_detection/plugin.py
+msgid ""
+"If no whisper.cpp model is downloaded, download the tiny model to use for "
+"language detection."
+msgstr "다운로드한 whisper.cpp 모델이 없으면 언어를 감지할 tiny 모델을 다운로드합니다."
+
+#: buzz/plugins/export_docx/plugin.py
+msgid "Export to DOCX"
+msgstr "DOCX로 내보내기"
+
+#: buzz/plugins/export_docx/plugin.py
+msgid ""
+"Export the transcript to a Microsoft Word (.docx) file after transcription, "
+"optionally including timestamps."
+msgstr "받아쓰기가 끝나면 받아쓴 글을 Microsoft Word(.docx) 파일로 내보냅니다. 시간 표시를 넣을 수도 있습니다."
+
+#: buzz/plugins/export_docx/plugin.py buzz/plugins/ai_summary/plugin.py
+msgid "Leave empty to save next to the source file."
+msgstr "비워 두면 원본 파일 옆에 저장합니다."
+
+#: buzz/plugins/export_docx/plugin.py
+msgid "Include timestamps"
+msgstr "시간 표시 넣기"
+
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid "Automatic Transcript Resizer"
+msgstr "자막 길이 자동 조정"
+
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid ""
+"When a transcription has word-level timings, automatically regroup the words "
+"into properly sized subtitles and replace the result. Mirrors the Merge "
+"options of the transcript resizer."
+msgstr "단어별 시간 정보가 있으면 단어를 알맞은 길이의 자막으로 자동으로 묶어 결과를 바꿉니다. 자막 길이 조정의 합치기 옵션과 같은 방식입니다."
+
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid "Merge gap (seconds)"
+msgstr "합칠 간격 (초)"
+
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid "Punctuation"
+msgstr "문장 부호"
+
+#: buzz/plugins/transcript_resizer/plugin.py
+msgid "Maximum subtitle length"
+msgstr "자막 최대 길이"
+
+#: buzz/plugins/skip_already_transcribed/plugin.py
+msgid "Skip Already Transcribed"
+msgstr "이미 받아쓴 파일 건너뛰기"
+
+#: buzz/plugins/skip_already_transcribed/plugin.py
+msgid "Skip transcription if results already exist on disk or in the database"
+msgstr "결과가 디스크나 데이터베이스에 이미 있으면 받아쓰기를 건너뜁니다"
+
+#: buzz/plugins/skip_already_transcribed/plugin.py
+msgid "Check for existing result files"
+msgstr "결과 파일이 있는지 확인"
+
+#: buzz/plugins/skip_already_transcribed/plugin.py
+msgid ""
+"Skip if a .txt, .srt, or .vtt file matching the audio filename is found next "
+"to it"
+msgstr "오디오 파일 옆에 이름이 같은 .txt, .srt, .vtt 파일이 있으면 건너뜁니다"
+
+#: buzz/plugins/skip_already_transcribed/plugin.py
+msgid "Check in transcription database"
+msgstr "받아쓰기 데이터베이스에서 확인"
+
+#: buzz/plugins/skip_already_transcribed/plugin.py
+msgid ""
+"Skip if this file has already been transcribed and the record exists in the "
+"database"
+msgstr "이 파일을 이미 받아썼고 데이터베이스에 기록이 있으면 건너뜁니다"
+
+#: buzz/plugins/reexport_after_editing/plugin.py
+msgid "Re-export after editing"
+msgstr "고친 뒤 다시 내보내기"
+
+#: buzz/plugins/reexport_after_editing/plugin.py
+msgid ""
+"When a transcript is changed in the transcript viewer, export it again in "
+"the formats chosen when it was transcribed, once the viewer is closed. "
+"Transcripts that were not exported are skipped."
+msgstr "받아쓴 글 보기 창에서 글을 고치면, 창을 닫을 때 받아쓸 때 고른 형식으로 다시 내보냅니다. 내보낸 적이 없는 글은 건너뜁니다."
+
+#: buzz/plugins/reexport_after_editing/plugin.py
+msgid "File name"
+msgstr "파일 이름"
+
+#: buzz/plugins/reexport_after_editing/plugin.py
+msgid ""
+"Name of the exported files, without extension. Available variables: "
+"{{ input_file_name }}, {{ task }}, {{ language }}, {{ model_type }}, "
+"{{ model_size }}, {{ date_time }}. A file with the same name is overwritten."
+msgstr "내보낼 파일의 이름(확장자 제외)입니다. 쓸 수 있는 변수: {{ input_file_name }}, {{ task }}, {{ language }}, {{ model_type }}, {{ model_size }}, {{ date_time }}. 이름이 같은 파일이 있으면 덮어씁니다."
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid "AI Summary"
+msgstr "AI 요약"
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid ""
+"Generate an AI summary of the transcript via an OpenAI-compatible API and "
+"save it to the Notes field and/or a file."
+msgstr "OpenAI 호환 API로 받아쓴 글을 요약해 메모나 파일에 저장합니다."
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid "API base URL"
+msgstr "API 기본 URL"
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid "API key"
+msgstr "API 키"
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid "Summarization prompt"
+msgstr "요약 프롬프트"
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid "Save summary to Notes"
+msgstr "요약을 메모에 저장"
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid "Save summary to a file"
+msgstr "요약을 파일로 저장"
+
+#: buzz/plugins/ai_summary/plugin.py
+msgid "Output folder (for file)"
+msgstr "출력 폴더 (파일용)"
+
+#: buzz/file_transcriber_queue_worker.py
+msgid ""
+"Speech extraction failed! Check your internet connection — a model may need "
+"to be downloaded."
+msgstr "음성을 추출하지 못했습니다! 모델을 다운로드해야 할 수 있으니 인터넷 연결을 확인하세요."
