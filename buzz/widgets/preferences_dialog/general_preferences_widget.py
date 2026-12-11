@@ -160,7 +160,7 @@ class GeneralPreferencesWidget(QWidget):
         layout.addRow(_("OpenAI base url"), self.custom_openai_base_url_line_edit)
 
         self.openai_api_model = self.settings.value(
-            key=Settings.Key.OPENAI_API_MODEL, default_value="whisper-1"
+            key=Settings.Key.OPENAI_API_MODEL, default_value=""
         )
 
         self.openai_api_model_line_edit = LineEdit(self.openai_api_model, self)
@@ -168,7 +168,7 @@ class GeneralPreferencesWidget(QWidget):
             self.on_openai_api_model_changed
         )
         self.openai_api_model_line_edit.setMinimumWidth(200)
-        self.openai_api_model_line_edit.setPlaceholderText("whisper-1")
+        self.openai_api_model_line_edit.setPlaceholderText(_("Automatic"))
         layout.addRow(_("OpenAI API model"), self.openai_api_model_line_edit)
 
         default_export_file_name = self.settings.get_default_export_file_template()
