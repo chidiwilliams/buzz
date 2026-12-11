@@ -50,8 +50,8 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             max_retries=0
         )
         self.whisper_api_model = settings.value(
-            key=Settings.Key.OPENAI_API_MODEL, default_value="whisper-1"
-        )
+            key=Settings.Key.OPENAI_API_MODEL, default_value=""
+        ) or "whisper-1"
         self.word_level_timings = self.transcription_task.transcription_options.word_level_timings
         self.api_responses = []
         logging.debug("Will use whisper API on %s, %s",
