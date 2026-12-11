@@ -74,7 +74,7 @@ class RecordingTranscriber(QObject):
         self.sounddevice = sounddevice
         self.openai_client = None
         self.whisper_api_model = self.settings.value(
-            key=Settings.Key.OPENAI_API_MODEL, default_value="whisper-1"
+            key=Settings.Key.OPENAI_API_MODEL, default_value=""
         )
         self.process = None
         self._stderr_lines: list[bytes] = []
@@ -337,7 +337,7 @@ class RecordingTranscriber(QObject):
 
         with open(temp_filename, "rb") as temp_file:
             options = {
-                "model": self.whisper_api_model,
+                "model": self.whisper_api_model or "whisper-1",
                 "file": temp_file,
                 "response_format": "json",
                 "prompt": self.transcription_options.initial_prompt,
@@ -353,14 +353,29 @@ class RecordingTranscriber(QObject):
                     or is_local_whisper_cpp_server
                 )
 
-                transcript = (
-                    self.openai_client.audio.transcriptions.create(
-                        **options,
-                        language=self.transcription_options.language,
+                if use_transcriptions_endpoint:
+                    language = self.transcription_options.language
+                    uses_native_openai = (
+                        not is_local_whisper_cpp_server
+                        and str(self.openai_client.base_url).rstrip("/")
+                        == "https://api.openai.com/v1"
                     )
-                    if use_transcriptions_endpoint
-                    else self.openai_client.audio.translations.create(**options)
-                )
+                    if uses_native_openai and self.whisper_api_model in (
+                        "", "gpt-transcribe"
+                    ):
+                        # GPT Transcribe returns JSON by default and takes
+                        # optional plural language hints on the file endpoint.
+                        options["model"] = "gpt-transcribe"
+                        options.pop("response_format")
+                        if language:
+                            options["extra_body"] = {"languages": [language]}
+                    else:
+                        options["language"] = language
+                    transcript = self.openai_client.audio.transcriptions.create(
+                        **options
+                    )
+                else:
+                    transcript = self.openai_client.audio.translations.create(**options)
 
                 if "segments" in transcript.model_extra:
                     result = {
