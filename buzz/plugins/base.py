@@ -18,16 +18,38 @@ Thread-safety contract (enforced by the host, important for plugin authors):
 - ``on_viewer_closed`` runs on a **background thread** (on the main thread while
   Buzz quits), with the same ``transcription_service`` access. Plugins must never
   touch Qt widgets.
+
+A plugin may also provide **transcription engines** (since Buzz 1.4.6) by
+returning :class:`TranscriptionEngine` instances from
+:meth:`BuzzPlugin.transcription_engines`. The engines of enabled plugins are
+offered next to Buzz's own engines in the file import, folder watch and live
+recording dialogs.
 """
 
 import enum
+import importlib.util
 import json
 import logging
 import os
+import sys
+import uuid
 from dataclasses import dataclass, field
-from typing import Any, Callable, List, Optional, TYPE_CHECKING
+from types import ModuleType
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    List,
+    Optional,
+    Sequence,
+    Tuple,
+    Union,
+    TYPE_CHECKING,
+)
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from buzz.db.entity.transcription import Transcription
     from buzz.transcriber.transcriber import FileTranscriptionTask, Segment
 
@@ -89,6 +111,37 @@ def plugin_gettext(plugin_file: str) -> Callable[[str], str]:
     return translate
 
 
+def import_plugin_module(plugin_file: str, name: str) -> ModuleType:
+    """Import a helper module that sits next to a plugin's ``plugin.py``.
+
+    Buzz loads ``plugin.py`` on its own, not as part of a package, so a plugin
+    cannot ``import`` its sibling files directly. Use this instead::
+
+        runtime = import_plugin_module(__file__, "runtime")  # loads runtime.py
+
+    The module is imported once and cached in ``sys.modules`` under a name
+    scoped to the plugin folder. Call it where the module is needed, not at
+    the top of ``plugin.py``, to keep heavy imports out of Buzz's startup.
+    """
+    plugin_dir = os.path.dirname(os.path.abspath(plugin_file))
+    module_name = f"buzz_plugin_{os.path.basename(plugin_dir)}_{name}"
+    module = sys.modules.get(module_name)
+    if module is not None:
+        return module
+    path = os.path.join(plugin_dir, f"{name}.py")
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot import plugin module {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(module_name, None)
+        raise
+    return module
+
+
 class ConfigFieldType(enum.Enum):
     """The kind of input control a config field maps to in the settings UI."""
 
@@ -96,11 +149,19 @@ class ConfigFieldType(enum.Enum):
     TEXTAREA = "textarea"  # multi-line input
     BOOL = "bool"  # checkbox
     PASSWORD = "password"  # masked input with show toggle, stored in the keyring
+    CHOICE = "choice"  # drop-down of ConfigField.choices (since 1.4.6)
+    INTEGER = "integer"  # whole number spin box (since 1.4.6)
+    FLOAT = "float"  # decimal number spin box (since 1.4.6)
 
 
 @dataclass
 class ConfigField:
-    """A single configurable parameter exposed by a plugin."""
+    """A single configurable parameter exposed by a plugin.
+
+    Used both for plugin settings (``PluginMetadata.config_fields``) and for
+    the per-transcription options of a transcription engine
+    (``TranscriptionEngine.options``).
+    """
 
     key: str
     label: str
@@ -108,6 +169,48 @@ class ConfigField:
     default: Any = ""
     description: str = ""
     placeholder: str = ""
+    # CHOICE: the (value, label) pairs to choose from. The value is stored.
+    choices: List[Tuple[str, str]] = field(default_factory=list)
+    # INTEGER / FLOAT: optional bounds and step of the spin box.
+    minimum: Optional[float] = None
+    maximum: Optional[float] = None
+    step: Optional[float] = None
+    # FLOAT: number of decimals shown.
+    decimals: int = 2
+
+    def coerce(self, value: Any) -> Any:
+        """Convert a stored value (QSettings returns strings) to the field's type.
+
+        Falls back to the default when the value cannot be converted or is not
+        one of the choices.
+        """
+        if value is None:
+            return self.default
+        try:
+            if self.type == ConfigFieldType.BOOL:
+                return _coerce_bool(value)
+            if self.type == ConfigFieldType.INTEGER:
+                return int(float(value))
+            if self.type == ConfigFieldType.FLOAT:
+                return float(value)
+            if self.type == ConfigFieldType.CHOICE:
+                value = str(value)
+                if self.choices and value not in [c[0] for c in self.choices]:
+                    return self.default
+                return value
+        except (TypeError, ValueError):
+            return self.default
+        return value
+
+
+def _coerce_bool(value) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.lower() in ("true", "1", "yes", "on")
+    if isinstance(value, int):
+        return value != 0
+    return bool(value)
 
 
 @dataclass
@@ -142,6 +245,15 @@ class BuzzPlugin:
     """
 
     metadata: PluginMetadata
+
+    def transcription_engines(self) -> List["TranscriptionEngine"]:
+        """Return the transcription engines this plugin provides.
+
+        Available since Buzz 1.4.6. Called when the plugin is loaded or
+        enabled; return the same engine instances each time. The engines of
+        enabled plugins are offered in the transcription dialogs.
+        """
+        return []
 
     def before_transcription(
         self, task: "FileTranscriptionTask", context: PluginContext
@@ -219,3 +331,181 @@ class BuzzPlugin:
         the main thread while Buzz quits so the work is not cut short.
         """
         return None
+
+
+# --- transcription engines (since Buzz 1.4.6) ---------------------------------
+
+
+@dataclass
+class EngineModel:
+    """A model a transcription engine can run, shown in the model drop-down."""
+
+    id: str  # stable id, stored in the user's settings and the transcription
+    name: str  # label shown to the user
+    description: str = ""  # tooltip
+
+
+# A language is an ISO code ("en", "kk"). Buzz labels codes it knows; give a
+# (code, label) pair for any other code or to override the label.
+EngineLanguage = Union[str, Tuple[str, str]]
+
+
+@dataclass
+class TranscriptionRequest:
+    """Everything an engine needs to transcribe one file or one live session.
+
+    Built by Buzz from the options the user chose in the transcription dialog.
+    """
+
+    # The engine's model id the user chose (EngineModel.id), "" if the engine
+    # has no models.
+    model_id: str
+    # What TranscriptionEngine.model_path returned (or download_model, if the
+    # model had to be downloaded first).
+    model_path: str
+    # The chosen language code, or None for automatic detection.
+    language: Optional[str]
+    # "transcribe", or "translate" (to English) when the engine supports it.
+    task: str = "transcribe"
+    # Only filled when the engine sets supports_initial_prompt.
+    initial_prompt: str = ""
+    # Only True when the engine sets supports_word_level_timings and the user
+    # asked for word-level timings: return one Segment per word then.
+    word_level_timings: bool = False
+    # Values of the engine's options (TranscriptionEngine.options), keyed by
+    # ConfigField.key, already converted to the field's type.
+    options: Dict[str, Any] = field(default_factory=dict)
+    # File transcription only: the audio or video file to transcribe (after
+    # speech extraction and before_transcription plugins), the transcription
+    # id (pass it to buzz.metadata_cache.save_metadata) and the task itself.
+    file_path: Optional[str] = None
+    transcription_id: Optional[uuid.UUID] = None
+    task_info: Optional["FileTranscriptionTask"] = None
+    # Report progress as a fraction from 0.0 to 1.0. File transcription only.
+    progress: Callable[[float], None] = lambda fraction: None
+    # Returns True once the user canceled. Check it regularly and return early;
+    # Buzz discards the result of a canceled transcription.
+    is_canceled: Callable[[], bool] = lambda: False
+
+
+class LiveTranscriptionSession:
+    """A loaded model transcribing live recording audio, one chunk at a time.
+
+    Returned by :meth:`TranscriptionEngine.start_live_session`. Both methods
+    run on the live recording's worker thread.
+    """
+
+    def transcribe(self, samples: "np.ndarray", initial_prompt: str = "") -> str:
+        """Transcribe a chunk of audio and return its text.
+
+        ``samples`` is mono float32 audio at 16 kHz, a few seconds long.
+        ``initial_prompt`` is the previous chunk's text when the engine supports
+        initial prompts, so the model can carry context across chunks.
+        """
+        raise NotImplementedError
+
+    def close(self) -> None:
+        """Free the model. Called once when recording stops."""
+        return None
+
+
+class TranscriptionEngine:
+    """A speech recognition engine provided by a plugin.
+
+    Subclass it, set the class attributes and implement the methods that apply,
+    then return an instance from :meth:`BuzzPlugin.transcription_engines`.
+
+    Every method gets the plugin's :class:`PluginContext`, so engines can read
+    the plugin's settings (``context.config``) and log (``context.log``).
+
+    Threads: ``models``, ``languages``, ``options`` and ``model_path`` are
+    mostly called on the **main thread** while the user picks options, but
+    also from worker threads (e.g. when a transcription starts), so keep them
+    fast (no downloads or model loading) and thread-safe. ``download_model``
+    runs on a background thread, ``transcribe_file`` and the live session on
+    worker threads. None of them may touch Qt widgets or the database.
+    """
+
+    # Stable id, unique within the plugin. Buzz stores the selection as
+    # "<plugin id>/<engine id>".
+    id: str = ""
+    # Name shown in the "Model" drop-down, e.g. "GigaAM".
+    name: str = ""
+    description: str = ""
+
+    # Where the engine is offered.
+    supports_file_transcription: bool = True
+    supports_live_transcription: bool = False
+    # Shows the Task drop-down so the user can choose "Translate to English".
+    supports_translation: bool = False
+    # Enables the initial prompt in the advanced settings.
+    supports_initial_prompt: bool = False
+    # Enables the "Word-level timings" option of file transcription.
+    supports_word_level_timings: bool = False
+    # Adds "Detect Language" to the language drop-down; language is None then.
+    supports_language_detection: bool = True
+
+    def models(self, context: PluginContext) -> List[EngineModel]:
+        """Models to choose from. Return an empty list to hide the model choice."""
+        return []
+
+    def languages(
+        self, model_id: str, context: PluginContext
+    ) -> Optional[Sequence[EngineLanguage]]:
+        """Languages the model supports, or None to hide the language choice."""
+        return None
+
+    def options(self, model_id: str, context: PluginContext) -> List[ConfigField]:
+        """Engine specific options shown in the transcription dialog.
+
+        Buzz remembers the values the user chose per engine and passes them in
+        ``TranscriptionRequest.options``. Return an empty list for none.
+        """
+        return []
+
+    def model_path(self, model_id: str, context: PluginContext) -> Optional[str]:
+        """Return the local path of the model if it is ready to use.
+
+        Return None if the model has to be downloaded first: Buzz then calls
+        :meth:`download_model` and shows its progress. Engines that need no
+        local model (e.g. a web API) return "", the default.
+        """
+        return ""
+
+    def download_model(
+        self,
+        model_id: str,
+        context: PluginContext,
+        progress: Callable[[int, int], None],
+        is_canceled: Callable[[], bool],
+    ) -> str:
+        """Download the model and return the path to it.
+
+        Report ``progress(downloaded_bytes, total_bytes)`` as it goes and stop
+        early when ``is_canceled()`` returns True. Raise an exception with a
+        user-readable message if the download fails. Runs on a background
+        thread.
+        """
+        raise NotImplementedError(f"{self.name} cannot download models")
+
+    def transcribe_file(
+        self, request: TranscriptionRequest, context: PluginContext
+    ) -> List["Segment"]:
+        """Transcribe ``request.file_path`` and return its segments.
+
+        Segment times are in milliseconds. Raise an exception with a
+        user-readable message on failure. Runs on the transcription worker
+        thread; Buzz then runs the after_transcription and on_complete hooks of
+        all enabled plugins on the result, as for its own engines.
+        """
+        raise NotImplementedError(f"{self.name} does not support file transcription")
+
+    def start_live_session(
+        self, request: TranscriptionRequest, context: PluginContext
+    ) -> LiveTranscriptionSession:
+        """Load the model for live recording and return a session.
+
+        Called once when recording starts, on the recording worker thread.
+        Only called when ``supports_live_transcription`` is True.
+        """
+        raise NotImplementedError(f"{self.name} does not support live transcription")

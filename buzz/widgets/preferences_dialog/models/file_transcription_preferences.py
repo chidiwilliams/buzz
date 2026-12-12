@@ -4,7 +4,7 @@ from typing import Optional, Tuple, Set, List
 
 from PyQt6.QtCore import QSettings
 
-from buzz.model_loader import TranscriptionModel
+from buzz.model_loader import ModelType, TranscriptionModel
 from buzz.transcriber.transcriber import (
     Task,
     OutputFormat,
@@ -67,8 +67,12 @@ class FileTranscriptionPreferences:
         return FileTranscriptionPreferences(
             language=language,
             task=task,
+            # A plugin engine is kept even while its plugin is disabled: the
+            # dialogs fall back to a built-in model for display, and folder
+            # watch reports that the plugin must be enabled rather than
+            # silently transcribing with another model.
             model=model
-            if model.model_type.is_available()
+            if model.model_type == ModelType.PLUGIN or model.is_available()
             else TranscriptionModel.default(),
             word_level_timings=word_level_timings,
             extract_speech=extract_speech,
