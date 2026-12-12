@@ -57,6 +57,25 @@ class TestProbeVideo:
         assert info["fps"] == pytest.approx(10.0, abs=0.1)
         assert info["duration_ms"] > 0
 
+    @pytest.mark.parametrize(
+        "metadata, dimensions",
+        [
+            ({"side_data_list": [{"rotation": 90}]}, (48, 64)),
+            ({"side_data_list": [{"rotation": -90}]}, (48, 64)),
+            ({"side_data_list": [{"rotation": 180}]}, (64, 48)),
+            ({"tags": {"rotate": "270"}}, (48, 64)),
+            ({"tags": {"rotate": "N/A"}}, (64, 48)),
+        ],
+    )
+    def test_dimensions_follow_ffmpeg_autorotation(self, metadata, dimensions):
+        stream = {"codec_type": "video", "width": 64, "height": 48, **metadata}
+        probed = subprocess.CompletedProcess([], 0, stdout=json.dumps({"streams": [stream]}))
+
+        with patch("buzz.ffmpeg_video_player.subprocess.run", return_value=probed):
+            info = probe_video("phone.mov")
+
+        assert (info["width"], info["height"]) == dimensions
+
     def test_audio_duration(self):
         info = probe_video(test_audio_path)
         assert info["audio_duration_s"] == pytest.approx(info["duration_ms"] / 1000, abs=0.01)
