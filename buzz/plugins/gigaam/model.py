@@ -134,6 +134,9 @@ def _download_file(
         headers = {"Range": f"bytes={offset}-"} if offset else {}
         try:
             with session.get(url, headers=headers, stream=True, timeout=60) as response:
+                # Cancel may have been pressed while waiting for the response.
+                if is_canceled():
+                    raise DownloadCanceled()
                 if offset and response.status_code == 416:  # .part already complete
                     hasher = _hash_file(part, is_canceled)
                     on_file_bytes(offset)
