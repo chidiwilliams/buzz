@@ -61,6 +61,17 @@ class EnhancedLanguageDetectionPlugin(BuzzPlugin):
         if options is None:
             return None
 
+        # Transcription engines of plugins (since 1.4.6) list their own
+        # languages, so "en" there is a real choice and the detected language
+        # must be one the engine supports.
+        plugin_languages = self._plugin_engine_languages(options)
+        if plugin_languages is not None and options.language:
+            context.log.debug(
+                "Enhanced language detection skipped: language already set to '%s'",
+                options.language,
+            )
+            return None
+
         # Respect an explicit language choice; only detect when on auto. "en" is
         # the default value used when no language is selected, so it is treated
         # as auto and detection still runs.
@@ -96,6 +107,14 @@ class EnhancedLanguageDetectionPlugin(BuzzPlugin):
 
         context.log.info("Detected language: %s", detected)
 
+        if plugin_languages is not None and detected not in plugin_languages:
+            context.log.info(
+                "Detected language '%s' is not supported by the transcription "
+                "engine, leaving the language to the engine",
+                detected,
+            )
+            return None
+
         # Forces the transcription language and flows to the auto-export filename
         # via the same task object the exporter reads.
         options.language = detected
@@ -113,6 +132,24 @@ class EnhancedLanguageDetectionPlugin(BuzzPlugin):
 
         # Audio is left unchanged.
         return None
+
+    @staticmethod
+    def _plugin_engine_languages(options):
+        """Language codes of the plugin engine the task uses, or None if it
+        does not use a plugin engine. An engine without a language choice
+        supports none."""
+        try:
+            from buzz.model_loader import ModelType
+        except Exception:  # pragma: no cover - defensive
+            return None
+        model = getattr(options, "model", None)
+        if model is None or getattr(model, "model_type", None) != ModelType.PLUGIN:
+            return None
+        registered = model.plugin_engine()
+        if registered is None:
+            return set()
+        languages = registered.languages(getattr(model, "plugin_model_id", "") or "")
+        return {code for code, _label in languages or []}
 
     def _resolve_model_path(self, context: PluginContext):
         """Return the path to the largest available whisper.cpp model, or the

@@ -1,18 +1,30 @@
 import platform
 from typing import Optional, List
 
-from PyQt6.QtCore import pyqtSignal, QLocale
+from PyQt6.QtCore import pyqtSignal, QLocale, Qt
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QGroupBox, QWidget, QFormLayout, QComboBox, QLabel, QHBoxLayout
 
 from buzz.locale import _
 from buzz.settings.settings import Settings
 from buzz.widgets.icon import INFO_ICON_PATH
-from buzz.model_loader import ModelType, WhisperModelSize, model_root_dir, is_mms_model
+from buzz.model_loader import (
+    ModelType,
+    TranscriptionModel,
+    WhisperModelSize,
+    model_root_dir,
+    is_mms_model,
+)
+from buzz.plugins import engines
 from buzz.settings.whisper_cpp_custom_models import get_custom_models
 from buzz.transcriber.transcriber import TranscriptionOptions, Task
 from buzz.widgets.model_type_combo_box import ModelTypeComboBox
 from buzz.widgets.openai_api_key_line_edit import OpenAIAPIKeyLineEdit
+from buzz.widgets.plugins_dialog.config_field_editor import (
+    config_editor_value,
+    connect_config_editor,
+    create_config_editor,
+)
 from buzz.widgets.transcriber.advanced_settings_button import AdvancedSettingsButton
 from buzz.widgets.transcriber.advanced_settings_dialog import AdvancedSettingsDialog
 from buzz.widgets.transcriber.hugging_face_search_line_edit import (
@@ -21,6 +33,12 @@ from buzz.widgets.transcriber.hugging_face_search_line_edit import (
 from buzz.widgets.transcriber.languages_combo_box import LanguagesComboBox
 from buzz.widgets.transcriber.mms_language_line_edit import MMSLanguageLineEdit
 from buzz.widgets.transcriber.tasks_combo_box import TasksComboBox
+
+
+# Keys stored next to an engine's option values to remember the model and
+# language last chosen for it. Never valid option keys (see resolve_options).
+_SAVED_MODEL_KEY = "__model_id__"
+_SAVED_LANGUAGE_KEY = "__language__"
 
 
 class TranscriptionOptionsGroupBox(QGroupBox):
@@ -41,10 +59,18 @@ class TranscriptionOptionsGroupBox(QGroupBox):
 
         self.form_layout = QFormLayout(self)
 
+        # Transcription engines of enabled plugins, for live recording when the
+        # recording settings are shown, else for file transcription.
+        self.plugin_engines = engines.list_engines(live=show_recording_settings)
+        self._plugin_option_editors = {}
+        self._ensure_valid_model(model_types)
+
         self.model_type_combo_box = ModelTypeComboBox(
             model_types=model_types,
             default_model=default_transcription_options.model.model_type,
             parent=self,
+            plugin_engines=self.plugin_engines,
+            default_engine_key=default_transcription_options.model.plugin_engine_id,
         )
         self.model_type_combo_box.changed.connect(self.on_model_type_changed)
 
@@ -97,6 +123,19 @@ class TranscriptionOptionsGroupBox(QGroupBox):
         self.mms_language_line_edit.languageChanged.connect(self.on_mms_language_changed)
         self.mms_language_line_edit.setVisible(False)
 
+        # Rows of plugin transcription engines
+        self.plugin_model_combo_box = QComboBox(self)
+        self.plugin_model_combo_box.currentIndexChanged.connect(
+            self.on_plugin_model_changed
+        )
+        self.plugin_language_combo_box = QComboBox(self)
+        self.plugin_language_combo_box.currentIndexChanged.connect(
+            self.on_plugin_language_changed
+        )
+        self.plugin_options_widget = QWidget(self)
+        self.plugin_options_layout = QFormLayout(self.plugin_options_widget)
+        self.plugin_options_layout.setContentsMargins(0, 0, 0, 0)
+
         self.advanced_settings_button = AdvancedSettingsButton(self)
         self.advanced_settings_button.clicked.connect(self.open_advanced_settings)
 
@@ -122,10 +161,13 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             self.form_layout.addRow("", self.whisper_model_size_combo_box)
 
         self.form_layout.addRow("", self.hugging_face_search_line_edit)
+        self.form_layout.addRow("", self.plugin_model_combo_box)
         self.form_layout.addRow(_("Api Key:"), self.openai_access_token_edit)
         self.form_layout.addRow(_("Task:"), self.tasks_combo_box)
         self.form_layout.addRow(_("Language:"), self.languages_combo_box)
         self.form_layout.addRow(_("Language:"), self.mms_language_line_edit)
+        self.form_layout.addRow(_("Language:"), self.plugin_language_combo_box)
+        self.form_layout.addRow(self.plugin_options_widget)
 
         self.reset_visible_rows()
 
@@ -186,6 +228,7 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             )
 
         self._populate_whisper_model_size_combo_box()
+        self._populate_plugin_rows()
 
         self.form_layout.setRowVisible(
             self.whisper_model_size_combo_box,
@@ -205,6 +248,23 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             self.openai_access_token_edit, model_type == ModelType.OPEN_AI_WHISPER_API
         )
 
+        registered = self.transcription_options.model.plugin_engine()
+        supports_task = model_type != ModelType.PLUGIN or (
+            registered is not None and registered.engine.supports_translation
+        )
+        self.form_layout.setRowVisible(self.tasks_combo_box, supports_task)
+        if not supports_task and self.transcription_options.task != Task.TRANSCRIBE:
+            # The engine only transcribes; don't record a hidden "translate".
+            self.transcription_options.task = Task.TRANSCRIBE
+            self.tasks_combo_box.blockSignals(True)
+            self.tasks_combo_box.setCurrentIndex(
+                self.tasks_combo_box.tasks.index(Task.TRANSCRIBE)
+            )
+            self.tasks_combo_box.blockSignals(False)
+        self.advanced_settings_dialog.initial_prompt_text_edit.setEnabled(
+            self._supports_initial_prompt()
+        )
+
         # Note on Apple Silicon Macs
         if self.load_note_tooltip_icon is not None:
             self.load_note_tooltip_icon.setVisible(
@@ -215,8 +275,20 @@ class TranscriptionOptionsGroupBox(QGroupBox):
         self._update_language_widget_visibility()
 
     def on_model_type_changed(self, model_type: ModelType):
+        previous_model_type = self.transcription_options.model.model_type
         self.transcription_options.model.model_type = model_type
-        if not model_type.supports_initial_prompt:
+        if model_type == ModelType.PLUGIN:
+            engine_key = self.model_type_combo_box.current_engine_key()
+            if (
+                previous_model_type != ModelType.PLUGIN
+                or engine_key != self.transcription_options.model.plugin_engine_id
+            ):
+                self.transcription_options.model.plugin_engine_id = engine_key
+                # Pick this engine's remembered model, language and options.
+                self.transcription_options.model.plugin_model_id = None
+                self.transcription_options.plugin_options = {}
+                self._plugin_engine_changed = True
+        if not self._supports_initial_prompt():
             self.transcription_options.initial_prompt = ""
 
         if (self.transcription_options.model.whisper_model_size == WhisperModelSize.LUMII
@@ -306,6 +378,12 @@ class TranscriptionOptionsGroupBox(QGroupBox):
         model_type = self.transcription_options.model.model_type
         model_id = self.transcription_options.model.hugging_face_model_id
 
+        if model_type == ModelType.PLUGIN:
+            # _populate_plugin_rows shows the engine's own languages.
+            self.form_layout.setRowVisible(self.mms_language_line_edit, False)
+            self.form_layout.setRowVisible(self.languages_combo_box, False)
+            return
+
         # Check if this is an MMS model
         is_mms = (model_type == ModelType.HUGGING_FACE and is_mms_model(model_id))
 
@@ -328,3 +406,173 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             if self.transcription_options.language != dropdown_lang:
                 self.transcription_options.language = dropdown_lang if dropdown_lang else None
                 self.transcription_options_changed.emit(self.transcription_options)
+
+    # --- plugin transcription engines ---------------------------------------
+
+    def _ensure_valid_model(self, model_types: Optional[List[ModelType]]):
+        """Fall back to a built-in model if the saved plugin engine is gone."""
+        model = self.transcription_options.model
+        if model.model_type != ModelType.PLUGIN:
+            return
+        if any(e.key == model.plugin_engine_id for e in self.plugin_engines):
+            return
+        available = [
+            model_type
+            for model_type in (model_types or list(ModelType))
+            if model_type.is_available()
+        ]
+        default = TranscriptionModel.default()
+        if available and default.model_type not in available:
+            default = TranscriptionModel(model_type=available[0])
+        self.transcription_options.model = default
+        self.transcription_options.plugin_options = {}
+
+    def _supports_initial_prompt(self) -> bool:
+        model = self.transcription_options.model
+        if model.model_type == ModelType.PLUGIN:
+            registered = model.plugin_engine()
+            return registered is not None and registered.engine.supports_initial_prompt
+        return model.model_type.supports_initial_prompt
+
+    def _populate_plugin_rows(self):
+        """Build the model, language and option rows of the selected engine."""
+        model = self.transcription_options.model
+        registered = (
+            model.plugin_engine() if model.model_type == ModelType.PLUGIN else None
+        )
+        # On an engine switch, ignore the language of the previous engine and
+        # use the one remembered for this engine instead.
+        engine_changed = getattr(self, "_plugin_engine_changed", False)
+        self._plugin_engine_changed = False
+
+        if registered is None:
+            self.form_layout.setRowVisible(self.plugin_model_combo_box, False)
+            self.form_layout.setRowVisible(self.plugin_language_combo_box, False)
+            self._clear_plugin_options()
+            self.form_layout.setRowVisible(self.plugin_options_widget, False)
+            return
+
+        saved = engines.load_saved_options(registered.key)
+
+        # Models
+        models = registered.models()
+        model_ids = [m.id for m in models]
+        if model.plugin_model_id not in model_ids:
+            saved_model = saved.get(_SAVED_MODEL_KEY)
+            if saved_model in model_ids:
+                model.plugin_model_id = saved_model
+            else:
+                model.plugin_model_id = model_ids[0] if model_ids else ""
+        combo = self.plugin_model_combo_box
+        combo.blockSignals(True)
+        combo.clear()
+        for engine_model in models:
+            combo.addItem(engine_model.name, engine_model.id)
+            if engine_model.description:
+                combo.setItemData(
+                    combo.count() - 1,
+                    engine_model.description,
+                    role=Qt.ItemDataRole.ToolTipRole,
+                )
+        combo.setCurrentIndex(max(0, combo.findData(model.plugin_model_id)))
+        combo.blockSignals(False)
+        self.form_layout.setRowVisible(combo, len(models) > 0)
+
+        self._populate_plugin_language(registered, saved, engine_changed)
+        self._populate_plugin_options(registered)
+
+    def _populate_plugin_language(self, registered, saved: dict, engine_changed: bool):
+        model_id = self.transcription_options.model.plugin_model_id or ""
+        languages = registered.languages(model_id)
+        combo = self.plugin_language_combo_box
+        combo.blockSignals(True)
+        combo.clear()
+        if languages is None:
+            combo.blockSignals(False)
+            self.form_layout.setRowVisible(combo, False)
+            self.transcription_options.language = None
+            return
+
+        if registered.engine.supports_language_detection:
+            combo.addItem(_("Detect Language"), "")
+        for code, label in languages:
+            combo.addItem(label, code)
+
+        codes = [combo.itemData(i) for i in range(combo.count())]
+        current = self.transcription_options.language or ""
+        if engine_changed or current not in codes:
+            remembered = saved.get(_SAVED_LANGUAGE_KEY)
+            if remembered in codes:
+                current = remembered
+            elif current not in codes:
+                current = codes[0] if codes else ""
+        combo.setCurrentIndex(max(0, combo.findData(current)))
+        combo.blockSignals(False)
+        self.form_layout.setRowVisible(combo, combo.count() > 0)
+        self.transcription_options.language = combo.currentData() or None
+
+    def _clear_plugin_options(self):
+        while self.plugin_options_layout.rowCount() > 0:
+            self.plugin_options_layout.removeRow(0)
+        self._plugin_option_editors = {}
+
+    def _populate_plugin_options(self, registered):
+        self._clear_plugin_options()
+        model_id = self.transcription_options.model.plugin_model_id or ""
+        fields = registered.options(model_id)
+        values = engines.resolve_options(
+            registered, model_id, self.transcription_options.plugin_options
+        )
+        self.transcription_options.plugin_options = values
+
+        for option in fields:
+            editor = create_config_editor(
+                option, values.get(option.key, option.default), self.plugin_options_widget
+            )
+            label = QLabel(option.label or option.key, self.plugin_options_widget)
+            if option.description:
+                label.setToolTip(option.description)
+                editor.setToolTip(option.description)
+            connect_config_editor(
+                option,
+                editor,
+                lambda option=option, editor=editor: self.on_plugin_option_changed(
+                    option, editor
+                ),
+            )
+            self._plugin_option_editors[option.key] = (option, editor)
+            self.plugin_options_layout.addRow(label, editor)
+
+        self.form_layout.setRowVisible(self.plugin_options_widget, len(fields) > 0)
+
+    def _remember_plugin_selection(self, values: dict):
+        engine_key = self.transcription_options.model.plugin_engine_id
+        if engine_key:
+            engines.save_options(engine_key, values)
+
+    def on_plugin_model_changed(self, _index: int):
+        model_id = self.plugin_model_combo_box.currentData()
+        if model_id is None:
+            return
+        self.transcription_options.model.plugin_model_id = model_id
+        self._remember_plugin_selection({_SAVED_MODEL_KEY: model_id})
+        registered = self.transcription_options.model.plugin_engine()
+        if registered is not None:
+            saved = engines.load_saved_options(registered.key)
+            self._populate_plugin_language(registered, saved, engine_changed=False)
+            self._populate_plugin_options(registered)
+        self.transcription_options_changed.emit(self.transcription_options)
+
+    def on_plugin_language_changed(self, _index: int):
+        language = self.plugin_language_combo_box.currentData()
+        if language is None:
+            return
+        self.transcription_options.language = language or None
+        self._remember_plugin_selection({_SAVED_LANGUAGE_KEY: language})
+        self.transcription_options_changed.emit(self.transcription_options)
+
+    def on_plugin_option_changed(self, option, editor):
+        value = option.coerce(config_editor_value(option, editor))
+        self.transcription_options.plugin_options[option.key] = value
+        self._remember_plugin_selection({option.key: value})
+        self.transcription_options_changed.emit(self.transcription_options)

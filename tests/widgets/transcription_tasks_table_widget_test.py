@@ -112,7 +112,11 @@ def db():
         "word_level_timings BOOLEAN DEFAULT FALSE,"  # 18
         "extract_speech BOOLEAN DEFAULT FALSE,"  # 19
         "name TEXT,"  # 20
-        "notes TEXT"  # 21
+        "notes TEXT,"  # 21
+        "metadata TEXT DEFAULT '[]',"  # 22
+        "plugin_engine_id TEXT,"  # 23
+        "plugin_model_id TEXT,"  # 24
+        "plugin_options TEXT"  # 25
         ")"
     )
     query.exec(

@@ -180,6 +180,10 @@ class ModelType(enum.Enum):
     FASTER_WHISPER = "Faster Whisper"
     WHISPER = "OpenAI Whisper"
     OPEN_AI_WHISPER_API = "OpenAI Whisper API"
+    # A transcription engine provided by a plugin. Which one is stored in
+    # TranscriptionModel.plugin_engine_id. Not listed with the built-in types:
+    # the dialogs list each plugin engine by its own name instead.
+    PLUGIN = "Plugin"
 
     @classmethod
     def _missing_(cls, value):
@@ -200,6 +204,8 @@ class ModelType(enum.Enum):
         )
 
     def is_available(self):
+        if self == ModelType.PLUGIN:
+            return False
         if (
             # Hide Faster Whisper option on macOS x86_64
             # See: https://github.com/SYSTRAN/faster-whisper/issues/541
@@ -447,12 +453,20 @@ def _snapshot_is_complete(snapshot_path: str) -> bool:
 
 @dataclass()
 class TranscriptionModel:
+    # Class-level defaults for objects pickled into the settings by versions
+    # that did not have these attributes yet. Not annotated, so that
+    # @dataclass does not turn them into fields.
+    plugin_engine_id = None
+    plugin_model_id = None
+
     def __init__(
         self,
         model_type: ModelType = ModelType.WHISPER,
         whisper_model_size: Optional[WhisperModelSize] = WhisperModelSize.TINY,
         hugging_face_model_id: Optional[str] = "",
         custom_model_id: Optional[str] = None,
+        plugin_engine_id: Optional[str] = None,
+        plugin_model_id: Optional[str] = None,
     ):
         self.model_type = model_type
         self.whisper_model_size = whisper_model_size
@@ -461,6 +475,23 @@ class TranscriptionModel:
         # whisper_model_size is CUSTOM. None means the legacy single custom model,
         # so objects persisted by older versions keep working unchanged.
         self.custom_model_id = custom_model_id
+        # ModelType.PLUGIN: the engine key ("<plugin id>/<engine id>") and the
+        # engine's model id ("" for engines without a model choice).
+        self.plugin_engine_id = plugin_engine_id
+        self.plugin_model_id = plugin_model_id
+
+    def plugin_engine(self):
+        """Return the registered plugin engine of a PLUGIN model, or None."""
+        if self.model_type != ModelType.PLUGIN:
+            return None
+        from buzz.plugins import engines
+
+        return engines.get_engine(self.plugin_engine_id)
+
+    def is_available(self) -> bool:
+        if self.model_type == ModelType.PLUGIN:
+            return self.plugin_engine() is not None
+        return self.model_type.is_available()
 
     def __str__(self):
         match self.model_type:
@@ -474,6 +505,14 @@ class TranscriptionModel:
                 return f"Faster Whisper ({self.whisper_model_size})"
             case ModelType.OPEN_AI_WHISPER_API:
                 return "OpenAI Whisper API"
+            case ModelType.PLUGIN:
+                registered = self.plugin_engine()
+                name = registered.name if registered else (self.plugin_engine_id or "")
+                model_id = self.plugin_model_id or ""
+                if not model_id:
+                    return name
+                model_name = registered.model_name(model_id) if registered else model_id
+                return f"{name} ({model_name})"
             case _:
                 raise Exception("Unknown model type")
 
@@ -632,6 +671,19 @@ class TranscriptionModel:
 
         if self.model_type == ModelType.OPEN_AI_WHISPER_API:
             return ""
+
+        if self.model_type == ModelType.PLUGIN:
+            registered = self.plugin_engine()
+            if registered is None:
+                # ModelDownloader reports that the engine is not available.
+                return None
+            try:
+                return registered.engine.model_path(
+                    self.plugin_model_id or "", registered.context()
+                )
+            except Exception:
+                logging.exception("Engine '%s' model_path failed", registered.key)
+                return None
 
         if self.model_type == ModelType.HUGGING_FACE:
             try:
@@ -1056,6 +1108,36 @@ class ModelDownloader(QRunnable):
     def _download_openai_whisper_api(self) -> None:
         self.signals.finished.emit("")
 
+    def _download_plugin(self) -> None:
+        from buzz.plugins import engines
+
+        registered = self.model.plugin_engine()
+        if registered is None:
+            self.signals.error.emit(
+                engines.engine_unavailable_message(self.model.plugin_engine_id)
+            )
+            return
+
+        def progress(current: int, total: int) -> None:
+            self.signals.progress.emit((current, total))
+
+        try:
+            model_path = registered.engine.download_model(
+                self.model.plugin_model_id or "",
+                registered.context(),
+                progress,
+                lambda: self.stopped,
+            )
+        except Exception as exc:
+            logging.exception("Engine '%s' model download failed", registered.key)
+            if not self.stopped:
+                self.signals.error.emit(str(exc) or _("Error"))
+            return
+
+        if self.stopped:
+            return
+        self.signals.finished.emit(model_path or "")
+
     def run(self) -> None:
         logging.debug("Downloading model: %s, %s", self.model,
                       self.model.hugging_face_model_id)
@@ -1070,6 +1152,8 @@ class ModelDownloader(QRunnable):
             self._download_hugging_face()
         elif self.model.model_type == ModelType.OPEN_AI_WHISPER_API:
             self._download_openai_whisper_api()
+        elif self.model.model_type == ModelType.PLUGIN:
+            self._download_plugin()
         else:
             raise Exception("Invalid model type: " + self.model.model_type.value)
 

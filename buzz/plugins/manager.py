@@ -14,8 +14,10 @@ import logging
 import os
 from typing import Dict, List, Optional
 
+from PyQt6.QtCore import QSettings
+
 from buzz.plugins.base import BuzzPlugin, ConfigFieldType, PluginContext
-from buzz.plugins import loader
+from buzz.plugins import engines, loader
 from buzz.plugins.post_processing import MainThreadInvoker, MainThreadServiceProxy
 from buzz.settings.settings import Settings
 from buzz.store import keyring_store
@@ -81,6 +83,7 @@ class PluginManager:
                 logger.warning("Failed to load plugin at %s: %s", path, exc)
         # Also persists any plugins disabled above.
         self._reconcile_order()
+        self.refresh_engines()
 
     def _remove_retired_plugins(self) -> None:
         plugins_dir = loader.get_plugins_dir()
@@ -94,6 +97,10 @@ class PluginManager:
                 logger.warning(
                     "Failed to remove retired plugin '%s': %s", plugin_id, exc
                 )
+
+    def refresh_engines(self) -> None:
+        """Offer the transcription engines of the enabled plugins."""
+        engines.set_plugin_engines(self.enabled_plugins_in_order(), self._context)
 
     # --- ordered iteration ----------------------------------------------
     def enabled_plugins_in_order(self) -> List[BuzzPlugin]:
@@ -202,28 +209,40 @@ class PluginManager:
 
     # --- config ----------------------------------------------------------
     def get_config(self, plugin_id: str) -> dict:
+        """Return the plugin's resolved config. Safe to call from any thread.
+
+        Hooks and transcription engines run on worker threads, so this reads a
+        QSettings object of its own instead of the shared one, whose group
+        state ``beginGroup`` would change under the main thread's feet.
+        """
         plugin = self.plugins.get(plugin_id)
         if plugin is None:
             return {}
+        shared = self.settings.settings
+        qsettings = QSettings(
+            shared.format(),
+            shared.scope(),
+            shared.organizationName(),
+            shared.applicationName(),
+        )
+        qsettings.setFallbacksEnabled(shared.fallbacksEnabled())
+        prefix = f"{_SETTINGS_GROUP}/config/{plugin_id}"
         values = {}
-        qsettings = self.settings.settings
-        qsettings.beginGroup(_SETTINGS_GROUP)
-        try:
-            for field in plugin.metadata.config_fields:
-                if field.type == ConfigFieldType.PASSWORD:
-                    stored = keyring_store.get_secret(_secret_name(plugin_id, field.key))
-                    values[field.key] = stored if stored else field.default
-                elif field.type == ConfigFieldType.BOOL:
-                    raw = qsettings.value(
-                        f"config/{plugin_id}/{field.key}", field.default
-                    )
-                    values[field.key] = _coerce_bool(raw)
-                else:
-                    values[field.key] = qsettings.value(
-                        f"config/{plugin_id}/{field.key}", field.default
-                    )
-        finally:
-            qsettings.endGroup()
+        for field in plugin.metadata.config_fields:
+            if field.type == ConfigFieldType.PASSWORD:
+                stored = keyring_store.get_secret(_secret_name(plugin_id, field.key))
+                values[field.key] = stored if stored else field.default
+                continue
+            raw = qsettings.value(f"{prefix}/{field.key}", field.default)
+            if field.type in (
+                ConfigFieldType.BOOL,
+                ConfigFieldType.CHOICE,
+                ConfigFieldType.INTEGER,
+                ConfigFieldType.FLOAT,
+            ):
+                values[field.key] = field.coerce(raw)
+            else:
+                values[field.key] = raw
         return values
 
     def set_config(self, plugin_id: str, values: dict) -> None:
@@ -262,6 +281,7 @@ class PluginManager:
                 self._install_deps_if_needed(plugin)
         self.enabled[plugin_id] = enabled
         self._save_state()
+        self.refresh_engines()
 
     def needs_dependency_install(self, plugin_id: str) -> bool:
         """Return True if enabling the plugin would run a pip install."""
@@ -303,6 +323,7 @@ class PluginManager:
             self.order.append(plugin_id)
         self.enabled[plugin_id] = True
         self._save_state()
+        self.refresh_engines()
         return plugin_id
 
     def remove(self, plugin_id: str) -> None:
@@ -323,6 +344,8 @@ class PluginManager:
         finally:
             qsettings.endGroup()
 
+        engines.remove_saved_options(plugin_id)
+
         path = os.path.join(loader.get_plugins_dir(), plugin_id)
         if os.path.isdir(path):
             shutil.rmtree(path, ignore_errors=True)
@@ -331,6 +354,7 @@ class PluginManager:
         if plugin_id in self.order:
             self.order.remove(plugin_id)
         self._save_state()
+        self.refresh_engines()
 
     # --- dependencies ----------------------------------------------------
     def _install_deps_if_needed(self, plugin: BuzzPlugin) -> None:

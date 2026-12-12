@@ -34,6 +34,10 @@ class Transcription(Entity):
     name: str | None = None
     notes: str | None = None
     metadata: str = "[]"
+    # Transcription engines provided by plugins (model_type "Plugin")
+    plugin_engine_id: str | None = None
+    plugin_model_id: str | None = None
+    plugin_options: str | None = None  # JSON object of the engine's options
 
     @property
     def id_as_uuid(self):
@@ -61,7 +65,11 @@ class Transcription(Entity):
             .replace("{{ task }}", self.task)
             .replace("{{ language }}", self.language or "")
             .replace("{{ model_type }}", self.model_type)
-            .replace("{{ model_size }}", self.whisper_model_size or "")
+            .replace(
+                "{{ model_size }}",
+                self.whisper_model_size
+                or safe_filename_component(self.plugin_model_id or ""),
+            )
             .replace("{{ date_time }}", date_time_now)
             + f".{output_format.value}"
         )
