@@ -734,7 +734,6 @@ class TranscriptionTasksTableWidget(QTableView):
 
         for transcription in restartable:
             try:
-                self.transcription_service.reset_transcription_for_restart(UUID(transcription.id))
                 self._restart_transcription_task(transcription)
             except Exception as e:
                 from PyQt6.QtWidgets import QMessageBox
@@ -837,6 +836,7 @@ class TranscriptionTasksTableWidget(QTableView):
             return
         
         # Create the new task
+        transcription_id = UUID(transcription.id)
         task = FileTranscriptionTask(
             transcription_options=transcription_options,
             file_transcription_options=file_transcription_options,
@@ -845,7 +845,7 @@ class TranscriptionTasksTableWidget(QTableView):
             url=transcription.url if transcription.url else None,
             output_directory=transcription.output_folder if transcription.output_folder else None,
             source=FileTranscriptionTask.Source(transcription.source) if transcription.source else FileTranscriptionTask.Source.FILE_IMPORT,
-            uid=UUID(transcription.id)
+            uid=transcription_id
         )
         
         # Add the task to the queue worker
@@ -855,8 +855,11 @@ class TranscriptionTasksTableWidget(QTableView):
         while main_window and not hasattr(main_window, 'transcriber_worker'):
             main_window = main_window.parent()
         
-        if main_window and hasattr(main_window, 'transcriber_worker'):
-            main_window.transcriber_worker.add_task(task)
+        worker = getattr(main_window, "transcriber_worker", None)
+        add_task = getattr(worker, "add_task", None)
+        if callable(add_task):
+            self.transcription_service.reset_transcription_for_restart(transcription_id)
+            add_task(task)
         else:
             # Fallback: show error if we can't find the transcriber worker
             from PyQt6.QtWidgets import QMessageBox

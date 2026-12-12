@@ -135,12 +135,17 @@ class TranscriptionDAO(DAO[Transcription]):
         query.bindValue(
             ":plugin_model_id", model.plugin_model_id if is_plugin else None
         )
-        query.bindValue(
-            ":plugin_options",
-            json.dumps(_plugin_options(task), default=str) if is_plugin else None,
-        )
+        plugin_options = None
+        plugin_options_json = None
+        if is_plugin:
+            plugin_options = _plugin_options(task)
+            plugin_options_json = json.dumps(plugin_options, default=str)
+        query.bindValue(":plugin_options", plugin_options_json)
         if not query.exec():
             raise Exception(query.lastError().text())
+        if plugin_options is not None:
+            # Run the task with the same option values saved in history.
+            task.transcription_options.plugin_options = plugin_options
 
     def copy_transcription(self, id: UUID) -> UUID:
         query = self._create_query()
