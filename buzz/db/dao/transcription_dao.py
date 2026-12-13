@@ -11,7 +11,7 @@ from buzz.model_loader import ModelType
 from buzz.transcriber.transcriber import FileTranscriptionTask
 
 
-def _plugin_options(task: FileTranscriptionTask) -> dict:
+def resolve_plugin_options(task: FileTranscriptionTask) -> dict:
     """The engine option values the task runs with, for restarting it later.
 
     Tasks from folder watch carry no values, as the engine uses the ones
@@ -137,7 +137,7 @@ class TranscriptionDAO(DAO[Transcription]):
         )
         query.bindValue(
             ":plugin_options",
-            json.dumps(_plugin_options(task), default=str) if is_plugin else None,
+            json.dumps(resolve_plugin_options(task), default=str) if is_plugin else None,
         )
         if not query.exec():
             raise Exception(query.lastError().text())

@@ -38,6 +38,17 @@ def probe_video(file_path: str) -> dict:
             has_video = True
             width = int(stream.get("width", 0))
             height = int(stream.get("height", 0))
+            # FFmpeg rotates frames before applying the reader's output size.
+            # Use display dimensions so portrait recordings are not stretched.
+            rotation = next(
+                (data["rotation"] for data in stream.get("side_data_list", []) if "rotation" in data),
+                stream.get("tags", {}).get("rotate", 0),
+            )
+            try:
+                if float(rotation) % 180 == 90:
+                    width, height = height, width
+            except (TypeError, ValueError):
+                pass
             rfr = stream.get("r_frame_rate", "25/1")
             try:
                 n, d = rfr.split("/")

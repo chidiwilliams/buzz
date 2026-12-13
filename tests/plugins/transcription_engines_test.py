@@ -613,6 +613,20 @@ def test_dao_stores_plugin_engine(transcription_dao, tmp_path, fake_engine):
     assert copy.plugin_model_id == "large"
 
 
+def test_task_runs_with_options_saved_in_history(transcription_service, tmp_path, fake_engine):
+    # Folder watch tasks carry no option values, and the remembered ones can
+    # change while the file is still copying
+    engines.save_options(ENGINE_KEY, {"beam": 8})
+    task = _task(tmp_path)
+    transcription_service.create_transcription(task)
+    engines.save_options(ENGINE_KEY, {"beam": 3})
+
+    registered = engines.get_engine(ENGINE_KEY)
+    request = engines.build_request(registered, task.transcription_options, "")
+    saved = json.loads(transcription_service.get_transcription(task.uid).plugin_options)
+    assert request.options == saved == {"beam": 8, "mode": "fast"}
+
+
 def test_dao_leaves_plugin_columns_empty_for_built_in_models(transcription_dao, tmp_path):
     task = FileTranscriptionTask(
         transcription_options=TranscriptionOptions(),
@@ -855,6 +869,35 @@ def test_output_file_name_uses_plugin_model(fake_engine):
         export_file_name_template="{{ input_file_name }} {{ model_type }} {{ model_size }}",
     )
     assert os.path.basename(path) == "audio Plugin large.txt"
+
+
+def test_output_file_name_of_engine_without_models(
+    qtbot, tmp_path, transcription_dao, fake_engine
+):
+    from buzz.transcriber.transcriber import OutputFormat
+
+    settings = Settings()
+    settings.set_value(
+        Settings.Key.DEFAULT_EXPORT_FILE_NAME, "{{ input_file_name }} [{{ model_size }}]"
+    )
+    try:
+        task = FileTranscriptionTask(
+            transcription_options=TranscriptionOptions(model=_plugin_model("")),
+            file_transcription_options=FileTranscriptionOptions(
+                output_formats={OutputFormat.TXT}
+            ),
+            model_path="",
+            file_path=str(tmp_path / "audio.wav"),
+        )
+        PluginFileTranscriber(task).run()
+        assert os.listdir(tmp_path) == ["audio [].txt"]
+
+        transcription_dao.create_transcription(task)
+        transcription = transcription_dao.find_by_id(str(task.uid))
+        path = transcription.get_output_file_path(OutputFormat.TXT)
+        assert os.path.basename(path) == "audio [].txt"
+    finally:
+        settings.settings.remove(Settings.Key.DEFAULT_EXPORT_FILE_NAME.value)
 
 
 def test_dao_does_not_store_whisper_size_for_plugins(transcription_dao, tmp_path, fake_engine):

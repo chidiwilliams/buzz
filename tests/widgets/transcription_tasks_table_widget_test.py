@@ -198,8 +198,13 @@ def test_column_delegates_text_getters(monkeypatch):
 
 
 @pytest.fixture
-def widget(qtbot, db):
+def widget(qtbot, db, monkeypatch):
     w = TranscriptionTasksTableWidget()
+    w.transcription_service = Mock()
+    monkeypatch.setattr(
+        "buzz.model_loader.TranscriptionModel.get_local_model_path",
+        lambda self: "/fake/model",
+    )
     qtbot.addWidget(w)
     w.model().select()
     assert w.model().rowCount() == 2
@@ -476,35 +481,24 @@ class TestTranscriptionTasksTableWidget:
         mock_dialog.getMultiLineText.assert_called_once()
 
     def test_context_menu_restart_action_success(self, widget, monkeypatch):
-        """Test restart action for failed/canceled transcriptions"""
-        # Mock the transcription service
-        mock_service = Mock()
-        mock_service.reset_transcription_for_restart = Mock()
-        widget.transcription_service = mock_service
-
-        # Mock QMessageBox
-        mock_messagebox = Mock()
-        monkeypatch.setattr("PyQt6.QtWidgets.QMessageBox", mock_messagebox)
-
-        # Mock the _restart_transcription_task method to avoid complex setup
-        mock_restart = Mock()
-        monkeypatch.setattr(widget, "_restart_transcription_task", mock_restart)
-
-        # Mock the transcription record to return failed status
-        mock_transcription = Mock()
-        mock_transcription.status = "failed"
-        mock_transcription.id = "12345678-1234-5678-1234-567812345678"  # Valid UUID
-        monkeypatch.setattr(widget, "transcription", Mock(return_value=mock_transcription))
-
-        # Select a row
+        transcription = self._make_transcription()
+        monkeypatch.setattr(widget, "transcription", lambda row: transcription)
         widget.selectRow(0)
 
-        # Call restart action
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
+        calls = Mock()
+        calls.attach_mock(widget.transcription_service.reset_transcription_for_restart, "reset")
+        calls.attach_mock(parent.transcriber_worker.add_task, "enqueue")
+        messagebox = Mock()
+        monkeypatch.setattr("PyQt6.QtWidgets.QMessageBox", messagebox)
+
         widget.on_restart_transcription_action()
 
-        # Verify service and restart were called
-        mock_service.reset_transcription_for_restart.assert_called_once()
-        mock_restart.assert_called_once_with(mock_transcription)
+        assert [call[0] for call in calls.mock_calls] == ["reset", "enqueue"]
+        assert calls.mock_calls[0].args[0] == UUID(transcription.id)
+        assert calls.mock_calls[1].args[0].uid == UUID(transcription.id)
+        messagebox.warning.assert_not_called()
 
     def test_context_menu_restart_action_wrong_status(self, widget, monkeypatch):
         """Test restart action shows error for non-failed/canceled transcriptions"""
@@ -536,37 +530,31 @@ class TestTranscriptionTasksTableWidget:
         mock_service.reset_transcription_for_restart.assert_not_called()
 
     def test_restart_action_canceled_status_succeeds(self, widget, monkeypatch):
-        mock_service = Mock()
-        widget.transcription_service = mock_service
-        mock_transcription = Mock()
-        mock_transcription.status = "canceled"
-        mock_transcription.id = "12345678-1234-5678-1234-567812345678"
-        monkeypatch.setattr(widget, "transcription", Mock(return_value=mock_transcription))
-        mock_restart = Mock()
-        monkeypatch.setattr(widget, "_restart_transcription_task", mock_restart)
-
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
+        transcription = self._make_transcription(status="canceled")
+        monkeypatch.setattr(widget, "transcription", lambda row: transcription)
         widget.selectRow(0)
+
         widget.on_restart_transcription_action()
 
-        mock_service.reset_transcription_for_restart.assert_called_once()
-        mock_restart.assert_called_once_with(mock_transcription)
+        parent.transcriber_worker.add_task.assert_called_once()
+        assert parent.transcriber_worker.add_task.call_args.args[0].uid == UUID(transcription.id)
 
     def test_restart_action_service_exception_shows_warning(self, widget, monkeypatch):
-        mock_service = Mock()
-        mock_service.reset_transcription_for_restart.side_effect = RuntimeError("DB error")
-        widget.transcription_service = mock_service
-        mock_transcription = Mock()
-        mock_transcription.status = "failed"
-        mock_transcription.id = "12345678-1234-5678-1234-567812345678"
-        monkeypatch.setattr(widget, "transcription", Mock(return_value=mock_transcription))
-
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
+        widget.transcription_service.reset_transcription_for_restart.side_effect = RuntimeError("DB error")
+        monkeypatch.setattr(widget, "transcription", lambda row: self._make_transcription())
         mock_messagebox = Mock()
         monkeypatch.setattr("PyQt6.QtWidgets.QMessageBox", mock_messagebox)
-
         widget.selectRow(0)
+
         widget.on_restart_transcription_action()
 
         mock_messagebox.warning.assert_called_once()
+        assert "DB error" in mock_messagebox.warning.call_args.args[2]
+        parent.transcriber_worker.add_task.assert_not_called()
 
     # --- restarting several selected rows ---
 
@@ -577,43 +565,40 @@ class TestTranscriptionTasksTableWidget:
         """Give both rows a UUID id and a status, then select them"""
         query = QSqlQuery(db)
         query.exec(
-            f"UPDATE transcription SET id = '{self.FILE_ROW_ID}', status = '{file_row_status}' WHERE id = '1'"
+            f"UPDATE transcription SET id = '{self.FILE_ROW_ID}', status = '{file_row_status}', task = 'transcribe', model_type = 'Whisper' WHERE id = '1'"
         )
         query.exec(
-            f"UPDATE transcription SET id = '{self.URL_ROW_ID}', status = '{url_row_status}' WHERE id = '2'"
+            f"UPDATE transcription SET id = '{self.URL_ROW_ID}', status = '{url_row_status}', task = 'transcribe', model_type = 'Whisper' WHERE id = '2'"
         )
         widget.refresh_all()
         widget.selectAll()
         assert len(widget.selectionModel().selectedRows()) == 2
 
     def test_restart_action_restarts_every_selected_row(self, widget, db, monkeypatch):
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
         self._select_both_rows(widget, db, "failed", "canceled")
-        mock_service = Mock()
-        widget.transcription_service = mock_service
-        mock_restart = Mock()
-        monkeypatch.setattr(widget, "_restart_transcription_task", mock_restart)
 
         widget.on_restart_transcription_action()
 
-        reset_ids = [c.args[0] for c in mock_service.reset_transcription_for_restart.call_args_list]
-        assert sorted(reset_ids) == [UUID(self.FILE_ROW_ID), UUID(self.URL_ROW_ID)]
-        restarted_ids = [c.args[0].id for c in mock_restart.call_args_list]
-        assert sorted(restarted_ids) == [self.FILE_ROW_ID, self.URL_ROW_ID]
+        reset_calls = widget.transcription_service.reset_transcription_for_restart.call_args_list
+        expected_ids = sorted([UUID(self.FILE_ROW_ID), UUID(self.URL_ROW_ID)])
+        assert sorted(call.args[0] for call in reset_calls) == expected_ids
+        assert sorted(call.args[0].uid for call in parent.transcriber_worker.add_task.call_args_list) == expected_ids
 
     def test_restart_action_skips_selected_rows_that_cannot_restart(self, widget, db, monkeypatch):
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
         self._select_both_rows(widget, db, "failed", "completed")
-        mock_service = Mock()
-        widget.transcription_service = mock_service
-        mock_restart = Mock()
-        monkeypatch.setattr(widget, "_restart_transcription_task", mock_restart)
-        mock_messagebox = Mock()
-        monkeypatch.setattr("PyQt6.QtWidgets.QMessageBox", mock_messagebox)
 
+        messagebox = Mock()
+        monkeypatch.setattr("PyQt6.QtWidgets.QMessageBox", messagebox)
         widget.on_restart_transcription_action()
 
-        mock_service.reset_transcription_for_restart.assert_called_once_with(UUID(self.FILE_ROW_ID))
-        assert [c.args[0].id for c in mock_restart.call_args_list] == [self.FILE_ROW_ID]
-        mock_messagebox.information.assert_not_called()
+        widget.transcription_service.reset_transcription_for_restart.assert_called_once_with(UUID(self.FILE_ROW_ID))
+        assert [call.args[0].uid for call in parent.transcriber_worker.add_task.call_args_list] == [UUID(self.FILE_ROW_ID)]
+        messagebox.information.assert_not_called()
+
 
     def test_restart_action_shows_message_once_if_no_selected_row_can_restart(self, widget, db, monkeypatch):
         self._select_both_rows(widget, db, "completed", "in_progress")
@@ -657,7 +642,7 @@ class TestTranscriptionTasksTableWidget:
             extract_speech="0",
             export_formats="txt",
             output_folder=None,
-            source="FILE_IMPORT",
+            source="file_import",
         )
         defaults.update(kwargs)
         t = Mock()
@@ -776,6 +761,7 @@ class TestTranscriptionTasksTableWidget:
         widget._restart_transcription_task(transcription)
 
         mock_messagebox.warning.assert_called_once()
+        widget.transcription_service.reset_transcription_for_restart.assert_not_called()
 
     def test_restart_task_no_worker_found_shows_warning(self, widget, monkeypatch):
         transcription = self._make_transcription()
@@ -802,6 +788,29 @@ class TestTranscriptionTasksTableWidget:
         widget._restart_transcription_task(transcription)
 
         mock_messagebox.warning.assert_called_once()
+        widget.transcription_service.reset_transcription_for_restart.assert_not_called()
+
+    def test_restart_action_unavailable_plugin_keeps_record(self, widget, monkeypatch):
+        """A restart that can't run leaves the record's status and error as they were"""
+        transcription = self._make_transcription(
+            model_type="Plugin",
+            whisper_model_size=None,
+            plugin_engine_id="missing_plugin/engine",
+            plugin_model_id="model",
+            plugin_options=None,
+        )
+        monkeypatch.setattr(widget, "transcription", lambda row: transcription)
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
+        messagebox = Mock()
+        monkeypatch.setattr("PyQt6.QtWidgets.QMessageBox", messagebox)
+        widget.selectRow(0)
+
+        widget.on_restart_transcription_action()
+
+        messagebox.warning.assert_called_once()
+        widget.transcription_service.reset_transcription_for_restart.assert_not_called()
+        parent.transcriber_worker.add_task.assert_not_called()
 
     def test_restart_task_export_formats_parsed_correctly(self, widget, monkeypatch):
         from buzz.transcriber.transcriber import OutputFormat
