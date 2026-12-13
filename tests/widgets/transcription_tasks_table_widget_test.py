@@ -790,6 +790,28 @@ class TestTranscriptionTasksTableWidget:
         mock_messagebox.warning.assert_called_once()
         widget.transcription_service.reset_transcription_for_restart.assert_not_called()
 
+    def test_restart_action_unavailable_plugin_keeps_record(self, widget, monkeypatch):
+        """A restart that can't run leaves the record's status and error as they were"""
+        transcription = self._make_transcription(
+            model_type="Plugin",
+            whisper_model_size=None,
+            plugin_engine_id="missing_plugin/engine",
+            plugin_model_id="model",
+            plugin_options=None,
+        )
+        monkeypatch.setattr(widget, "transcription", lambda row: transcription)
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
+        messagebox = Mock()
+        monkeypatch.setattr("PyQt6.QtWidgets.QMessageBox", messagebox)
+        widget.selectRow(0)
+
+        widget.on_restart_transcription_action()
+
+        messagebox.warning.assert_called_once()
+        widget.transcription_service.reset_transcription_for_restart.assert_not_called()
+        parent.transcriber_worker.add_task.assert_not_called()
+
     def test_restart_task_export_formats_parsed_correctly(self, widget, monkeypatch):
         from buzz.transcriber.transcriber import OutputFormat
         transcription = self._make_transcription(export_formats="txt, srt")
