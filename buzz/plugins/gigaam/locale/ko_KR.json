@@ -1,0 +1,14 @@
+{
+  "GigaAM Multilingual-v2 speech recognition on the CPU. Supports 21 languages, including Bashkir, Tatar and Kazakh.": "CPU에서 실행되는 GigaAM Multilingual-v2 음성 인식입니다. 바시키르어, 타타르어, 카자흐어를 포함한 21개 언어를 지원합니다.",
+  "Kyrgyz": "키르기스어",
+  "GigaAM speech recognition": "GigaAM 음성 인식",
+  "Adds the GigaAM Multilingual-v2 engine to the Model list of file and live transcription. It runs on the CPU and supports 21 languages, including Bashkir, Tatar and Kazakh. The model (811 MB) is downloaded on first use.": "파일 받아쓰기와 실시간 받아쓰기의 모델 목록에 GigaAM Multilingual-v2 엔진을 추가합니다. CPU에서 실행되며 바시키르어, 타타르어, 카자흐어를 포함한 21개 언어를 지원합니다. 모델(811 MB)은 처음 사용할 때 다운로드됩니다.",
+  "The GigaAM model is not downloaded.": "GigaAM 모델이 다운로드되지 않았습니다.",
+  "GigaAM requires an audio file.": "GigaAM에는 오디오 파일이 필요합니다.",
+  "Downloaded from Hugging Face on first use.": "처음 사용할 때 Hugging Face에서 다운로드됩니다.",
+  "Maximum segment length (seconds)": "최대 구간 길이(초)",
+  "Audio is split at pauses into pieces of at most this length. Shorter pieces give shorter subtitle lines.": "오디오를 쉬는 지점에서 이 길이 이하의 조각으로 나눕니다. 조각이 짧을수록 자막 줄도 짧아집니다.",
+  "CPU threads": "CPU 스레드 수",
+  "Number of CPU threads GigaAM uses.": "GigaAM이 사용할 CPU 스레드 수입니다.",
+  "Multilingual-v2 (ONNX INT8, {size} MB)": "Multilingual-v2 (ONNX INT8, {size} MB)"
+}

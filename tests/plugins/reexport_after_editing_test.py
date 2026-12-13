@@ -12,7 +12,8 @@ from buzz.plugins.reexport_after_editing import plugin as reexport
 from buzz.transcriber.transcriber import OutputFormat
 
 LOCALES = [
-    "ca_ES", "da_DK", "de_DE", "es_ES", "fr", "it_IT", "ja_JP", "lv_LV", "nl",
+    "ca_ES", "da_DK", "de_DE", "es_ES", "fr", "it_IT", "ja_JP", "ko_KR",
+    "lv_LV", "nl",
     "pl_PL", "pt_BR", "ru", "tr_TR", "uk_UA", "zh_CN", "zh_TW",
 ]
 PLUGIN_DIR = os.path.dirname(reexport.__file__)

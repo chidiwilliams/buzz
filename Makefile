@@ -218,6 +218,7 @@ translation_po_all:
 	$(MAKE) translation_po locale=fr
 	$(MAKE) translation_po locale=it_IT
 	$(MAKE) translation_po locale=ja_JP
+	$(MAKE) translation_po locale=ko_KR
 	$(MAKE) translation_po locale=lv_LV
 	$(MAKE) translation_po locale=nl
 	$(MAKE) translation_po locale=pl_PL
