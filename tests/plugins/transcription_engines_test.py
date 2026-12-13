@@ -4,10 +4,12 @@ import os
 import pickle
 import textwrap
 import uuid
+import wave
 
 import numpy as np
 import pytest
 
+from buzz import metadata_cache
 from buzz.model_loader import ModelDownloader, ModelType, TranscriptionModel
 from buzz.plugins import engines, loader
 from buzz.plugins.base import (
@@ -19,6 +21,7 @@ from buzz.plugins.base import (
     PluginContext,
     PluginMetadata,
     TranscriptionEngine,
+    TranscriptionRequest,
     import_plugin_module,
 )
 from buzz.plugins.loader import load_plugin_from_dir
@@ -1006,6 +1009,72 @@ def test_gigaam_download_file_cancel(tmp_path):
     session = _FakeSession([_FakeResponse(200, [b"a", b"b"])])
     with pytest.raises(model.DownloadCanceled):
         model._download_file(session, "f", tmp_path / "f", "x", lambda n: None, lambda: True)
+
+
+def test_gigaam_cancel_while_waiting_for_response(tmp_path):
+    model = _gigaam_model_module()
+    part = tmp_path / "weights.part"
+    part.write_bytes(b"partial")
+    # The server ignores Range and returns the full file after Cancel.
+    session = _FakeSession([_FakeResponse(200, [b"payload"])])
+    progress = []
+    with pytest.raises(model.DownloadCanceled):
+        model._download_file(
+            session,
+            "weights",
+            tmp_path / "weights",
+            "x",
+            progress.append,
+            lambda: bool(session.requests),
+        )
+    assert progress == []
+    assert part.read_bytes() == b"partial"
+
+
+@pytest.mark.parametrize("already_canceled", [True, False])
+def test_gigaam_cancel_before_or_during_load(gigaam, tmp_path, monkeypatch, already_canceled):
+    canceled = already_canceled
+
+    def load(request, context):
+        nonlocal canceled
+        assert not canceled
+        canceled = True
+        return FakeSession()
+
+    monkeypatch.setattr(gigaam.engine, "_load", load)
+    # A canceled task must not try to open the audio, even if it is gone.
+    request = TranscriptionRequest(
+        model_id="multilingual-v2-int8",
+        model_path="",
+        language=None,
+        file_path=str(tmp_path / "missing.wav"),
+        is_canceled=lambda: canceled,
+    )
+    assert gigaam.engine.transcribe_file(request, gigaam.context()) == []
+
+
+def test_gigaam_transcribe_file(gigaam, tmp_path, monkeypatch, metadata_dir):
+    path = tmp_path / "audio.wav"
+    samples = np.full(16000 * 10 + 8000, 4096, dtype="<i2")
+    with wave.open(str(path), "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        audio.writeframes(samples.tobytes())
+
+    session = FakeSession()
+    monkeypatch.setattr(gigaam.engine, "_load", lambda request, context: session)
+    request = TranscriptionRequest(
+        model_id="multilingual-v2-int8",
+        model_path="",
+        language=None,
+        file_path=str(path),
+        transcription_id=uuid.uuid4(),
+        options={"max_segment_seconds": 10},
+    )
+    segments = gigaam.engine.transcribe_file(request, gigaam.context())
+    assert [s.text for s in segments] == ["chunk 1", "chunk 2"]
+    assert [len(chunk) for chunk, _ in session.chunks] == [160000, 8000]
+    metadata = metadata_cache.load_metadata(request.transcription_id, "gigaam")
+    assert metadata["chunks"][-1]["chunk_end"] == 10.5
 
 
 def test_gigaam_falls_back_to_detection_for_unsupported_language(gigaam, monkeypatch):

@@ -177,9 +177,14 @@ class GigaAMEngine(TranscriptionEngine):
 
         if not request.file_path:
             raise ValueError(_("GigaAM requires an audio file."))
+        if request.is_canceled():
+            return []
         runtime = _runtime_module()
         request.progress(0.0)
         model = self._load(request, context)
+        if request.is_canceled():
+            return []
+
         max_seconds = request.options.get("max_segment_seconds", 30)
         segments, chunks = runtime.transcribe_file(
             request.file_path,
