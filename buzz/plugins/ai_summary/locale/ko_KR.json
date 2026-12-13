@@ -1,0 +1,12 @@
+{
+  "AI Summary": "AI 요약",
+  "Generate an AI summary of the transcript via an OpenAI-compatible API and save it to the Notes field and/or a file.": "OpenAI 호환 API로 받아쓴 글을 요약해 메모나 파일에 저장합니다.",
+  "API base URL": "API 기본 URL",
+  "API key": "API 키",
+  "Model": "모델",
+  "Summarization prompt": "요약 프롬프트",
+  "Save summary to Notes": "요약을 메모에 저장",
+  "Save summary to a file": "요약을 파일로 저장",
+  "Output folder (for file)": "출력 폴더 (파일용)",
+  "Leave empty to save next to the source file.": "비워 두면 원본 파일 옆에 저장합니다."
+}

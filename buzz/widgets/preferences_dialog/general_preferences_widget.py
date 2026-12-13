@@ -43,6 +43,7 @@ ui_locales = {
     "es_ES": _("Spanish"),
     "it_IT": _("Italian"),
     "ja_JP": _("Japanese"),
+    "ko_KR": _("Korean"),
     "lv_LV": _("Latvian"),
     "pl_PL": _("Polish"),
     "pt_BR": _("Portuguese (Brazil)"),

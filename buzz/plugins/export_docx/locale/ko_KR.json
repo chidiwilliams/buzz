@@ -1,0 +1,7 @@
+{
+  "Export to DOCX": "DOCX로 내보내기",
+  "Export the transcript to a Microsoft Word (.docx) file after transcription, optionally including timestamps.": "받아쓰기가 끝나면 받아쓴 글을 Microsoft Word(.docx) 파일로 내보냅니다. 시간 표시를 넣을 수도 있습니다.",
+  "Output folder": "출력 폴더",
+  "Leave empty to save next to the source file.": "비워 두면 원본 파일 옆에 저장합니다.",
+  "Include timestamps": "시간 표시 넣기"
+}
