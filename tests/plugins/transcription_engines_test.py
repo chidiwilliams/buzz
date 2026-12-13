@@ -854,6 +854,35 @@ def test_output_file_name_uses_plugin_model(fake_engine):
     assert os.path.basename(path) == "audio Plugin large.txt"
 
 
+def test_output_file_name_of_engine_without_models(
+    qtbot, tmp_path, transcription_dao, fake_engine
+):
+    from buzz.transcriber.transcriber import OutputFormat
+
+    settings = Settings()
+    settings.set_value(
+        Settings.Key.DEFAULT_EXPORT_FILE_NAME, "{{ input_file_name }} [{{ model_size }}]"
+    )
+    try:
+        task = FileTranscriptionTask(
+            transcription_options=TranscriptionOptions(model=_plugin_model("")),
+            file_transcription_options=FileTranscriptionOptions(
+                output_formats={OutputFormat.TXT}
+            ),
+            model_path="",
+            file_path=str(tmp_path / "audio.wav"),
+        )
+        PluginFileTranscriber(task).run()
+        assert os.listdir(tmp_path) == ["audio [].txt"]
+
+        transcription_dao.create_transcription(task)
+        transcription = transcription_dao.find_by_id(str(task.uid))
+        path = transcription.get_output_file_path(OutputFormat.TXT)
+        assert os.path.basename(path) == "audio [].txt"
+    finally:
+        settings.settings.remove(Settings.Key.DEFAULT_EXPORT_FILE_NAME.value)
+
+
 def test_dao_does_not_store_whisper_size_for_plugins(transcription_dao, tmp_path, fake_engine):
     task = _task(tmp_path)
     transcription_dao.create_transcription(task)
