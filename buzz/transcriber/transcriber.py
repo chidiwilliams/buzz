@@ -254,7 +254,7 @@ def _model_size_label(model: TranscriptionModel) -> str:
     from buzz.model_loader import ModelType
 
     if model.model_type == ModelType.PLUGIN:
-        return safe_filename_component(model.plugin_model_id or "")
+        return safe_filename_component(model.plugin_model_id or "", fallback="")
     if model.whisper_model_size is not None:
         return model.whisper_model_size.value
     return ""

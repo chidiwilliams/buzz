@@ -68,7 +68,7 @@ class Transcription(Entity):
             .replace(
                 "{{ model_size }}",
                 self.whisper_model_size
-                or safe_filename_component(self.plugin_model_id or ""),
+                or safe_filename_component(self.plugin_model_id or "", fallback=""),
             )
             .replace("{{ date_time }}", date_time_now)
             + f".{output_format.value}"
