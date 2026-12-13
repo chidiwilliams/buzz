@@ -610,6 +610,20 @@ def test_dao_stores_plugin_engine(transcription_dao, tmp_path, fake_engine):
     assert copy.plugin_model_id == "large"
 
 
+def test_task_runs_with_options_saved_in_history(transcription_service, tmp_path, fake_engine):
+    # Folder watch tasks carry no option values, and the remembered ones can
+    # change while the file is still copying
+    engines.save_options(ENGINE_KEY, {"beam": 8})
+    task = _task(tmp_path)
+    transcription_service.create_transcription(task)
+    engines.save_options(ENGINE_KEY, {"beam": 3})
+
+    registered = engines.get_engine(ENGINE_KEY)
+    request = engines.build_request(registered, task.transcription_options, "")
+    saved = json.loads(transcription_service.get_transcription(task.uid).plugin_options)
+    assert request.options == saved == {"beam": 8, "mode": "fast"}
+
+
 def test_dao_leaves_plugin_columns_empty_for_built_in_models(transcription_dao, tmp_path):
     task = FileTranscriptionTask(
         transcription_options=TranscriptionOptions(),

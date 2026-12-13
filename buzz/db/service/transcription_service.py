@@ -4,9 +4,10 @@ from uuid import UUID
 
 from buzz import metadata_cache
 from buzz.db.dao.dao import transaction
-from buzz.db.dao.transcription_dao import TranscriptionDAO
+from buzz.db.dao.transcription_dao import TranscriptionDAO, resolve_plugin_options
 from buzz.db.dao.transcription_segment_dao import TranscriptionSegmentDAO
 from buzz.db.entity.transcription_segment import TranscriptionSegment
+from buzz.model_loader import ModelType
 from buzz.transcriber.transcriber import FileTranscriptionTask, Segment
 
 
@@ -24,6 +25,11 @@ class TranscriptionService:
         return self.transcription_dao.find_by_id(str(id))
 
     def create_transcription(self, task):
+        if task.transcription_options.model.model_type == ModelType.PLUGIN:
+            # Fix the option values now, so the task runs with the ones saved
+            # in history even if preferences change before it starts, such as
+            # while Folder Watch waits for a file to finish copying.
+            task.transcription_options.plugin_options = resolve_plugin_options(task)
         self.transcription_dao.create_transcription(task)
 
     def copy_transcription(self, id: UUID) -> UUID:
