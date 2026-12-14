@@ -34,6 +34,7 @@ FASTER_WHISPER = "faster_whisper"
 OPENAI_WHISPER = "openai_whisper"
 HUGGING_FACE = "hugging_face"
 OPENAI_API = "openai_api"
+FONADALABS = "fonadalabs_kapture"
 SPEAKER_IDENTIFICATION = "speaker_identification"
 
 # Deeper nesting is turned into text, so cyclic objects can't recurse forever
