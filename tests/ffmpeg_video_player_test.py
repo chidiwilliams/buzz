@@ -42,6 +42,20 @@ class TestFindFfmpeg:
 
 
 class TestProbeVideo:
+    @pytest.mark.parametrize("flag", ["attached_pic", "timed_thumbnails", "still_image"])
+    def test_skips_artwork_before_playable_video(self, flag):
+        streams = [
+            {"index": 1, "codec_type": "video", "width": 300, "height": 300, "disposition": {flag: 1}},
+            {"index": 2, "codec_type": "video", "width": 64, "height": 48},
+        ]
+        probed = subprocess.CompletedProcess([], 0, stdout=json.dumps({"streams": streams}))
+
+        with patch("buzz.ffmpeg_video_player.subprocess.run", return_value=probed):
+            info = probe_video("concert.mp4")
+
+        assert (info["width"], info["height"]) == (64, 48)
+        assert info["video_stream_index"] == 2
+
     def test_audio_only_file(self):
         info = probe_video(test_audio_path)
         assert info["duration_ms"] > 0
@@ -100,6 +114,35 @@ class TestProbeVideo:
 
 
 class TestFfmpegVideoPlayer:
+    def test_reads_the_video_stream_that_was_probed(self, tmp_path):
+        video = str(tmp_path / "two-tracks.mkv")
+        subprocess.run(
+            [
+                _find_ffmpeg(), "-v", "error",
+                "-f", "lavfi", "-i", "sine=duration=1",
+                "-f", "lavfi", "-i", "color=red:size=64x48:rate=10:duration=1",
+                "-f", "lavfi", "-i", "color=blue:size=96x64:rate=10:duration=1",
+                "-map", "0:a", "-map", "1:v", "-map", "2:v",
+                "-c:a", "pcm_s16le", "-c:v", "ffv1",
+                "-disposition:v:0", "0", "-disposition:v:1", "0", video,
+            ],
+            check=True,
+        )
+
+        player = FfmpegVideoPlayer(video)
+        try:
+            assert (player.width, player.height) == (64, 48)
+            player.start(0)
+            for _ in range(150):
+                frame = player.get_frame_for_position(0)
+                if frame is not None:
+                    break
+                time.sleep(0.1)
+            assert frame is not None
+            assert frame[0, 0, 0] > frame[0, 0, 2]  # first track is red, not blue
+        finally:
+            player.close()
+
     def test_audio_only_has_no_video(self):
         player = FfmpegVideoPlayer(test_audio_path)
         assert player.has_video is False
