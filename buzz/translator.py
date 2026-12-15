@@ -41,9 +41,13 @@ class Translator(QObject):
 
         settings = Settings()
         custom_openai_base_url = os.getenv(
-            "BUZZ_TRANSLATION_API_BASE_URl",
-            settings.value(
-                key=Settings.Key.CUSTOM_OPENAI_BASE_URL, default_value=""
+            "BUZZ_TRANSLATION_API_BASE_URL",
+            # Name the docs gave before #1058, still read for existing setups
+            os.getenv(
+                "BUZZ_TRANSLATION_API_BASE_URl",
+                settings.value(
+                    key=Settings.Key.CUSTOM_OPENAI_BASE_URL, default_value=""
+                )
             )
         )
         self.openai_api_key = os.getenv(
