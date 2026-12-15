@@ -45,7 +45,7 @@ class TestProbeVideo:
     @pytest.mark.parametrize("flag", ["attached_pic", "timed_thumbnails", "still_image"])
     def test_skips_artwork_before_playable_video(self, flag):
         streams = [
-            {"index": 1, "codec_type": "video", "width": 300, "height": 300, "disposition": {flag: 1}},
+            {"index": 1, "codec_type": "video", "width": 300, "height": 300, "disposition": {flag: 1, "default": 1}},
             {"index": 2, "codec_type": "video", "width": 64, "height": 48},
         ]
         probed = subprocess.CompletedProcess([], 0, stdout=json.dumps({"streams": streams}))
@@ -114,7 +114,17 @@ class TestProbeVideo:
 
 
 class TestFfmpegVideoPlayer:
-    def test_reads_the_video_stream_that_was_probed(self, tmp_path):
+    @pytest.mark.parametrize(
+        "first, second, expected_size, channel",
+        [
+            ("0", "0", (64, 48), 0),  # no default: first playable track (red)
+            ("0", "default", (96, 64), 2),  # second track is the default (blue)
+            ("default", "default", (64, 48), 0),  # first of two defaults
+        ],
+    )
+    def test_reads_the_video_stream_that_was_probed(
+        self, tmp_path, first, second, expected_size, channel
+    ):
         video = str(tmp_path / "two-tracks.mkv")
         subprocess.run(
             [
@@ -124,14 +134,14 @@ class TestFfmpegVideoPlayer:
                 "-f", "lavfi", "-i", "color=blue:size=96x64:rate=10:duration=1",
                 "-map", "0:a", "-map", "1:v", "-map", "2:v",
                 "-c:a", "pcm_s16le", "-c:v", "ffv1",
-                "-disposition:v:0", "0", "-disposition:v:1", "0", video,
+                "-disposition:v:0", first, "-disposition:v:1", second, video,
             ],
             check=True,
         )
 
         player = FfmpegVideoPlayer(video)
         try:
-            assert (player.width, player.height) == (64, 48)
+            assert (player.width, player.height) == expected_size
             player.start(0)
             for _ in range(150):
                 frame = player.get_frame_for_position(0)
@@ -139,7 +149,7 @@ class TestFfmpegVideoPlayer:
                     break
                 time.sleep(0.1)
             assert frame is not None
-            assert frame[0, 0, 0] > frame[0, 0, 2]  # first track is red, not blue
+            assert frame[0, 0, channel] > 200
         finally:
             player.close()
 

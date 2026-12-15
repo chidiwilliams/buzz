@@ -33,7 +33,14 @@ def probe_video(file_path: str) -> dict:
     fps = 25.0
     video_stream_index = None
 
-    for index, stream in enumerate(info.get("streams", [])):
+    # Stable ordering keeps the first playable track as the fallback and
+    # preserves the original stream index when ffprobe omits it.
+    streams = sorted(
+        enumerate(info.get("streams", [])),
+        key=lambda item: bool((item[1].get("disposition") or {}).get("default")),
+        reverse=True,
+    )
+    for index, stream in streams:
         if stream.get("codec_type") == "video":
             disposition = stream.get("disposition") or {}
             if any(disposition.get(flag) for flag in ("attached_pic", "timed_thumbnails", "still_image")):
