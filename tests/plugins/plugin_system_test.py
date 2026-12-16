@@ -462,6 +462,58 @@ def test_transcript_resizer_regroups_with_word_timings(tmp_path, monkeypatch):
     assert captured["segs"][0].end == 2000  # 2.0s * 100
 
 
+def test_transcript_resizer_keeps_millisecond_timestamps(tmp_path, monkeypatch):
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.plugins.base import PluginContext
+    import logging
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+
+    captured = {}
+
+    class _Service:
+        def get_transcription_segments(self, transcription_id):
+            return []
+
+        def replace_transcription_segments(self, tid, segs):
+            captured["segs"] = segs
+
+    class _Options:
+        word_level_timings = True
+        language = "en"
+
+    class _Task:
+        transcription_options = _Options()
+        file_path = str(audio)
+        original_file_path = str(audio)
+
+    import buzz.whisper_audio as wa
+    monkeypatch.setattr(wa, "load_audio", lambda path: b"audio")
+
+    class _ResSeg:
+        def __init__(self, start, end, text):
+            self.start = start
+            self.end = end
+            self.text = text
+
+    class _Result:
+        # 2010 ms and 4020 ms after the plugin's own / 1000
+        segments = [_ResSeg(2.01, 4.02, "Hello.")]
+
+    import stable_whisper
+    monkeypatch.setattr(stable_whisper, "transcribe_any", lambda func, **kw: _Result())
+
+    ctx = PluginContext(
+        config={}, transcription_service=_Service(), settings=None,
+        logger=logging.getLogger("test"),
+    )
+    resizer.TranscriptResizerPlugin().on_complete("tid", _Task(), [], ctx)
+
+    assert captured["segs"][0].start == 2010
+    assert captured["segs"][0].end == 4020
+
+
 def test_export_docx_loads():
     from buzz.plugins.loader import load_plugin_from_dir
 
