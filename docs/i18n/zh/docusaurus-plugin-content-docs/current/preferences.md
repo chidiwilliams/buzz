@@ -76,7 +76,7 @@ set SOME_OTHER_VARIABLE=some_other_value
 在具有 16 线程的笔记本电脑上，设置 `BUZZ_WHISPERCPP_N_THREADS=8` 可以使转录时间加快约 15%。  
 进一步增加线程数会导致转录时间变慢，因为并行线程的结果需要合并以生成最终答案。
 
-**BUZZ_TRANSLATION_API_BASE_URl** - 用于翻译的 OpenAI 兼容 API 的基础 URL。
+**BUZZ_TRANSLATION_API_BASE_URL** - 用于翻译的 OpenAI 兼容 API 的基础 URL。
 
 **BUZZ_TRANSLATION_API_KEY** - 用于翻译的 OpenAI 兼容 API 的密钥。
 

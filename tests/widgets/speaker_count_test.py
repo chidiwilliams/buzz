@@ -1,3 +1,4 @@
+import uuid
 import importlib.util
 from unittest.mock import MagicMock, patch
 
@@ -96,7 +97,7 @@ def test_msdd_wrapper_rejects_unsupported_speaker_count(speaker_count):
 
 def test_speaker_count_selector_defaults_to_auto(qtbot):
     """The selector offers Auto and the exact counts supported by MSDD."""
-    transcription = MagicMock(file="")
+    transcription = MagicMock(file="", id=str(uuid.uuid4()))
     widget = SpeakerIdentificationWidget(transcription, MagicMock())
     qtbot.addWidget(widget)
 
@@ -111,7 +112,7 @@ def test_speaker_count_selector_defaults_to_auto(qtbot):
 
 def test_identify_uses_selected_speaker_count(qtbot):
     """The selected exact count is passed to the MSDD worker."""
-    transcription = MagicMock(file="")
+    transcription = MagicMock(file="", id=str(uuid.uuid4()))
     widget = SpeakerIdentificationWidget(transcription, MagicMock())
     qtbot.addWidget(widget)
     widget.speaker_count_combo.setCurrentIndex(widget.speaker_count_combo.findData(3))
@@ -136,7 +137,7 @@ def test_identify_uses_selected_speaker_count(qtbot):
 
 def test_sortformer_disables_exact_speaker_count(qtbot):
     """Switching to Sortformer resets and disables the unsupported option."""
-    transcription = MagicMock(file="")
+    transcription = MagicMock(file="", id=str(uuid.uuid4()))
     widget = SpeakerIdentificationWidget(transcription, MagicMock())
     qtbot.addWidget(widget)
     widget.speaker_count_combo.setCurrentIndex(widget.speaker_count_combo.findData(3))

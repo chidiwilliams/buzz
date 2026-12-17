@@ -316,8 +316,8 @@ class WhisperFileTranscriber(FileTranscriber):
         metadata_cache.save_metadata(task.uid, metadata_cache.HUGGING_FACE, result)
         return [
             Segment(
-                start=int(segment.get("start") * 1000),
-                end=int(segment.get("end") * 1000),
+                start=round(segment.get("start") * 1000),
+                end=round(segment.get("end") * 1000),
                 text=segment.get("text"),
                 translation=""
             )
@@ -395,8 +395,8 @@ class WhisperFileTranscriber(FileTranscriber):
                 for word in segment.words:
                     segments.append(
                         Segment(
-                            start=int(word.start * 1000),
-                            end=int(word.end * 1000),
+                            start=round(word.start * 1000),
+                            end=round(word.end * 1000),
                             text=word.word,
                             translation=""
                         )
@@ -404,8 +404,8 @@ class WhisperFileTranscriber(FileTranscriber):
             else:
                 segments.append(
                     Segment(
-                        start=int(segment.start * 1000),
-                        end=int(segment.end * 1000),
+                        start=round(segment.start * 1000),
+                        end=round(segment.end * 1000),
                         text=segment.text,
                         translation=""
                     )
@@ -452,8 +452,8 @@ class WhisperFileTranscriber(FileTranscriber):
             )
             return [
                 Segment(
-                    start=int(word.start * 1000),
-                    end=int(word.end * 1000),
+                    start=round(word.start * 1000),
+                    end=round(word.end * 1000),
                     text=word.word.strip(),
                     translation=""
                 )
@@ -474,8 +474,8 @@ class WhisperFileTranscriber(FileTranscriber):
         segments = result.get("segments")
         return [
             Segment(
-                start=int(segment.get("start") * 1000),
-                end=int(segment.get("end") * 1000),
+                start=round(segment.get("start") * 1000),
+                end=round(segment.get("end") * 1000),
                 text=segment.get("text"),
                 translation=""
             )

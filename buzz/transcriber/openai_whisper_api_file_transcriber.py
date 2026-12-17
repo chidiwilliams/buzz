@@ -287,16 +287,16 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                         for word in self.get_value(segment, "words"):
                             result_segments.append(
                                 Segment(
-                                    int(self.get_value(word, "start") * 1000 + offset_ms),
-                                    int(self.get_value(word, "end") * 1000 + offset_ms),
+                                    round(self.get_value(word, "start") * 1000 + offset_ms),
+                                    round(self.get_value(word, "end") * 1000 + offset_ms),
                                     self.get_value(word, "word"),
                                 )
                             )
             else:
                 result_segments = [
                     Segment(
-                        int(self.get_value(segment, "start", 0) * 1000 + offset_ms),
-                        int(self.get_value(segment, "end", 0) * 1000 + offset_ms),
+                        round(self.get_value(segment, "start", 0) * 1000 + offset_ms),
+                        round(self.get_value(segment, "end", 0) * 1000 + offset_ms),
                         self.get_value(segment, "text", ""),
                     )
                     for segment in segments
