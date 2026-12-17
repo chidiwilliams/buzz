@@ -1,7 +1,7 @@
 from typing import Optional, List, Tuple
 
 from PyQt6 import QtGui
-from PyQt6.QtCore import pyqtSignal, Qt, QThreadPool
+from PyQt6.QtCore import pyqtSignal, Qt, QThreadPool, QTimer
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -120,8 +120,10 @@ class FileTranscriberWidget(QWidget):
         layout.addWidget(self.run_button, 0, Qt.AlignmentFlag.AlignRight)
 
         self.setLayout(layout)
-        self.setFixedWidth(self.sizeHint().width() + 50)
-        self.setFixedHeight(self.sizeHint().height())
+        # Plugin engines can reveal additional fields after the window opens.
+        # Keep the dialog resizable so those fields do not get clipped.
+        self.setMinimumWidth(620)
+        self.resize(max(620, self.sizeHint().width() + 50), self.sizeHint().height())
 
         self.reset_transcriber_controls()
 
@@ -219,6 +221,8 @@ class FileTranscriberWidget(QWidget):
         self.reset_transcriber_controls()
 
     def reset_transcriber_controls(self):
+        # Recalculate after Qt has applied the newly visible model/option rows.
+        QTimer.singleShot(0, self.adjustSize)
         button_enabled = True
         if (self.transcription_options.model.model_type == ModelType.FASTER_WHISPER
                 and self.transcription_options.model.whisper_model_size == WhisperModelSize.CUSTOM
