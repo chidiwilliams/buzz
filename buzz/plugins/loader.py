@@ -36,6 +36,15 @@ BUNDLED_PLUGIN_IDS = [
     "enhanced_language_detection",
     "skip_already_transcribed",
     "reexport_after_editing",
+    "gigaam",
+]
+
+# Plugins that earlier versions bundled and copied into the user folder, but that
+# are no longer shipped. ``copy_bundled_plugins()`` never deletes anything, so the
+# stale copies would otherwise keep being discovered (and their dependencies
+# installed) forever. They are removed on startup.
+RETIRED_BUNDLED_PLUGIN_IDS = [
+    "deep_filter_net",
 ]
 
 ENTRY_MODULE = "plugin.py"

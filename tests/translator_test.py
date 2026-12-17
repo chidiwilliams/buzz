@@ -1,5 +1,8 @@
+import json
+import threading
 import time
 import pytest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from queue import Empty
 from unittest.mock import Mock, patch, create_autospec
 
@@ -168,3 +171,60 @@ class TestTranslator:
 
         # Note: translator and translation_thread will be automatically deleted
         # via the deleteLater() connections set up earlier
+
+
+class _ChatCompletionsHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.server.paths.append(self.path)
+        self.rfile.read(int(self.headers["Content-Length"]))
+        body = json.dumps({
+            "id": "chatcmpl-1",
+            "object": "chat.completion",
+            "created": 0,
+            "model": "llama3",
+            "choices": [{
+                "index": 0,
+                "message": {"role": "assistant", "content": "Hallo"},
+                "finish_reason": "stop",
+            }],
+        }).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.mark.parametrize(
+    "variable", ["BUZZ_TRANSLATION_API_BASE_URL", "BUZZ_TRANSLATION_API_BASE_URl"]
+)
+def test_translation_api_base_url_environment_variable(variable, monkeypatch, qtbot):
+    server = HTTPServer(("127.0.0.1", 0), _ChatCompletionsHandler)
+    server.paths = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv(
+            variable,
+            f"http://127.0.0.1:{server.server_port}/v1",
+        )
+        monkeypatch.setenv("BUZZ_TRANSLATION_API_KEY", "test-key")
+
+        transcription_options = TranscriptionOptions(
+            llm_model="llama3",
+            llm_prompt="Please translate this text:",
+        )
+        translator = Translator(
+            transcription_options,
+            AdvancedSettingsDialog(
+                transcription_options=transcription_options, parent=None
+            ),
+        )
+
+        assert translator._translate_single("Hello", 1) == ("Hallo", 1)
+        assert server.paths == ["/v1/chat/completions"]
+    finally:
+        server.shutdown()
+        server.server_close()

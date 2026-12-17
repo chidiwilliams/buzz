@@ -20,7 +20,10 @@ CREATE TABLE transcription (
     extract_speech BOOLEAN DEFAULT FALSE,
     name TEXT,
     notes TEXT,
-    metadata TEXT DEFAULT '[]'
+    metadata TEXT DEFAULT '[]',
+    plugin_engine_id TEXT,
+    plugin_model_id TEXT,
+    plugin_options TEXT
 );
 
 CREATE TABLE transcription_segment (

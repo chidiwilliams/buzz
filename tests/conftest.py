@@ -17,6 +17,8 @@ import weakref
 # multiprocessing spawn on Windows and crashes child transcription processes.
 # Tests must also never depend on network availability.
 os.environ.setdefault("BUZZ_DISABLE_UPDATE_CHECK", "1")
+# pytest-qt starts the full application, which normally records a launch event.
+os.environ["BUZZ_DISABLE_TELEMETRY"] = "1"
 
 import pytest
 

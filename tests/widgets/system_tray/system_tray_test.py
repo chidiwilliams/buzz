@@ -62,6 +62,23 @@ def enable(tray, key):
     tray.controller.update_preferences()
 
 
+def maximize(tray, qtbot):
+    tray.window.showMaximized()
+    # Let the platform finish maximizing before the test goes on. macOS animates
+    # the zoom, and minimizing during it makes the platform report the window as
+    # not maximized, which is then what a window hidden to the tray restores as.
+    # Done once the size has not changed for a few checks in a row.
+    geometry, unchanged_checks = None, 0
+    for _ in range(100):
+        qtbot.wait(50)
+        if tray.window.geometry() == geometry:
+            unchanged_checks += 1
+            if unchanged_checks >= 6:
+                return
+        else:
+            geometry, unchanged_checks = tray.window.geometry(), 0
+
+
 def test_default_minimize_and_close_keep_their_existing_behavior(tray, qtbot):
     assert not tray.controller.icon.isVisible()
     tray.window.showMinimized()
@@ -162,7 +179,7 @@ def test_application_quit_closes_a_hidden_window_and_cleans_up(tray):
 
 def test_restoring_keeps_a_maximized_window_maximized(tray, qtbot):
     enable(tray, Settings.Key.MINIMIZE_TO_TRAY)
-    tray.window.showMaximized()
+    maximize(tray, qtbot)
     tray.window.showMinimized()
     qtbot.waitUntil(lambda: not tray.window.isVisible())
     tray.controller.show_action.trigger()
@@ -172,7 +189,7 @@ def test_restoring_keeps_a_maximized_window_maximized(tray, qtbot):
 
 def test_restoring_ignores_state_reported_while_hidden(tray, qtbot, mocker):
     enable(tray, Settings.Key.MINIMIZE_TO_TRAY)
-    tray.window.showMaximized()
+    maximize(tray, qtbot)
     tray.window.showMinimized()
     qtbot.waitUntil(lambda: not tray.window.isVisible())
     # What a late state report from the platform does to the hidden window.
@@ -188,7 +205,7 @@ def test_restoring_ignores_state_reported_while_hidden(tray, qtbot, mocker):
 
 def test_restoring_a_window_shown_another_way_keeps_its_current_state(tray, qtbot):
     enable(tray, Settings.Key.MINIMIZE_TO_TRAY)
-    tray.window.showMaximized()
+    maximize(tray, qtbot)
     tray.window.showMinimized()
     qtbot.waitUntil(lambda: not tray.window.isVisible())
     # Shown again without the tray, e.g. by a second Buzz launch, then unmaximized
