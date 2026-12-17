@@ -1132,6 +1132,30 @@ def test_sat_skips_on_vtt_file(tmp_path):
     assert result[1].start == 3000
 
 
+def test_sat_keeps_millisecond_timestamps_from_result_files(tmp_path):
+    plugin = _sat_plugin()
+    # 1.001 s, 2.01 s and 4.02 s are not exact in binary floating point, so
+    # int(seconds * 1000) would read them as 1000, 2009 and 4019 ms
+    srt_audio = tmp_path / "lecture.mp3"
+    srt_audio.write_bytes(b"")
+    (tmp_path / "lecture (transcribed on 01-Jan-2024 12-00-00).srt").write_text(
+        "1\n00:00:02,010 --> 00:00:04,020\nHello there.\n\n",
+        encoding="utf-8",
+    )
+    vtt_audio = tmp_path / "talk.mp3"
+    vtt_audio.write_bytes(b"")
+    (tmp_path / "talk (transcribed on 01-Jan-2024 12-00-00).vtt").write_text(
+        "WEBVTT\n\n00:00:01.001 --> 00:00:04.020\nFirst line.\n\n",
+        encoding="utf-8",
+    )
+
+    ctx = _sat_context(config={"check_result_files": True, "check_database": False})
+    srt_result = plugin.check_skip(_SatTask(file_path=str(srt_audio)), ctx)
+    assert (srt_result[0].start, srt_result[0].end) == (2010, 4020)
+    vtt_result = plugin.check_skip(_SatTask(file_path=str(vtt_audio)), ctx)
+    assert (vtt_result[0].start, vtt_result[0].end) == (1001, 4020)
+
+
 def test_sat_skips_on_srt_file_with_brackets_in_name(tmp_path):
     plugin = _sat_plugin()
     audio = tmp_path / "Interview [Part 1].mp3"
