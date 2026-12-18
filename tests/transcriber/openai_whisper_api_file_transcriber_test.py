@@ -15,17 +15,17 @@ from buzz.transcriber.transcriber import (
     Segment,
 )
 
-from openai.types.audio import Transcription, Translation
+from openai.types.audio import Transcription, Translation, TranscriptionVerbose
 
 
 class TestAppendSegment:
     def test_valid_utf8(self):
         result = []
-        success = append_segment(result, b"Hello world", 100, 200)
+        success = append_segment(result, b"Hello world", 1000, 2000)
         assert success is True
         assert len(result) == 1
-        assert result[0].start == 1000  # 100 centiseconds to ms
-        assert result[0].end == 2000    # 200 centiseconds to ms
+        assert result[0].start == 1000
+        assert result[0].end == 2000
         assert result[0].text == "Hello world"
 
     def test_empty_bytes(self):
@@ -192,3 +192,44 @@ class TestOpenAIWhisperAPITimestamps:
 
         assert segments[0].start == 2010
         assert segments[0].end == 4350
+
+    def test_whisper_cpp_server_word_times_are_seconds(self, tmp_path):
+        file_path = str(tmp_path / "chunk.mp3")
+        open(file_path, "wb").close()
+        task = FileTranscriptionTask(
+            file_path=file_path,
+            transcription_options=TranscriptionOptions(
+                openai_access_token="key", word_level_timings=True
+            ),
+            file_transcription_options=FileTranscriptionOptions(file_paths=[file_path]),
+            model_path="",
+        )
+        # verbose_json of the whisper.cpp server, which gives times in seconds
+        response = TranscriptionVerbose.construct(
+            task="transcribe",
+            language="english",
+            duration=3.0,
+            text=" Hello world",
+            segments=[{
+                "id": 0, "text": " Hello world", "start": 0.0, "end": 2.58,
+                "tokens": [2425, 1002], "avg_logprob": -0.3,
+                "compression_ratio": None, "no_speech_prob": 0.01,
+                "seek": None, "temperature": 0.0,
+                "words": [
+                    {"word": " Hello", "start": 0.2, "end": 1.38, "probability": 0.9},
+                    {"word": " world", "start": 1.38, "end": 2.58, "probability": 0.9},
+                ],
+            }],
+        )
+
+        with patch(
+            "buzz.transcriber.openai_whisper_api_file_transcriber.OpenAI"
+        ) as mock_openai:
+            mock_openai.return_value.audio.transcriptions.create.return_value = response
+            transcriber = OpenAIWhisperAPIFileTranscriber(task=task)
+            segments = transcriber.get_segments_for_file(file_path, offset_ms=60000)
+
+        assert [(s.start, s.end, s.text) for s in segments] == [
+            (60200, 61380, " Hello"),
+            (61380, 62580, " world"),
+        ]

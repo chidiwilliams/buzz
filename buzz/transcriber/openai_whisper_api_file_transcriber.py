@@ -18,6 +18,7 @@ from buzz.transcriber.transcriber import FileTranscriptionTask, Segment, Task
 
 
 def append_segment(result, txt: bytes, start: int, end: int):
+    """Append a segment, with start and end in ms."""
     if txt == b'':
         return True
 
@@ -26,8 +27,8 @@ def append_segment(result, txt: bytes, start: int, end: int):
     try:
         result.append(
             Segment(
-                start=start * 10,  # centisecond to ms
-                end=end * 10,  # centisecond to ms
+                start=start,
+                end=end,
                 text=txt.decode("utf-8"),
             )
         )
@@ -259,8 +260,9 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                         for word in self.get_value(segment, "words"):
 
                             txt = self.get_value(word, "word").encode("utf-8")
-                            start = self.get_value(word, "start")
-                            end = self.get_value(word, "end")
+                            # whisper.cpp server gives word times in seconds
+                            start = round(self.get_value(word, "start") * 1000 + offset_ms)
+                            end = round(self.get_value(word, "end") * 1000 + offset_ms)
 
                             if txt.startswith(b' ') and append_segment(result_segments, txt_buffer, txt_start, txt_end):
                                 txt_buffer = txt
