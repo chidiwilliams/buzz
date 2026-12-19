@@ -137,7 +137,14 @@ def mock_record(values):
 
 
 @pytest.mark.parametrize(
-    "delta, expected", [(timedelta(seconds=5), "5s"), (timedelta(seconds=65), "1m 5s")]
+    "delta, expected",
+    [
+        (timedelta(seconds=5), "5s"),
+        (timedelta(seconds=65), "1m 5s"),
+        (timedelta(hours=1, minutes=2, seconds=3), "1h 2m 3s"),
+        (timedelta(days=1, hours=2, minutes=3, seconds=4), "26h 3m 4s"),
+        (timedelta(days=2), "48h 0m 0s"),
+    ],
 )
 def test_format_timedelta(delta, expected):
     assert TranscriptionTasksTableWidget.format_timedelta(delta) == expected

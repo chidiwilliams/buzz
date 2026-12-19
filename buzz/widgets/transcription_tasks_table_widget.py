@@ -641,7 +641,7 @@ class TranscriptionTasksTableWidget(QTableView):
 
     @staticmethod
     def format_timedelta(delta: timedelta):
-        mm, ss = divmod(delta.seconds, 60)
+        mm, ss = divmod(int(delta.total_seconds()), 60)
         result = f"{ss}s"
         if mm == 0:
             return result
