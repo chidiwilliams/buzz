@@ -246,10 +246,13 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             result_segments = []
             if self.word_level_timings:
 
-                # Detect response from whisper.cpp API
+                # Detect response from whisper.cpp API. OpenAI segments have
+                # the same tokens, avg_logprob and no_speech_prob, but only
+                # whisper.cpp puts the words inside each segment.
                 first_segment = segments[0] if segments else None
                 is_whisper_cpp = (first_segment and hasattr(first_segment, "tokens")
-                                  and hasattr(first_segment, "avg_logprob") and hasattr(first_segment, "no_speech_prob"))
+                                  and hasattr(first_segment, "avg_logprob") and hasattr(first_segment, "no_speech_prob")
+                                  and getattr(first_segment, "words", None) is not None)
 
                 if is_whisper_cpp:
                     txt_buffer = b''
@@ -286,7 +289,20 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
 
                 else:
                     for segment in segments:
-                        for word in self.get_value(segment, "words"):
+                        words = self.get_value(segment, "words")
+                        if words is None:
+                            # No word timings in the response (e.g. gpt-4o
+                            # models), so keep the segment text
+                            result_segments.append(
+                                Segment(
+                                    round(self.get_value(segment, "start", 0) * 1000 + offset_ms),
+                                    round(self.get_value(segment, "end", 0) * 1000 + offset_ms),
+                                    self.get_value(segment, "text", ""),
+                                )
+                            )
+                            continue
+
+                        for word in words:
                             result_segments.append(
                                 Segment(
                                     round(self.get_value(word, "start") * 1000 + offset_ms),

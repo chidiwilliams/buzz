@@ -168,6 +168,86 @@ class TestOpenAIWhisperAPIMetadata:
         assert saved["segments"][0]["avg_logprob"] == -0.21
 
 
+class TestOpenAIWhisperAPIWordLevelTimings:
+    @staticmethod
+    def get_segments(tmp_path, response, model="whisper-1", offset_ms=0):
+        file_path = str(tmp_path / "chunk.mp3")
+        open(file_path, "wb").close()
+        task = FileTranscriptionTask(
+            file_path=file_path,
+            transcription_options=TranscriptionOptions(
+                openai_access_token="key", word_level_timings=True
+            ),
+            file_transcription_options=FileTranscriptionOptions(file_paths=[file_path]),
+            model_path="",
+        )
+
+        with patch(
+            "buzz.transcriber.openai_whisper_api_file_transcriber.OpenAI"
+        ) as mock_openai:
+            mock_openai.return_value.audio.transcriptions.create.return_value = response
+            transcriber = OpenAIWhisperAPIFileTranscriber(task=task)
+            transcriber.whisper_api_model = model
+            return transcriber.get_segments_for_file(file_path, offset_ms=offset_ms)
+
+    def test_keeps_text_when_response_has_no_words(self, tmp_path):
+        # gpt-4o models are asked for json, which has text only
+        response = Transcription(text="Bonjour le monde")
+
+        segments = self.get_segments(
+            tmp_path, response, model="gpt-4o-mini-transcribe", offset_ms=60000
+        )
+
+        assert [(s.start, s.end, s.text) for s in segments] == [
+            (60000, 60000, "Bonjour le monde"),
+        ]
+
+    def test_openai_segments_without_words_are_not_read_as_whisper_cpp(self, tmp_path):
+        # OpenAI segments have tokens, avg_logprob and no_speech_prob too,
+        # but no words inside them
+        response = TranscriptionVerbose.construct(
+            task="transcribe",
+            language="english",
+            duration=3.0,
+            text=" Hello world",
+            segments=[{
+                "id": 0, "seek": 0, "text": " Hello world", "start": 0.5, "end": 2.58,
+                "tokens": [2425, 1002], "temperature": 0.0, "avg_logprob": -0.3,
+                "compression_ratio": 1.0, "no_speech_prob": 0.01,
+            }],
+        )
+
+        segments = self.get_segments(tmp_path, response)
+
+        assert [(s.start, s.end, s.text) for s in segments] == [
+            (500, 2580, " Hello world"),
+        ]
+
+    def test_whisper_cpp_words_are_merged_into_whole_words(self, tmp_path):
+        # whisper.cpp server puts word timings inside each segment, in tokens
+        response = TranscriptionVerbose.construct(
+            task="transcribe",
+            language="english",
+            duration=3.0,
+            text=" Hello world",
+            segments=[{
+                "id": 0, "text": " Hello world", "start": 0.0, "end": 2.58,
+                "tokens": [2425, 1002, 1003], "avg_logprob": -0.3,
+                "compression_ratio": None, "no_speech_prob": 0.01,
+                "seek": None, "temperature": 0.0,
+                "words": [
+                    {"word": " Hello", "start": 0.2, "end": 1.38, "probability": 0.9},
+                    {"word": " wor", "start": 1.38, "end": 2.0, "probability": 0.9},
+                    {"word": "ld", "start": 2.0, "end": 2.58, "probability": 0.9},
+                ],
+            }],
+        )
+
+        segments = self.get_segments(tmp_path, response)
+
+        assert [s.text for s in segments] == [" Hello", " world"]
+
+
 class TestOpenAIWhisperAPITimestamps:
     def test_rounds_segment_times_to_nearest_millisecond(self, tmp_path):
         file_path = str(tmp_path / "chunk.mp3")
