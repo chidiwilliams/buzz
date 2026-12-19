@@ -607,6 +607,7 @@ class TestTranscriptionViewerWidgetAdditional:
             (ViewMode.TEXT, "𠮷野 Banana\nBANANA", "ana", ["ana", "ana", "ANA", "ANA"]),
             (ViewMode.TRANSLATION, "𠮷野 and 𠮷野", "𠮷野", ["𠮷野", "𠮷野"]),
             (ViewMode.TEXT, "İstanbul to London", "london", ["London"]),
+            (ViewMode.TEXT, "🎵 Mūzika 🎵\nĀBOLS un ābols", "ābols", ["ĀBOLS", "ābols"]),
         ],
     )
     def test_search_in_text_selects_unicode_matches(
