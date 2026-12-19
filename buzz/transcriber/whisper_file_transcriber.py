@@ -9,7 +9,6 @@ import sys
 # Preload CUDA libraries before importing torch - required for subprocess contexts
 from buzz import cuda_setup  # noqa: F401
 
-import torch
 import platform
 
 from buzz.transcriber.cuda_device import cuda_works
@@ -24,16 +23,17 @@ from PyQt6.QtCore import QObject
 from buzz import metadata_cache, whisper_audio
 from buzz.conn import pipe_stderr
 from buzz.model_loader import ModelType, map_language_to_mms
-from buzz.transformers_whisper import TransformersTranscriber
 from buzz.transcriber.file_transcriber import FileTranscriber
 from buzz.transcriber.transcriber import FileTranscriptionTask, Segment, Task, DEFAULT_WHISPER_TEMPERATURE
-from buzz.transcriber.whisper_cpp import WhisperCpp
 
 import av
-import faster_whisper
-import whisper
-import stable_whisper
-from stable_whisper import WhisperResult
+
+# Every transcription runs in a freshly spawned process that imports this
+# module first. The engine libraries (torch, transformers, faster_whisper,
+# whisper, stable_whisper) together take seconds to import, which on short
+# files is more than the transcription itself, so each engine imports only
+# what it needs inside its own transcribe_* method. Keep them out of the
+# module level: a whisper.cpp job, for one, needs none of them.
 
 PROGRESS_REGEX = re.compile(r"\d+(\.\d+)?%")
 
@@ -128,9 +128,6 @@ class WhisperFileTranscriber(FileTranscriber):
         logging.debug(
             "Starting whisper file transcription, task = %s", self.transcription_task
         )
-
-        if torch.cuda.is_available():
-            logging.debug(f"CUDA version detected: {torch.version.cuda}")
 
         self.recv_pipe, self.send_pipe = multiprocessing.Pipe(duplex=False)
 
@@ -248,6 +245,8 @@ class WhisperFileTranscriber(FileTranscriber):
             # Check if the file has audio streams before processing
             check_file_has_audio_stream(task.file_path)
 
+            cls._import_engine_libraries(task.transcription_options.model.model_type)
+
             with pipe_stderr(stderr_conn):
                 if task.transcription_options.model.model_type == ModelType.WHISPER_CPP:
                     segments = cls.transcribe_whisper_cpp(task)
@@ -275,8 +274,32 @@ class WhisperFileTranscriber(FileTranscriber):
             stderr_conn.send(WhisperFileTranscriber.READ_LINE_THREAD_STOP_TOKEN + "\n")
             raise
 
+    @staticmethod
+    def _import_engine_libraries(model_type: ModelType) -> None:
+        """Import the libraries of one engine before stderr is piped to the parent.
+
+        Some bind to the stderr they find at import time: transformers keeps a
+        reference to ``sys.stderr.flush``, which the pipe writer does not have.
+        Imported here, they get the real stream, as they did when this module
+        imported them all.
+        """
+        if model_type == ModelType.WHISPER_CPP:
+            import buzz.transcriber.whisper_cpp  # noqa: F401
+        elif model_type == ModelType.HUGGING_FACE:
+            import buzz.transformers_whisper  # noqa: F401
+        elif model_type == ModelType.FASTER_WHISPER:
+            import faster_whisper  # noqa: F401
+            import torch  # noqa: F401
+        elif model_type == ModelType.WHISPER:
+            import stable_whisper  # noqa: F401
+            import torch  # noqa: F401
+            import whisper  # noqa: F401
+
     @classmethod
     def transcribe_whisper_cpp(cls, task: FileTranscriptionTask) -> List[Segment]:
+        # Imported here as it probes Vulkan devices on import
+        from buzz.transcriber.whisper_cpp import WhisperCpp
+
         return WhisperCpp.transcribe(task)
 
     @classmethod
@@ -286,6 +309,8 @@ class WhisperFileTranscriber(FileTranscriber):
                 "Hugging Face model is not available locally. "
                 "The model download did not complete, try downloading it again."
             )
+
+        from buzz.transformers_whisper import TransformersTranscriber
 
         model = TransformersTranscriber(task.model_path)
 
@@ -326,6 +351,9 @@ class WhisperFileTranscriber(FileTranscriber):
 
     @classmethod
     def transcribe_faster_whisper(cls, task: FileTranscriptionTask) -> List[Segment]:
+        import faster_whisper
+        import torch
+
         # Use the already-resolved local model path so we never hit the network
         model_size_or_path = task.model_path
         if not model_size_or_path:
@@ -415,6 +443,10 @@ class WhisperFileTranscriber(FileTranscriber):
 
     @classmethod
     def transcribe_openai_whisper(cls, task: FileTranscriptionTask) -> List[Segment]:
+        import stable_whisper
+        import torch
+        import whisper
+
         force_cpu = os.getenv("BUZZ_FORCE_CPU", "false")
         if force_cpu != "false":
             os.environ["CUDA_VISIBLE_DEVICES"] = ""
@@ -438,7 +470,7 @@ class WhisperFileTranscriber(FileTranscriber):
 
         if task.transcription_options.word_level_timings:
             stable_whisper.modify_model(model)
-            result: WhisperResult = model.transcribe(
+            result: stable_whisper.WhisperResult = model.transcribe(
                 audio=whisper_audio.load_audio(task.file_path),
                 language=task.transcription_options.language,
                 task=task.transcription_options.task.value,
