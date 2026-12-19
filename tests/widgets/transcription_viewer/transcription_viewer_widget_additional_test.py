@@ -601,6 +601,34 @@ class TestTranscriptionViewerWidgetAdditional:
 
         widget.close()
 
+    @pytest.mark.parametrize(
+        "mode, text, query, matches",
+        [
+            (ViewMode.TEXT, "𠮷野 Banana\nBANANA", "ana", ["ana", "ana", "ANA", "ANA"]),
+            (ViewMode.TRANSLATION, "𠮷野 and 𠮷野", "𠮷野", ["𠮷野", "𠮷野"]),
+            (ViewMode.TEXT, "İstanbul to London", "london", ["London"]),
+        ],
+    )
+    def test_search_in_text_selects_unicode_matches(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts,
+        mode, text, query, matches,
+    ):
+        widget = TranscriptionViewerWidget(
+            transcription, transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.view_mode = mode
+        widget.text_display_box.setPlainText(text)
+        widget.search_text = query
+        widget.perform_search()
+
+        assert len(widget.search_results) == len(matches)
+        for expected in matches:
+            assert widget.text_display_box.textCursor().selectedText() == expected
+            widget.search_next()
+
+        widget.close()
+
     def test_update_search_ui_with_results(self, qtbot: QtBot, transcription, transcription_service, shortcuts):
         """Test update_search_ui with search results"""
         widget = TranscriptionViewerWidget(
@@ -675,11 +703,9 @@ class TestTranscriptionViewerWidgetAdditional:
         widget.view_mode = ViewMode.TEXT
         widget.reset_view()
 
-        widget.search_text = "test"
-        widget.highlight_text_match(0)
-
-        # Should not crash
-        assert hasattr(widget, 'highlight_text_match')
+        widget.text_display_box.setPlainText("test text")
+        widget.highlight_text_match(0, 4)
+        assert widget.text_display_box.textCursor().selectedText() == "test"
 
         widget.close()
 
