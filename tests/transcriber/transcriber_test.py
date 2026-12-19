@@ -61,3 +61,34 @@ def test_write_output(
 
     with open(output_file_path, encoding="utf-8") as output_file:
         assert output_text == output_file.read()
+
+
+@pytest.mark.parametrize(
+    "output_format,expected",
+    [
+        (OutputFormat.TXT, "Alex: First\n\nSecond\n  \nThird\nFourth "),
+        (
+            OutputFormat.SRT,
+            "1\n00:00:00,000 --> 00:00:02,000\nAlex: First\nSecond\nThird\nFourth\n\n",
+        ),
+        (
+            OutputFormat.VTT,
+            "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nAlex: First\nSecond\nThird\nFourth\n\n",
+        ),
+    ],
+)
+def test_write_output_keeps_multiline_subtitles_together(
+    tmp_path, output_format, expected
+):
+    path = tmp_path / f"translation.{output_format.value}"
+    segment = Segment(
+        0,
+        2000,
+        "Original",
+        translation="First\n\nSecond\n  \nThird\nFourth",
+        speaker="Alex",
+    )
+
+    write_output(str(path), [segment], output_format, segment_key="translation")
+
+    assert path.read_text(encoding="utf-8") == expected
