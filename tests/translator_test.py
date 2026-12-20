@@ -73,6 +73,17 @@ class TestParseBatchResponse:
         response = "[1] Hello [2] World"
         assert Translator._parse_batch_response(response, 2) == ["Hello", "World"]
 
+    def test_several_entries_on_one_line(self):
+        response = "[1] Hola [2] Mundo\n[3] Adios"
+        assert Translator._parse_batch_response(response, 3) == ["Hola", "Mundo", "Adios"]
+
+    def test_bulleted_entries_are_not_lost(self):
+        response = "- [1] Hola\n- [2] Mundo"
+        result = Translator._parse_batch_response(response, 2)
+        # The bullet of the next line is left on the previous entry
+        assert result[0].startswith("Hola")
+        assert result[1] == "Mundo"
+
 
 class TestTranslator:
     @patch('openai.OpenAI', autospec=True)
