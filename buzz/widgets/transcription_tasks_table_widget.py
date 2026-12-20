@@ -77,11 +77,9 @@ def format_record_status_text(record: QSqlRecord) -> str:
                     elapsed_s = elapsed.total_seconds()
                     if elapsed_s > 2:
                         remaining_s = (1 - progress) * elapsed_s / progress
-                        # format seconds into human-readable string
-                        if remaining_s >= 60:
-                            eta_str = f"{int(remaining_s // 60)}m {int(remaining_s % 60)}s"
-                        else:
-                            eta_str = f"{int(remaining_s)}s"
+                        eta_str = TranscriptionTasksTableWidget.format_timedelta(
+                            timedelta(seconds=remaining_s)
+                        )
                         return f"{in_progress_label} ({progress:.0%}) — ETA: {eta_str}"
                 except (ValueError, OSError):
                     pass
@@ -641,7 +639,10 @@ class TranscriptionTasksTableWidget(QTableView):
 
     @staticmethod
     def format_timedelta(delta: timedelta):
-        mm, ss = divmod(int(delta.total_seconds()), 60)
+        # total_seconds() counts whole days, which delta.seconds leaves out.
+        # Start and end times are naive local times, so a clock change (DST)
+        # can put the end before the start; show 0s rather than a negative time.
+        mm, ss = divmod(max(0, int(delta.total_seconds())), 60)
         result = f"{ss}s"
         if mm == 0:
             return result
