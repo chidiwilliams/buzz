@@ -137,10 +137,45 @@ def mock_record(values):
 
 
 @pytest.mark.parametrize(
-    "delta, expected", [(timedelta(seconds=5), "5s"), (timedelta(seconds=65), "1m 5s")]
+    "delta, expected",
+    [
+        (timedelta(seconds=5), "5s"),
+        (timedelta(seconds=65), "1m 5s"),
+        (timedelta(hours=1, minutes=2, seconds=3), "1h 2m 3s"),
+        (timedelta(days=1, hours=2, minutes=3, seconds=4), "26h 3m 4s"),
+        (timedelta(days=2), "48h 0m 0s"),
+        (timedelta(seconds=-5), "0s"),
+        (timedelta(minutes=-30), "0s"),
+    ],
 )
 def test_format_timedelta(delta, expected):
     assert TranscriptionTasksTableWidget.format_timedelta(delta) == expected
+
+
+@pytest.mark.parametrize(
+    "time_started, progress, expected",
+    [
+        # 10s elapsed at 50% -> 10s left
+        ("2023-01-01T11:59:50", 0.5, "In Progress (50%) — ETA: 10s"),
+        # 1h 0m 20s elapsed at 25% -> 3h 1m 0s left
+        ("2023-01-01T10:59:40", 0.25, "In Progress (25%) — ETA: 3h 1m 0s"),
+    ],
+)
+def test_format_record_status_text_eta(monkeypatch, time_started, progress, expected):
+    from datetime import datetime
+
+    class FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2023, 1, 1, 12, 0, 0)
+
+    monkeypatch.setattr(
+        "buzz.widgets.transcription_tasks_table_widget.datetime", FixedDatetime
+    )
+    record = mock_record(
+        {"status": "IN_PROGRESS", "progress": progress, "time_started": time_started}
+    )
+    assert format_record_status_text(record) == expected
 
 
 def test_format_record_status_text_logic():
