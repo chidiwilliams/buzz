@@ -80,6 +80,15 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
         mp3_file = tempfile.mktemp() + ".mp3"
         mp3_file = str(Path(mp3_file).resolve())
 
+        try:
+            return self._convert_and_transcribe(mp3_file)
+        finally:
+            try:
+                os.remove(mp3_file)
+            except OSError:
+                pass
+
+    def _convert_and_transcribe(self, mp3_file: str) -> List[Segment]:
         cmd = [
             "ffmpeg",
             "-threads", "0",
@@ -187,12 +196,14 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
 
             logging.debug('Created chunk file "%s"', chunk_file)
 
-            segments.extend(
-                self.get_segments_for_file(
-                    chunk_file, offset_ms=int(chunk_start * 1000)
+            try:
+                segments.extend(
+                    self.get_segments_for_file(
+                        chunk_file, offset_ms=int(chunk_start * 1000)
+                    )
                 )
-            )
-            os.remove(chunk_file)
+            finally:
+                os.remove(chunk_file)
             self.progress.emit((i + 1, num_chunks))
 
         return segments
