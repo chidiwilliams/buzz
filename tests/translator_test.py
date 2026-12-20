@@ -62,6 +62,28 @@ class TestParseBatchResponse:
         assert result[0] == "First"
         assert result[1] == "Second"
 
+    def test_inline_references_stay_with_their_translation(self):
+        response = "[1] See [2] for details.\r\n  [2] Compare\nwith [1] and [12]."
+        assert Translator._parse_batch_response(response, 2) == [
+            "See [2] for details.",
+            "Compare\nwith [1] and [12].",
+        ]
+
+    def test_compact_single_line_batch(self):
+        response = "[1] Hello [2] World"
+        assert Translator._parse_batch_response(response, 2) == ["Hello", "World"]
+
+    def test_several_entries_on_one_line(self):
+        response = "[1] Hola [2] Mundo\n[3] Adios"
+        assert Translator._parse_batch_response(response, 3) == ["Hola", "Mundo", "Adios"]
+
+    def test_bulleted_entries_are_not_lost(self):
+        response = "- [1] Hola\n- [2] Mundo"
+        result = Translator._parse_batch_response(response, 2)
+        # The bullet of the next line is left on the previous entry
+        assert result[0].startswith("Hola")
+        assert result[1] == "Mundo"
+
 
 class TestTranslator:
     @patch('openai.OpenAI', autospec=True)
