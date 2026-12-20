@@ -37,3 +37,13 @@ def test_non_finite_or_negative_durations_are_ignored(bad):
         "format": {"duration": bad},
     }
     assert audio_stream_duration(info) == 0
+
+
+@pytest.mark.parametrize("tag", ["00:00:nan", "00:00:inf", "00:00:1e999"])
+def test_non_finite_duration_tag_falls_back_to_the_stream_duration(tag):
+    info = {
+        "streams": [
+            {"codec_type": "audio", "duration": "2.5", "tags": {"DURATION": tag}}
+        ],
+    }
+    assert audio_stream_duration(info) == 2.5
