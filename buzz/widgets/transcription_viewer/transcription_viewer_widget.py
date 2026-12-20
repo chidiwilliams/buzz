@@ -879,23 +879,21 @@ class TranscriptionViewerWidget(QWidget):
 
     def search_in_text(self):
         """Search in the text display box"""
-        text = self.text_display_box.toPlainText()
-        search_text_lower = self.search_text.lower()
-        text_lower = text.lower()
+        document = self.text_display_box.document()
 
         # Limit search results to avoid performance issues with very long text
         max_results = 100
 
         start = 0
-        result_count = 0
-        while True:
-            pos = text_lower.find(search_text_lower, start)
-            if pos == -1 or result_count >= max_results:
+        while len(self.search_results) < max_results:
+            match = document.find(self.search_text, start)
+            if match.isNull():
                 break
+            # Keep Qt's UTF-16 offsets for both ends of the selection.
             self.search_results.append(
-                ("text", pos, pos + len(self.search_text)))
-            start = pos + 1
-            result_count += 1
+                ("text", match.selectionStart(), match.selectionEnd())
+            )
+            start = match.selectionStart() + 1  # Include overlapping matches.
 
     def update_search_ui(self):
         """Update the search UI elements"""
@@ -919,14 +917,14 @@ class TranscriptionViewerWidget(QWidget):
         if not self.search_results:
             return
 
-        match_type, match_data, _ = self.search_results[self.current_search_index]
+        match_type, match_data, match_end = self.search_results[self.current_search_index]
 
         if match_type == "table":
             # Highlight in table
             self.highlight_table_match(match_data)
         else:  # text
             # Highlight in text display
-            self.highlight_text_match(match_data)
+            self.highlight_text_match(match_data, match_end)
 
     def highlight_table_match(self, row_index: int):
         """Highlight a match in the table view"""
@@ -936,12 +934,11 @@ class TranscriptionViewerWidget(QWidget):
         self.table_widget.scrollTo(
             self.table_widget.model().index(row_index, 0))
 
-    def highlight_text_match(self, start_pos: int):
+    def highlight_text_match(self, start_pos: int, end_pos: int):
         """Highlight a match in the text display"""
         cursor = QTextCursor(self.text_display_box.document())
         cursor.setPosition(start_pos)
-        cursor.setPosition(start_pos + len(self.search_text),
-                           QTextCursor.MoveMode.KeepAnchor)
+        cursor.setPosition(end_pos, QTextCursor.MoveMode.KeepAnchor)
         # Set the cursor to highlight the text
         self.text_display_box.setTextCursor(cursor)
 
