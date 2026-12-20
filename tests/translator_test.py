@@ -62,6 +62,17 @@ class TestParseBatchResponse:
         assert result[0] == "First"
         assert result[1] == "Second"
 
+    def test_inline_references_stay_with_their_translation(self):
+        response = "[1] See [2] for details.\r\n  [2] Compare\nwith [1] and [12]."
+        assert Translator._parse_batch_response(response, 2) == [
+            "See [2] for details.",
+            "Compare\nwith [1] and [12].",
+        ]
+
+    def test_compact_single_line_batch(self):
+        response = "[1] Hello [2] World"
+        assert Translator._parse_batch_response(response, 2) == ["Hello", "World"]
+
 
 class TestTranslator:
     @patch('openai.OpenAI', autospec=True)

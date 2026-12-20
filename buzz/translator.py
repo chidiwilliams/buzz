@@ -145,8 +145,10 @@ class Translator(QObject):
     @staticmethod
     def _parse_batch_response(response: str, expected_count: int) -> List[str]:
         """Parse a numbered batch response like '[1] text\\n[2] text' into a list of strings."""
-        # Split on [N] markers — re.split with a group returns: [before, group1, after1, group2, after2, ...]
-        parts = re.split(r'\[(\d+)\]\s*', response)
+        marker = r'\[(\d+)\]'
+        if '\n' in response.strip() or expected_count == 1:
+            marker = r'^[ \t]*' + marker
+        parts = re.split(marker, response, flags=re.MULTILINE)
 
         translations = {}
         for i in range(1, len(parts) - 1, 2):
