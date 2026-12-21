@@ -80,20 +80,26 @@ if not (platform.system() == "Darwin" and platform.machine() == "x86_64"):
 
 
 def _document_query(text: str) -> str | QRegularExpression:
-    """Match Hangul in place so Qt returns offsets in the original document."""
-    hangul = "[가-힣]|[\u1100-\u1112][\u1161-\u1175][\u11a8-\u11c2]?"
-    if not re.search(hangul, text):
+    """Match composed and decomposed characters in place.
+
+    Qt then returns offsets in the original document. Covers any character
+    with a canonical decomposition, e.g. Hangul 한, Latvian ā, Vietnamese ệ,
+    Japanese が, Cyrillic й, Arabic أ.
+    """
+    composed = normalize("NFC", text)
+    if all(normalize("NFD", char) == char for char in composed):
         return text
 
-    def alternatives(match):
-        syllable = normalize("NFC", match.group())
-        jamo = normalize("NFD", syllable)
-        # An open syllable must not match the start of one with a final consonant.
-        suffix = "(?![\u11a8-\u11c2])" if len(jamo) == 2 else ""
-        return f"(?:{syllable}|{jamo}){suffix}"
-
-    pattern = re.sub(hangul, alternatives, re.escape(text))
-    return QRegularExpression(pattern)
+    parts = []
+    for char in composed:
+        decomposed = normalize("NFD", char)
+        if decomposed == char:
+            parts.append(re.escape(char))
+            continue
+        # An open Hangul syllable must not match the start of one with a final consonant.
+        suffix = "(?![\u11a8-\u11c2])" if "가" <= char <= "힣" and len(decomposed) == 2 else ""
+        parts.append(f"(?:{re.escape(char)}|{re.escape(decomposed)}){suffix}")
+    return QRegularExpression("".join(parts))
 
 
 class TranscriptionViewerWidget(QWidget):

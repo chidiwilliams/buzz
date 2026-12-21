@@ -676,6 +676,36 @@ class TestTranscriptionViewerWidgetAdditional:
             assert widget.text_display_box.toPlainText() == text
         widget.close()
 
+    @pytest.mark.parametrize(
+        "word,query",
+        [
+            ("ābols", "ābols"),        # Latvian
+            ("ĀBOLS", "ābols"),        # Latvian, different case
+            ("Việt Nam", "việt nam"),  # Vietnamese, two marks on one letter
+            ("がっこう", "がっこう"),    # Japanese kana with dakuten
+        ],
+    )
+    def test_search_selects_original_decomposed_text(
+        self, qtbot, transcription, transcription_service, shortcuts, word, query,
+    ):
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.view_mode = ViewMode.TEXT
+        composed = unicodedata.normalize("NFC", word)
+        decomposed = unicodedata.normalize("NFD", word)
+        text = f"🎵 {decomposed} un {composed}"
+        widget.text_display_box.setPlainText(text)
+
+        for form in ("NFC", "NFD"):
+            widget.search_text = unicodedata.normalize(form, query)
+            widget.perform_search()
+            assert len(widget.search_results) == 2
+            assert widget.text_display_box.textCursor().selectedText() == decomposed
+            widget.search_next()
+            assert widget.text_display_box.textCursor().selectedText() == composed
+            assert widget.text_display_box.toPlainText() == text
+        widget.close()
+
     def test_update_search_ui_with_results(self, qtbot: QtBot, transcription, transcription_service, shortcuts):
         """Test update_search_ui with search results"""
         widget = TranscriptionViewerWidget(
