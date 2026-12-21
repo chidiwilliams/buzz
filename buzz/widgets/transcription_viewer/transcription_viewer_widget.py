@@ -1,11 +1,13 @@
 import os
 import logging
 import platform
+import re
+from unicodedata import normalize
 from typing import Optional
 from uuid import UUID
 
 from PyQt6 import sip
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QEvent
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer, QEvent, QRegularExpression
 from PyQt6.QtGui import QColor, QFont, QPalette, QTextCharFormat, QTextCursor
 from PyQt6.QtSql import QSqlRecord
 from PyQt6.QtWidgets import (
@@ -75,6 +77,23 @@ from buzz.widgets.transcription_viewer.transcription_resizer_widget import Trans
 # Underlying libs do not support intel Macs
 if not (platform.system() == "Darwin" and platform.machine() == "x86_64"):
     from buzz.widgets.transcription_viewer.speaker_identification_widget import SpeakerIdentificationWidget
+
+
+def _document_query(text: str) -> str | QRegularExpression:
+    """Match Hangul in place so Qt returns offsets in the original document."""
+    hangul = "[가-힣]|[\u1100-\u1112][\u1161-\u1175][\u11a8-\u11c2]?"
+    if not re.search(hangul, text):
+        return text
+
+    def alternatives(match):
+        syllable = normalize("NFC", match.group())
+        jamo = normalize("NFD", syllable)
+        # An open syllable must not match the start of one with a final consonant.
+        suffix = "(?![\u11a8-\u11c2])" if len(jamo) == 2 else ""
+        return f"(?:{syllable}|{jamo}){suffix}"
+
+    pattern = re.sub(hangul, alternatives, re.escape(text))
+    return QRegularExpression(pattern)
 
 
 class TranscriptionViewerWidget(QWidget):
@@ -853,7 +872,7 @@ class TranscriptionViewerWidget(QWidget):
     def search_in_table(self):
         """Search in the table view (segments)"""
         segments = self.table_widget.segments()
-        search_text_lower = self.search_text.lower()
+        search_text_lower = normalize("NFC", self.search_text).lower()
 
         # Limit search results to avoid performance issues with very long segments
         max_results = 100
@@ -862,8 +881,8 @@ class TranscriptionViewerWidget(QWidget):
             if len(self.search_results) >= max_results:
                 break
 
-            text = segment.value("text").lower()
-            speaker = (segment.value("speaker") or "").lower()
+            text = normalize("NFC", segment.value("text")).lower()
+            speaker = normalize("NFC", segment.value("speaker") or "").lower()
             if search_text_lower in text or search_text_lower in speaker:
                 self.search_results.append(("table", i, segment))
 
@@ -873,20 +892,21 @@ class TranscriptionViewerWidget(QWidget):
                 if len(self.search_results) >= max_results:
                     break
 
-                translation = segment.value("translation").lower()
+                translation = normalize("NFC", segment.value("translation")).lower()
                 if search_text_lower in translation:
                     self.search_results.append(("table", i, segment))
 
     def search_in_text(self):
         """Search in the text display box"""
         document = self.text_display_box.document()
+        query = _document_query(self.search_text)
 
         # Limit search results to avoid performance issues with very long text
         max_results = 100
 
         start = 0
         while len(self.search_results) < max_results:
-            match = document.find(self.search_text, start)
+            match = document.find(query, start)
             if match.isNull():
                 break
             # Keep Qt's UTF-16 offsets for both ends of the selection.
