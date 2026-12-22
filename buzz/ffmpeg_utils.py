@@ -1,3 +1,4 @@
+import math
 import os
 import shutil
 import sys
@@ -35,6 +36,18 @@ def find_ffprobe() -> str:
     return _find_binary("ffprobe")
 
 
+def _parse_duration_seconds(value) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        duration = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(duration) or duration < 0:
+        return None
+    return duration
+
+
 def audio_stream_duration(info: dict) -> float:
     """
     Duration in seconds of the first audio stream in ffprobe's JSON output
@@ -55,12 +68,19 @@ def audio_stream_duration(info: dict) -> float:
         # "N/A", in which case the stream's or container's duration is used
         try:
             hours, minutes, seconds = tag.split(":")
-            return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
-        except ValueError:
+            parsed = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+            if math.isfinite(parsed) and parsed >= 0:
+                return parsed
+        except (AttributeError, ValueError):
             pass
-    if audio.get("duration"):
-        return float(audio["duration"])
+    stream_duration = _parse_duration_seconds(audio.get("duration"))
+    if stream_duration is not None:
+        return stream_duration
     # The container's duration is the audio's only when it holds nothing else
     if all(s.get("codec_type") == "audio" for s in streams):
-        return float(info.get("format", {}).get("duration") or 0)
+        format_duration = _parse_duration_seconds(
+            (info.get("format") or {}).get("duration")
+        )
+        if format_duration is not None:
+            return format_duration
     return 0

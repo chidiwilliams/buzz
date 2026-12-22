@@ -329,7 +329,14 @@ def write_output(
         def segment_content(segment):
             content = getattr(segment, segment_key).strip()
             speaker = getattr(segment, "speaker", "").strip()
-            return f"{speaker}: {content}" if speaker else content
+            if speaker:
+                content = f"{speaker}: {content}"
+            if output_format in (OutputFormat.SRT, OutputFormat.VTT):
+                # A blank line ends a subtitle cue, even in the middle of a segment.
+                content = "\n".join(
+                    line for line in content.splitlines() if line.strip()
+                )
+            return content
 
         if output_format == OutputFormat.TXT:
             combined_text = ""

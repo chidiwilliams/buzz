@@ -1,4 +1,5 @@
 import platform
+import unicodedata
 import uuid
 import sys
 import numpy as np
@@ -583,6 +584,26 @@ class TestTranscriptionViewerWidgetAdditional:
 
         widget.close()
 
+    @pytest.mark.parametrize("field", ["text", "speaker", "translation"])
+    def test_search_hangul_in_table(
+        self, qtbot, transcription, transcription_service, shortcuts, field,
+    ):
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.view_mode = ViewMode.TIMESTAMPS
+        widget.has_translations = True
+        rows = widget.table_widget.segments()
+        rows[0].setValue(field, "한글")
+        rows[1].setValue(field, unicodedata.normalize("NFD", "한글"))
+
+        for query in ("한글", unicodedata.normalize("NFD", "한글")):
+            widget.search_text = query
+            widget.perform_search()
+            assert [result[1] for result in widget.search_results] == [0, 1]
+            widget.search_next()
+            assert widget.table_widget.currentIndex().row() == 1
+        widget.close()
+
     def test_search_in_text(self, qtbot: QtBot, transcription, transcription_service, shortcuts):
         """Test search_in_text method"""
         widget = TranscriptionViewerWidget(
@@ -599,6 +620,90 @@ class TestTranscriptionViewerWidgetAdditional:
         # Should find matches
         assert len(widget.search_results) >= 0
 
+        widget.close()
+
+    @pytest.mark.parametrize(
+        "mode, text, query, matches",
+        [
+            (ViewMode.TEXT, "𠮷野 Banana\nBANANA", "ana", ["ana", "ana", "ANA", "ANA"]),
+            (ViewMode.TRANSLATION, "𠮷野 and 𠮷野", "𠮷野", ["𠮷野", "𠮷野"]),
+            (ViewMode.TEXT, "İstanbul to London", "london", ["London"]),
+            (ViewMode.TEXT, unicodedata.normalize("NFD", "가각") + " 가가", "가가", ["가가"]),
+            (ViewMode.TEXT, "🎵 Mūzika 🎵\nĀBOLS un ābols", "ābols", ["ĀBOLS", "ābols"]),
+        ],
+    )
+    def test_search_in_text_selects_unicode_matches(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts,
+        mode, text, query, matches,
+    ):
+        widget = TranscriptionViewerWidget(
+            transcription, transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.view_mode = mode
+        widget.text_display_box.setPlainText(text)
+        widget.search_text = query
+        widget.perform_search()
+
+        assert len(widget.search_results) == len(matches)
+        for expected in matches:
+            assert widget.text_display_box.textCursor().selectedText() == expected
+            widget.search_next()
+
+        widget.close()
+
+    @pytest.mark.parametrize("mode", [ViewMode.TEXT, ViewMode.TRANSLATION])
+    def test_search_selects_original_hangul(
+        self, qtbot, transcription, transcription_service, shortcuts, mode,
+    ):
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.view_mode = mode
+        composed = "한글."
+        decomposed = unicodedata.normalize("NFD", composed)
+        text = f"🎵 {decomposed} 한글! {composed}"
+        widget.text_display_box.setPlainText(text)
+
+        for query in (composed, decomposed):
+            widget.search_text = query
+            widget.perform_search()
+            assert widget.search_results == [("text", 3, 10), ("text", 15, 18)]
+            assert widget.text_display_box.textCursor().selectedText() == decomposed
+            widget.search_next()
+            assert widget.text_display_box.textCursor().selectedText() == composed
+            widget.search_previous()
+            assert widget.text_display_box.textCursor().selectedText() == decomposed
+            assert widget.text_display_box.toPlainText() == text
+        widget.close()
+
+    @pytest.mark.parametrize(
+        "word,query",
+        [
+            ("ābols", "ābols"),        # Latvian
+            ("ĀBOLS", "ābols"),        # Latvian, different case
+            ("Việt Nam", "việt nam"),  # Vietnamese, two marks on one letter
+            ("がっこう", "がっこう"),    # Japanese kana with dakuten
+        ],
+    )
+    def test_search_selects_original_decomposed_text(
+        self, qtbot, transcription, transcription_service, shortcuts, word, query,
+    ):
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.view_mode = ViewMode.TEXT
+        composed = unicodedata.normalize("NFC", word)
+        decomposed = unicodedata.normalize("NFD", word)
+        text = f"🎵 {decomposed} un {composed}"
+        widget.text_display_box.setPlainText(text)
+
+        for form in ("NFC", "NFD"):
+            widget.search_text = unicodedata.normalize(form, query)
+            widget.perform_search()
+            assert len(widget.search_results) == 2
+            assert widget.text_display_box.textCursor().selectedText() == decomposed
+            widget.search_next()
+            assert widget.text_display_box.textCursor().selectedText() == composed
+            assert widget.text_display_box.toPlainText() == text
         widget.close()
 
     def test_update_search_ui_with_results(self, qtbot: QtBot, transcription, transcription_service, shortcuts):
@@ -675,11 +780,9 @@ class TestTranscriptionViewerWidgetAdditional:
         widget.view_mode = ViewMode.TEXT
         widget.reset_view()
 
-        widget.search_text = "test"
-        widget.highlight_text_match(0)
-
-        # Should not crash
-        assert hasattr(widget, 'highlight_text_match')
+        widget.text_display_box.setPlainText("test text")
+        widget.highlight_text_match(0, 4)
+        assert widget.text_display_box.textCursor().selectedText() == "test"
 
         widget.close()
 

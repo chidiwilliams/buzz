@@ -125,8 +125,8 @@ class TranscriptionWorker(QObject):
         for segment in result.segments:
             segments.append(
                 Segment(
-                    start=int(segment.start * 1000),
-                    end=int(segment.end * 1000),
+                    start=round(segment.start * 1000),
+                    end=round(segment.end * 1000),
                     text=segment.text
                 )
             )

@@ -462,6 +462,58 @@ def test_transcript_resizer_regroups_with_word_timings(tmp_path, monkeypatch):
     assert captured["segs"][0].end == 2000  # 2.0s * 100
 
 
+def test_transcript_resizer_keeps_millisecond_timestamps(tmp_path, monkeypatch):
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.plugins.base import PluginContext
+    import logging
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+
+    captured = {}
+
+    class _Service:
+        def get_transcription_segments(self, transcription_id):
+            return []
+
+        def replace_transcription_segments(self, tid, segs):
+            captured["segs"] = segs
+
+    class _Options:
+        word_level_timings = True
+        language = "en"
+
+    class _Task:
+        transcription_options = _Options()
+        file_path = str(audio)
+        original_file_path = str(audio)
+
+    import buzz.whisper_audio as wa
+    monkeypatch.setattr(wa, "load_audio", lambda path: b"audio")
+
+    class _ResSeg:
+        def __init__(self, start, end, text):
+            self.start = start
+            self.end = end
+            self.text = text
+
+    class _Result:
+        # 2010 ms and 4020 ms after the plugin's own / 1000
+        segments = [_ResSeg(2.01, 4.02, "Hello.")]
+
+    import stable_whisper
+    monkeypatch.setattr(stable_whisper, "transcribe_any", lambda func, **kw: _Result())
+
+    ctx = PluginContext(
+        config={}, transcription_service=_Service(), settings=None,
+        logger=logging.getLogger("test"),
+    )
+    resizer.TranscriptResizerPlugin().on_complete("tid", _Task(), [], ctx)
+
+    assert captured["segs"][0].start == 2010
+    assert captured["segs"][0].end == 4020
+
+
 def test_export_docx_loads():
     from buzz.plugins.loader import load_plugin_from_dir
 
@@ -1078,6 +1130,30 @@ def test_sat_skips_on_vtt_file(tmp_path):
     assert result[0].start == 500
     assert result[1].text == "Second line."
     assert result[1].start == 3000
+
+
+def test_sat_keeps_millisecond_timestamps_from_result_files(tmp_path):
+    plugin = _sat_plugin()
+    # 1.001 s, 2.01 s and 4.02 s are not exact in binary floating point, so
+    # int(seconds * 1000) would read them as 1000, 2009 and 4019 ms
+    srt_audio = tmp_path / "lecture.mp3"
+    srt_audio.write_bytes(b"")
+    (tmp_path / "lecture (transcribed on 01-Jan-2024 12-00-00).srt").write_text(
+        "1\n00:00:02,010 --> 00:00:04,020\nHello there.\n\n",
+        encoding="utf-8",
+    )
+    vtt_audio = tmp_path / "talk.mp3"
+    vtt_audio.write_bytes(b"")
+    (tmp_path / "talk (transcribed on 01-Jan-2024 12-00-00).vtt").write_text(
+        "WEBVTT\n\n00:00:01.001 --> 00:00:04.020\nFirst line.\n\n",
+        encoding="utf-8",
+    )
+
+    ctx = _sat_context(config={"check_result_files": True, "check_database": False})
+    srt_result = plugin.check_skip(_SatTask(file_path=str(srt_audio)), ctx)
+    assert (srt_result[0].start, srt_result[0].end) == (2010, 4020)
+    vtt_result = plugin.check_skip(_SatTask(file_path=str(vtt_audio)), ctx)
+    assert (vtt_result[0].start, vtt_result[0].end) == (1001, 4020)
 
 
 def test_sat_skips_on_srt_file_with_brackets_in_name(tmp_path):

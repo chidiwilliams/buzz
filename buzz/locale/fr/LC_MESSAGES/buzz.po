@@ -1942,7 +1942,7 @@ msgstr ""
 
 #: buzz/transcriber/recording_transcriber.py
 msgid "The transcription engine failed to start."
-msgstr ""
+msgstr "Le moteur de transcription n'a pas pu démarrer."
 
 #: buzz/transcriber/recording_transcriber.py buzz/model_loader.py
 msgid "A connection error occurred"
@@ -2094,6 +2094,8 @@ msgid ""
 "The transcription engine is not available. Enable the plugin '{plugin}' in "
 "Help > Plugins."
 msgstr ""
+"Le moteur de transcription n'est pas disponible. Activez le module « {plugin} "
+"» dans Aide > Modules."
 
 #: buzz/plugins/transcript_resizer/plugin.py
 msgid "Automatic Transcript Resizer"
@@ -2225,43 +2227,46 @@ msgid ""
 "GigaAM Multilingual-v2 speech recognition on the CPU. Supports 21 languages, "
 "including Bashkir, Tatar and Kazakh."
 msgstr ""
+"Reconnaissance vocale GigaAM Multilingual-v2 sur le processeur. Prend en "
+"charge 21 langues, dont le bachkir, le tatar et le kazakh."
 
 #: buzz/plugins/gigaam/plugin.py
 #, python-brace-format
 msgid "Multilingual-v2 (ONNX INT8, {size} MB)"
-msgstr ""
+msgstr "Multilingual-v2 (ONNX INT8, {size} Mo)"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "Downloaded from Hugging Face on first use."
-msgstr ""
+msgstr "Téléchargé depuis Hugging Face à la première utilisation."
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "Kyrgyz"
-msgstr ""
+msgstr "Kirghize"
 
 #: buzz/plugins/gigaam/plugin.py
-#, fuzzy
 msgid "Maximum segment length (seconds)"
-msgstr "Espace de fusion (secondes)"
+msgstr "Durée maximale d'un segment (secondes)"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid ""
 "Audio is split at pauses into pieces of at most this length. Shorter pieces "
 "give shorter subtitle lines."
 msgstr ""
+"L'audio est découpé au niveau des pauses en morceaux ne dépassant pas cette "
+"durée. Des morceaux plus courts donnent des lignes de sous-titres plus "
+"courtes."
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "The GigaAM model is not downloaded."
-msgstr ""
+msgstr "Le modèle GigaAM n'est pas téléchargé."
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "GigaAM requires an audio file."
-msgstr ""
+msgstr "GigaAM nécessite un fichier audio."
 
 #: buzz/plugins/gigaam/plugin.py
-#, fuzzy
 msgid "GigaAM speech recognition"
-msgstr "Paramètres de reconnaissance vocale"
+msgstr "Reconnaissance vocale GigaAM"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid ""
@@ -2269,14 +2274,18 @@ msgid ""
 "transcription. It runs on the CPU and supports 21 languages, including "
 "Bashkir, Tatar and Kazakh. The model (811 MB) is downloaded on first use."
 msgstr ""
+"Ajoute le moteur GigaAM Multilingual-v2 à la liste Modèle de la transcription "
+"de fichiers et en direct. Il s'exécute sur le processeur et prend en charge "
+"21 langues, dont le bachkir, le tatar et le kazakh. Le modèle (811 Mo) est "
+"téléchargé à la première utilisation."
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "CPU threads"
-msgstr ""
+msgstr "Threads du processeur"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "Number of CPU threads GigaAM uses."
-msgstr ""
+msgstr "Nombre de threads du processeur utilisés par GigaAM."
 
 #: buzz/file_transcriber_queue_worker.py
 msgid ""

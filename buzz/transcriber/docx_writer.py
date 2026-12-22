@@ -1,11 +1,11 @@
 """Dependency-free Microsoft Word writers used by Buzz exports."""
 
+import re
 import zipfile
 from xml.sax.saxutils import escape
 
 from buzz.speaker_transcript import SPEAKER_COLORS, group_speaker_segments
 from buzz.transcriber.file_transcriber import to_timestamp
-
 
 PARAGRAPH_SPLIT_TIME = 2000
 
@@ -174,6 +174,11 @@ def _heading_xml(title: str) -> str:
 
 def _write_docx_package(out_path: str, paragraphs: list[str]) -> None:
     document_xml = _DOCUMENT_TEMPLATE.format(body="".join(paragraphs))
+    # XML escaping leaves characters forbidden by XML 1.0 intact. A single
+    # pasted vertical tab can otherwise make the entire transcript unreadable.
+    document_xml = re.sub(
+        r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", " ", document_xml
+    )
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as docx:
         docx.writestr("[Content_Types].xml", _CONTENT_TYPES_XML)
         docx.writestr("_rels/.rels", _RELS_XML)
