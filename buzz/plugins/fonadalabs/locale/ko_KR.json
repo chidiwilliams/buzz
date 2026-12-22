@@ -5,5 +5,6 @@
   "Enter a FonadaLabs API key in Help → Plugins settings.": "도움말 → 플러그인 설정에서 FonadaLabs API 키를 입력하세요.",
   "FonadaLabs API key": "FonadaLabs API 키",
   "FonadaLabs speech recognition": "FonadaLabs 음성 인식",
-  "Unsupported FonadaLabs model.": "지원되지 않는 FonadaLabs 모델입니다."
+  "Unsupported FonadaLabs model.": "지원되지 않는 FonadaLabs 모델입니다.",
+  "Odia": "오디아어"
 }

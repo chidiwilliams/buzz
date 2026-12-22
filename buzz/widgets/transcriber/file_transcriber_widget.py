@@ -221,8 +221,11 @@ class FileTranscriberWidget(QWidget):
         self.reset_transcriber_controls()
 
     def reset_transcriber_controls(self):
-        # Recalculate after Qt has applied the newly visible model/option rows.
-        QTimer.singleShot(0, self.adjustSize)
+        # Recalculate after Qt has applied the newly visible model/option rows,
+        # but only grow if the selected engine needs more room. Calling
+        # adjustSize() here would reset a size the user chose on every option
+        # change (or even when an engine adds no option rows).
+        QTimer.singleShot(0, self._grow_to_fit_contents)
         button_enabled = True
         if (self.transcription_options.model.model_type == ModelType.FASTER_WHISPER
                 and self.transcription_options.model.whisper_model_size == WhisperModelSize.CUSTOM
@@ -237,6 +240,13 @@ class FileTranscriberWidget(QWidget):
             button_enabled = False
 
         self.run_button.setEnabled(button_enabled)
+
+    def _grow_to_fit_contents(self):
+        hint = self.sizeHint()
+        width = max(self.width(), hint.width())
+        height = max(self.height(), hint.height())
+        if width != self.width() or height != self.height():
+            self.resize(width, height)
 
     def on_cancel_model_progress_dialog(self):
         self.reset_transcriber_controls()

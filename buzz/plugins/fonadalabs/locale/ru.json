@@ -5,5 +5,6 @@
   "Enter a FonadaLabs API key in Help → Plugins settings.": "Введите API-ключ FonadaLabs в меню Справка → Плагины.",
   "FonadaLabs API key": "API-ключ FonadaLabs",
   "FonadaLabs speech recognition": "Распознавание речи FonadaLabs",
-  "Unsupported FonadaLabs model.": "Модель FonadaLabs не поддерживается."
+  "Unsupported FonadaLabs model.": "Модель FonadaLabs не поддерживается.",
+  "Odia": "одиа"
 }

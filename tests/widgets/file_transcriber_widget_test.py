@@ -23,7 +23,7 @@ from tests.audio import test_audio_path
 
 
 class TestFileTranscriberWidget:
-    def test_resizes_when_plugin_adds_options(self, qtbot: QtBot):
+    def test_plugin_without_options_preserves_user_resized_dialog(self, qtbot: QtBot):
         plugin = load_plugin_from_dir("buzz/plugins/fonadalabs")
         engines.set_plugin_engines(
             [plugin], lambda _plugin: PluginContext({}, None, None, None)
@@ -34,7 +34,6 @@ class TestFileTranscriberWidget:
             assert engines.get_engine("fonadalabs/kapture") is not None
             qtbot.add_widget(widget)
             widget.show()
-            initial_height = widget.height()
             group = widget.form_widget.findChild(TranscriptionOptionsGroupBox)
             combo = group.model_type_combo_box
             index = next(
@@ -46,12 +45,13 @@ class TestFileTranscriberWidget:
                 -1,
             )
             assert index >= 0
+            widget.resize(widget.width() + 80, widget.height() + 60)
+            user_size = widget.size()
             combo.setCurrentIndex(index)
-
-            qtbot.waitUntil(lambda: widget.height() >= widget.sizeHint().height())
-            assert widget.width() >= 620
-            assert widget.height() > initial_height
-            assert group.plugin_options_layout.rowCount() == 4
+            qtbot.wait(100)
+            assert group.plugin_options_layout.rowCount() == 0
+            assert widget.width() == user_size.width()
+            assert user_size.height() <= widget.height() <= user_size.height() + 4
         finally:
             engines.clear()
 
@@ -67,12 +67,14 @@ class TestFileTranscriberWidget:
             file_paths=[test_audio_path],
         )
         qtbot.add_widget(widget)
+        widget.transcription_options.language = None
 
         mock_triggered = Mock()
         widget.triggered.connect(mock_triggered)
 
-        with qtbot.wait_signal(widget.triggered, timeout=30 * 1000):
-            qtbot.mouseClick(widget.run_button, Qt.MouseButton.LeftButton)
+        with patch.object(TranscriptionModel, "get_local_model_path", return_value="test-model"):
+            with qtbot.wait_signal(widget.triggered, timeout=1000):
+                qtbot.mouseClick(widget.run_button, Qt.MouseButton.LeftButton)
 
         (
             transcription_options,

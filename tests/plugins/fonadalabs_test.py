@@ -29,9 +29,12 @@ def test_engine_and_secret_setting(plugin):
     assert "fonadalabs" in loader.BUNDLED_PLUGIN_IDS
     engine = plugin.transcription_engines()[0]
     assert engine.name == "FonadaLabs Kapture 3.1"
-    assert engine.supports_file_transcription and engine.supports_live_transcription
+    assert engine.supports_file_transcription
+    assert not engine.supports_live_transcription
     assert engine.models(None)[0].id == "kapture_v3_1"
-    assert set(engine.languages("kapture_v3_1", None)) == {
+    languages = engine.languages("kapture_v3_1", None)
+    codes = {item[0] if isinstance(item, tuple) else item for item in languages}
+    assert codes == {
         "bn",
         "en",
         "gu",
@@ -44,6 +47,10 @@ def test_engine_and_secret_setting(plugin):
         "ta",
         "te",
     }
+    assert any(
+        isinstance(item, tuple) and item[0] == "or" and item[1] != "or"
+        for item in languages
+    )
     assert plugin.metadata.config_fields[0].type.value == "password"
 
 
@@ -75,7 +82,6 @@ def test_wav_and_request_fields(runtime, monkeypatch):
         np.zeros(16_000, dtype=np.float32),
         "test-key",
         "hi",
-        {},
     )
     assert result["text"] == "नमस्ते"
     assert seen["data"] == {"language_id": "hi"}
@@ -139,7 +145,7 @@ def test_file_over_25_mib_stays_within_upload_limit(runtime, monkeypatch, tmp_pa
     sample_counts = []
     for chunk in runtime._decoded_chunks(str(path)):
         sample_counts.append(chunk.size)
-        runtime.transcribe_samples(chunk, "test-key", "hi", {})
+        runtime.transcribe_samples(chunk, "test-key", "hi")
 
     assert sum(sample_counts) == frames
     assert len(sample_counts) == 17
@@ -164,7 +170,7 @@ def test_api_error_omits_key(runtime, monkeypatch):
     monkeypatch.setattr(runtime.requests, "post", lambda *args, **kwargs: Response())
     with pytest.raises(RuntimeError, match="Unsupported language") as error:
         runtime.transcribe_samples(
-            np.zeros(16_000, dtype=np.float32), "private-key", "hi", {}
+            np.zeros(16_000, dtype=np.float32), "private-key", "hi"
         )
     assert "private-key" not in str(error.value)
 
@@ -183,20 +189,21 @@ def test_upstream_error_retries_then_succeeds(runtime, monkeypatch):
 
     monkeypatch.setattr(runtime.requests, "post", lambda *args, **kwargs: Response(next(statuses)))
     monkeypatch.setattr(runtime.time, "sleep", waits.append)
-    result = runtime.transcribe_samples(np.zeros(16_000, dtype=np.float32), "key", "hi", {})
+    result = runtime.transcribe_samples(np.zeros(16_000, dtype=np.float32), "key", "hi")
     assert result["text"] == "done"
     assert waits == [2, 4]
 
 
-def test_missing_key_is_rejected_before_live_session(plugin):
+def test_missing_key_is_rejected_before_file_transcription(plugin):
     context = PluginContext(
         config={}, transcription_service=None, settings=None, logger=None
     )
     request = TranscriptionRequest(
-        model_id="kapture_v3_1", model_path="", language="hi"
+        model_id="kapture_v3_1", model_path="", language="hi", file_path="sample.wav"
     )
-    with pytest.raises(ValueError, match="API key"):
-        plugin.transcription_engines()[0].start_live_session(request, context)
+    # Error text is localized, so assert the contract rather than English copy.
+    with pytest.raises(ValueError):
+        plugin.transcription_engines()[0].transcribe_file(request, context)
 
 
 def test_v3_default_language_is_concrete(plugin, monkeypatch):
@@ -281,7 +288,7 @@ def test_file_progress_tracks_processed_audio(runtime, monkeypatch, tmp_path):
         model_id="kapture_v3_1", model_path="", language="hi", file_path=str(path),
         progress=progress.append,
     )
-    runtime.transcribe_file(request, "test-key", "hi", {})
+    runtime.transcribe_file(request, "test-key", "hi")
     assert progress[0] == 0
     assert progress[1:4] == pytest.approx([0.4, 0.8, 0.99])
     assert progress[-1] == 1
@@ -307,6 +314,6 @@ def test_rate_limit_resumes_same_audio(runtime, monkeypatch):
 
     monkeypatch.setattr(runtime.requests, "post", post)
     monkeypatch.setattr(runtime.time, "sleep", waits.append)
-    assert runtime.transcribe_samples(np.zeros(16000), "key", "hi", {})["text"] == "done"
+    assert runtime.transcribe_samples(np.zeros(16000), "key", "hi")["text"] == "done"
     assert uploads[0] == uploads[1]
     assert sum(waits) == 3

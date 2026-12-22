@@ -39,7 +39,7 @@ def wav_bytes(samples):
 
 
 def transcribe_samples(
-    samples, api_key, language, options=None, is_canceled=lambda: False, request_state=None
+    samples, api_key, language, is_canceled=lambda: False, request_state=None
 ):
     validate_language(language)
     audio = wav_bytes(samples)
@@ -164,7 +164,7 @@ def _estimated_samples(path):
     return None
 
 
-def transcribe_file(request, api_key, language, options=None):
+def transcribe_file(request, api_key, language):
     from buzz import metadata_cache
     from buzz.transcriber.transcriber import Segment
 
@@ -178,7 +178,7 @@ def transcribe_file(request, api_key, language, options=None):
         if request.is_canceled():
             return []
         response = transcribe_samples(
-            chunk, api_key, language, options, request.is_canceled, request_state
+            chunk, api_key, language, request.is_canceled, request_state
         )
         if request.is_canceled():
             return []

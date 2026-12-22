@@ -5,7 +5,6 @@ from buzz.plugins.base import (
     ConfigField,
     ConfigFieldType,
     EngineModel,
-    LiveTranscriptionSession,
     PluginMetadata,
     TranscriptionEngine,
     import_plugin_module,
@@ -20,34 +19,6 @@ def _runtime():
     return import_plugin_module(__file__, "runtime")
 
 
-class FonadaLiveSession(LiveTranscriptionSession):
-    def __init__(self, key, language, options):
-        self.key = key
-        self.language = language
-        self.options = options
-        self.request_state = {"next_at": 0.0}
-
-    def transcribe(self, samples, initial_prompt=""):
-        if not samples.size:
-            return ""
-        runtime = _runtime()
-        texts = []
-        for start in range(0, samples.size, runtime.MAX_SAMPLES):
-            result = runtime.transcribe_samples(
-                samples[start : start + runtime.MAX_SAMPLES],
-                self.key,
-                self.language,
-                self.options,
-                request_state=self.request_state,
-            )
-            if result["text"].strip():
-                texts.append(result["text"].strip())
-        return " ".join(texts)
-
-    def close(self):
-        self.key = ""
-
-
 class FonadaEngine(TranscriptionEngine):
     id = "kapture"
     name = "FonadaLabs Kapture 3.1"
@@ -55,7 +26,10 @@ class FonadaEngine(TranscriptionEngine):
         "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs."
     )
     supports_file_transcription = True
-    supports_live_transcription = True
+    # Kapture v3 is a batch endpoint. Buzz's live buffers arrive more often
+    # than the provider's 10 requests/minute limit permits; advertising this
+    # mode would block the live queue and drop speech.
+    supports_live_transcription = False
     # Fonada's v3 endpoint requires a concrete language_id; `auto` is rejected.
     supports_language_detection = False
 
@@ -63,7 +37,9 @@ class FonadaEngine(TranscriptionEngine):
         return [EngineModel(id="kapture_v3_1", name="Kapture 3.1")]
 
     def languages(self, model_id, context):
-        return list(LANGUAGES)
+        # Buzz has no built-in label for the `or` code, so provide one rather
+        # than exposing the raw code in the language picker.
+        return [(code, _("Odia")) if code == "or" else code for code in LANGUAGES]
 
     def _settings(self, request, context):
         key = str(context.config.get("api_key") or "").strip()
@@ -84,11 +60,6 @@ class FonadaEngine(TranscriptionEngine):
             return []
         key, language = self._settings(request, context)
         return _runtime().transcribe_file(request, key, language)
-
-    def start_live_session(self, request, context):
-        key, language = self._settings(request, context)
-        return FonadaLiveSession(key, language, {})
-
 
 class FonadaLabsPlugin(BuzzPlugin):
     metadata = PluginMetadata(

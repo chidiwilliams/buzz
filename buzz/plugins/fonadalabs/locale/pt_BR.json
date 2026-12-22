@@ -5,5 +5,6 @@
   "Enter a FonadaLabs API key in Help → Plugins settings.": "Insira uma chave de API da FonadaLabs em Ajuda → Plugins.",
   "FonadaLabs API key": "Chave de API da FonadaLabs",
   "FonadaLabs speech recognition": "Reconhecimento de fala da FonadaLabs",
-  "Unsupported FonadaLabs model.": "Modelo da FonadaLabs não compatível."
+  "Unsupported FonadaLabs model.": "Modelo da FonadaLabs não compatível.",
+  "Odia": "odia"
 }

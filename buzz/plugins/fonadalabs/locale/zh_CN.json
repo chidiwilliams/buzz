@@ -5,5 +5,6 @@
   "Enter a FonadaLabs API key in Help → Plugins settings.": "在“帮助 → 插件”设置中输入 FonadaLabs API 密钥。",
   "FonadaLabs API key": "FonadaLabs API 密钥",
   "FonadaLabs speech recognition": "FonadaLabs 语音识别",
-  "Unsupported FonadaLabs model.": "不支持此 FonadaLabs 模型。"
+  "Unsupported FonadaLabs model.": "不支持此 FonadaLabs 模型。",
+  "Odia": "奥迪亚语"
 }
