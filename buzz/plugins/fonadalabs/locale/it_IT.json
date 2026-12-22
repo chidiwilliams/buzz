@@ -1,15 +1,9 @@
 {
-  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.",
-  "Choose an audio file to transcribe.": "Choose an audio file to transcribe.",
-  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.",
-  "Code-mix": "Code-mix",
-  "Enter a FonadaLabs API key in Help → Plugins settings.": "Enter a FonadaLabs API key in Help → Plugins settings.",
-  "Fallback language for auto detection": "Fallback language for auto detection",
-  "FonadaLabs API key": "FonadaLabs API key",
-  "FonadaLabs speech recognition": "FonadaLabs speech recognition",
-  "Hot word boost": "Hot word boost",
-  "Hot words (comma-separated)": "Hot words (comma-separated)",
-  "Native script": "Native script",
-  "Transcription mode": "Transcription mode",
-  "Unsupported FonadaLabs model.": "Unsupported FonadaLabs model."
+  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Aggiunge la trascrizione cloud con Kapture 3.1. L’audio viene inviato a FonadaLabs.",
+  "Choose an audio file to transcribe.": "Scegli un file audio da trascrivere.",
+  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "Riconoscimento vocale cloud per le lingue indiane. L’audio della riunione viene inviato a FonadaLabs.",
+  "Enter a FonadaLabs API key in Help → Plugins settings.": "Inserisci una chiave API FonadaLabs in Aiuto → Plugin.",
+  "FonadaLabs API key": "Chiave API FonadaLabs",
+  "FonadaLabs speech recognition": "Riconoscimento vocale FonadaLabs",
+  "Unsupported FonadaLabs model.": "Modello FonadaLabs non supportato."
 }

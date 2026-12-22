@@ -19,34 +19,12 @@ MAX_SAMPLES = min(60 * SAMPLE_RATE, (TARGET_UPLOAD_BYTES - WAV_HEADER_BYTES) // 
 # Fonada's free tier allows 10 requests/minute. A little over six seconds
 # between starts avoids bursts while matching the established client behavior.
 MIN_REQUEST_INTERVAL = 6.2
-LANGUAGES = {"auto", "bn", "en", "gu", "hi", "kn", "ml", "mr", "or", "pa", "ta", "te"}
-CODEMIX_LANGUAGES = {"auto", "hi", "ta", "te"}
+LANGUAGES = {"bn", "en", "gu", "hi", "kn", "ml", "mr", "or", "pa", "ta", "te"}
 
 
-def validate_options(language, options):
+def validate_language(language):
     if language not in LANGUAGES:
         raise ValueError(f"Kapture 3.1 does not support language {language!r}.")
-    mode = options.get("mode", "native")
-    if mode not in {"native", "codemix"}:
-        raise ValueError(f"Invalid FonadaLabs mode: {mode!r}.")
-    if mode == "codemix" and language not in CODEMIX_LANGUAGES:
-        raise ValueError("Code-mix supports auto, Hindi, Tamil and Telugu only.")
-    fallback = str(options.get("fallback_language") or "").strip().lower()
-    if fallback and language != "auto":
-        raise ValueError("Fallback language requires automatic language detection.")
-    if fallback and fallback not in LANGUAGES - {"auto"}:
-        raise ValueError(f"Invalid fallback language: {fallback!r}.")
-    boost = int(options.get("hotword_boost", 3))
-    if not 0 <= boost <= 20:
-        raise ValueError("Hot word boost must be between 0 and 20.")
-    hotwords = [
-        word.strip()
-        for word in str(options.get("hotwords") or "").split(",")
-        if word.strip()
-    ]
-    if len(hotwords) > 500:
-        raise ValueError("Kapture accepts at most 500 hot words.")
-    return mode, hotwords, boost, fallback
 
 
 def wav_bytes(samples):
@@ -61,11 +39,9 @@ def wav_bytes(samples):
 
 
 def transcribe_samples(
-    samples, api_key, language, options, is_canceled=lambda: False, request_state=None
+    samples, api_key, language, options=None, is_canceled=lambda: False, request_state=None
 ):
-    mode, hotwords, boost, fallback = validate_options(language, options)
-    if mode != "native" or hotwords or fallback:
-        raise ValueError("The FonadaLabs v3 ASR endpoint does not support mode, hotwords, or fallback language.")
+    validate_language(language)
     audio = wav_bytes(samples)
     if len(audio) > MAX_UPLOAD_BYTES:
         raise ValueError("FonadaLabs audio upload exceeds 25 MiB.")
@@ -188,7 +164,7 @@ def _estimated_samples(path):
     return None
 
 
-def transcribe_file(request, api_key, language, options):
+def transcribe_file(request, api_key, language, options=None):
     from buzz import metadata_cache
     from buzz.transcriber.transcriber import Segment
 

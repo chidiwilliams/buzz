@@ -1,15 +1,9 @@
 {
-  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.",
-  "Choose an audio file to transcribe.": "Choose an audio file to transcribe.",
-  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.",
-  "Code-mix": "Code-mix",
-  "Enter a FonadaLabs API key in Help → Plugins settings.": "Enter a FonadaLabs API key in Help → Plugins settings.",
-  "Fallback language for auto detection": "Fallback language for auto detection",
-  "FonadaLabs API key": "FonadaLabs API key",
-  "FonadaLabs speech recognition": "FonadaLabs speech recognition",
-  "Hot word boost": "Hot word boost",
-  "Hot words (comma-separated)": "Hot words (comma-separated)",
-  "Native script": "Native script",
-  "Transcription mode": "Transcription mode",
-  "Unsupported FonadaLabs model.": "Unsupported FonadaLabs model."
+  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Pievieno mākoņa transkripciju ar Kapture 3.1. Audio tiek nosūtīts uz FonadaLabs.",
+  "Choose an audio file to transcribe.": "Izvēlieties transkribējamo audio failu.",
+  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "Mākoņa runas atpazīšana Indijas valodām. Sapulces audio tiek nosūtīts uz FonadaLabs.",
+  "Enter a FonadaLabs API key in Help → Plugins settings.": "Ievadiet FonadaLabs API atslēgu sadaļā Palīdzība → Spraudņi.",
+  "FonadaLabs API key": "FonadaLabs API atslēga",
+  "FonadaLabs speech recognition": "FonadaLabs runas atpazīšana",
+  "Unsupported FonadaLabs model.": "Neatbalstīts FonadaLabs modelis."
 }

@@ -56,36 +56,14 @@ class FonadaEngine(TranscriptionEngine):
     )
     supports_file_transcription = True
     supports_live_transcription = True
-    supports_language_detection = True
+    # Fonada's v3 endpoint requires a concrete language_id; `auto` is rejected.
+    supports_language_detection = False
 
     def models(self, context):
         return [EngineModel(id="kapture_v3_1", name="Kapture 3.1")]
 
     def languages(self, model_id, context):
         return list(LANGUAGES)
-
-    def options(self, model_id, context):
-        return [
-            ConfigField(
-                key="mode",
-                label=_("Transcription mode"),
-                type=ConfigFieldType.CHOICE,
-                default="native",
-                choices=[("native", _("Native script")), ("codemix", _("Code-mix"))],
-            ),
-            ConfigField(key="hotwords", label=_("Hot words (comma-separated)")),
-            ConfigField(
-                key="hotword_boost",
-                label=_("Hot word boost"),
-                type=ConfigFieldType.INTEGER,
-                default=3,
-                minimum=0,
-                maximum=20,
-            ),
-            ConfigField(
-                key="fallback_language", label=_("Fallback language for auto detection")
-            ),
-        ]
 
     def _settings(self, request, context):
         key = str(context.config.get("api_key") or "").strip()
@@ -95,23 +73,21 @@ class FonadaEngine(TranscriptionEngine):
             )
         if request.model_id != "kapture_v3_1":
             raise ValueError(_("Unsupported FonadaLabs model."))
-        # Fonada v3 requires a concrete language_id; it does not accept auto.
         language = request.language or "en"
-        options = dict(request.options)
-        _runtime().validate_options(language, options)
-        return key, language, options
+        _runtime().validate_language(language)
+        return key, language
 
     def transcribe_file(self, request, context):
         if not request.file_path:
             raise ValueError(_("Choose an audio file to transcribe."))
         if request.is_canceled():
             return []
-        key, language, options = self._settings(request, context)
-        return _runtime().transcribe_file(request, key, language, options)
+        key, language = self._settings(request, context)
+        return _runtime().transcribe_file(request, key, language)
 
     def start_live_session(self, request, context):
-        key, language, options = self._settings(request, context)
-        return FonadaLiveSession(key, language, options)
+        key, language = self._settings(request, context)
+        return FonadaLiveSession(key, language, {})
 
 
 class FonadaLabsPlugin(BuzzPlugin):

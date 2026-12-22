@@ -1,15 +1,9 @@
 {
-  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.",
-  "Choose an audio file to transcribe.": "Choose an audio file to transcribe.",
-  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.",
-  "Code-mix": "Code-mix",
-  "Enter a FonadaLabs API key in Help → Plugins settings.": "Enter a FonadaLabs API key in Help → Plugins settings.",
-  "Fallback language for auto detection": "Fallback language for auto detection",
-  "FonadaLabs API key": "FonadaLabs API key",
-  "FonadaLabs speech recognition": "FonadaLabs speech recognition",
-  "Hot word boost": "Hot word boost",
-  "Hot words (comma-separated)": "Hot words (comma-separated)",
-  "Native script": "Native script",
-  "Transcription mode": "Transcription mode",
-  "Unsupported FonadaLabs model.": "Unsupported FonadaLabs model."
+  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "新增 Kapture 3.1 雲端轉錄功能。音訊會上傳至 FonadaLabs。",
+  "Choose an audio file to transcribe.": "選擇要轉錄的音訊檔案。",
+  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "適用於印度語言的雲端語音辨識。會議音訊會傳送至 FonadaLabs。",
+  "Enter a FonadaLabs API key in Help → Plugins settings.": "請在「說明 → 外掛程式」設定中輸入 FonadaLabs API 金鑰。",
+  "FonadaLabs API key": "FonadaLabs API 金鑰",
+  "FonadaLabs speech recognition": "FonadaLabs 語音辨識",
+  "Unsupported FonadaLabs model.": "不支援此 FonadaLabs 模型。"
 }

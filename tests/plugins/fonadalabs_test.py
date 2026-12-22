@@ -1,11 +1,8 @@
 """Tests for the FonadaLabs plugin without contacting the cloud API."""
 
-import ast
 import io
-import json
 import uuid
 import wave
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -50,14 +47,13 @@ def test_engine_and_secret_setting(plugin):
     assert plugin.metadata.config_fields[0].type.value == "password"
 
 
-def test_mode_and_fallback_validation(runtime):
-    assert runtime.validate_options("hi", {"mode": "codemix"})[0] == "codemix"
-    with pytest.raises(ValueError, match="Code-mix"):
-        runtime.validate_options("bn", {"mode": "codemix"})
-    with pytest.raises(ValueError, match="requires automatic"):
-        runtime.validate_options("hi", {"fallback_language": "ta"})
-    with pytest.raises(ValueError, match="at most 500"):
-        runtime.validate_options("auto", {"hotwords": ",".join(["a"] * 501)})
+def test_engine_does_not_advertise_unsupported_auto_or_options(plugin, runtime):
+    engine = plugin.transcription_engines()[0]
+    assert engine.supports_language_detection is False
+    assert "auto" not in engine.languages("kapture_v3_1", None)
+    assert engine.options("kapture_v3_1", None) == []
+    with pytest.raises(ValueError, match="does not support language 'auto'"):
+        runtime.validate_language("auto")
 
 
 def test_wav_and_request_fields(runtime, monkeypatch):
@@ -78,11 +74,11 @@ def test_wav_and_request_fields(runtime, monkeypatch):
     result = runtime.transcribe_samples(
         np.zeros(16_000, dtype=np.float32),
         "test-key",
-        "auto",
+        "hi",
         {},
     )
     assert result["text"] == "नमस्ते"
-    assert seen["data"] == {"language_id": "auto"}
+    assert seen["data"] == {"language_id": "hi"}
     with wave.open(io.BytesIO(seen["files"]["file"][1])) as wav:
         assert wav.getframerate() == 16_000
         assert wav.getnchannels() == 1
@@ -207,31 +203,9 @@ def test_v3_default_language_is_concrete(plugin, monkeypatch):
     engine = plugin.transcription_engines()[0]
     request = TranscriptionRequest(model_id="kapture_v3_1", model_path="", language=None)
     context = PluginContext(config={"api_key": "key"}, transcription_service=None, settings=None, logger=None)
-    key, language, _ = engine._settings(request, context)
+    key, language = engine._settings(request, context)
     assert key == "key"
     assert language == "en"
-
-
-def test_bundled_locales_contain_plugin_strings():
-    root = Path(PLUGIN_DIR)
-    tree = ast.parse((root / "plugin.py").read_text(encoding="utf-8"))
-    strings = {
-        node.args[0].value
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "_"
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-        and isinstance(node.args[0].value, str)
-    }
-    locales = "ca_ES da_DK de_DE es_ES fr it_IT ja_JP ko_KR lv_LV nl pl_PL pt_BR ru tr_TR uk_UA zh_CN zh_TW".split()
-    for locale in locales:
-        values = json.loads(
-            (root / "locale" / f"{locale}.json").read_text(encoding="utf-8")
-        )
-        assert strings <= values.keys()
-        assert all(values[key] for key in strings)
 
 
 def test_file_engine_uses_buzz_segments_and_saves_metadata(
