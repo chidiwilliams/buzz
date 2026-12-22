@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from PyQt6.QtCore import Qt, QRect
@@ -72,6 +72,22 @@ class TestRefresh:
         assert item_b.data(Qt.ItemDataRole.UserRole) == "b"
         assert item_b.checkState() == Qt.CheckState.Unchecked
         assert dialog.list_widget.item(0).checkState() == Qt.CheckState.Checked
+
+    def test_displays_plugin_icon(self, qtbot, tmp_path):
+        from shutil import copyfile
+
+        plugin = _FakePlugin("fonadalabs", "FonadaLabs")
+        plugin.metadata.icon = "icon.png"
+        plugin_dir = tmp_path / "fonadalabs"
+        plugin_dir.mkdir()
+        copyfile("buzz/plugins/fonadalabs/icon.png", plugin_dir / "icon.png")
+        with patch(
+            "buzz.widgets.plugins_dialog.plugins_dialog.loader.get_plugins_dir",
+            return_value=str(tmp_path),
+        ):
+            dialog = PluginsDialog(_FakeManager([plugin]))
+        qtbot.add_widget(dialog)
+        assert not dialog.list_widget.item(0).icon().isNull()
 
 
 class TestUpdateButtons:

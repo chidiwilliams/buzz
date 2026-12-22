@@ -1,9 +1,10 @@
 import html
 import logging
+import os
 from typing import Optional
 
 from PyQt6.QtCore import Qt, QThreadPool, QSize, QRectF
-from PyQt6.QtGui import QTextDocument, QAbstractTextDocumentLayout, QPalette
+from PyQt6.QtGui import QTextDocument, QAbstractTextDocumentLayout, QPalette, QIcon
 from PyQt6.QtWidgets import (
     QDialog,
     QWidget,
@@ -24,6 +25,7 @@ from PyQt6.QtWidgets import (
 )
 
 from buzz.locale import _
+from buzz.plugins import loader
 from buzz.plugins.post_processing import FnRunnable
 
 
@@ -128,6 +130,7 @@ class PluginsDialog(QDialog):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         self.list_widget.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.list_widget.setIconSize(QSize(40, 32))
         self.list_widget.setItemDelegate(_HtmlItemDelegate(self.list_widget))
         self.list_widget.itemChanged.connect(self.on_item_changed)
         self.list_widget.currentRowChanged.connect(self.update_buttons)
@@ -174,6 +177,10 @@ class PluginsDialog(QDialog):
             if meta.description:
                 text += f"<br>{html.escape(meta.description)}"
             item = QListWidgetItem(text)
+            if meta.icon and os.path.basename(meta.icon) == meta.icon:
+                icon_path = os.path.join(loader.get_plugins_dir(), meta.id, meta.icon)
+                if os.path.isfile(icon_path):
+                    item.setIcon(QIcon(icon_path))
             item.setData(Qt.ItemDataRole.UserRole, meta.id)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(

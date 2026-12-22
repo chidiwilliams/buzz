@@ -69,6 +69,7 @@ class MyPlugin(BuzzPlugin):
         name=_("My Plugin"),
         description=_("What this plugin does."),
         version="1.0.0",
+        icon="icon.png",                 # optional image in the plugin folder
         pip_dependencies=[],            # e.g. ["python-docx>=1.1"]
         config_fields=[
             ConfigField(key="api_key", label=_("API key"),

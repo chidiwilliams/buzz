@@ -68,6 +68,7 @@ class FonadaLabsPlugin(BuzzPlugin):
         description=_(
             "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs."
         ),
+        icon="icon.png",
         config_fields=[
             ConfigField(
                 key="api_key",
