@@ -1,5 +1,8 @@
+import json
+import threading
 import time
 import pytest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from queue import Empty
 from unittest.mock import Mock, patch, create_autospec
 
@@ -58,6 +61,28 @@ class TestParseBatchResponse:
         result = Translator._parse_batch_response(response, 2)
         assert result[0] == "First"
         assert result[1] == "Second"
+
+    def test_inline_references_stay_with_their_translation(self):
+        response = "[1] See [2] for details.\r\n  [2] Compare\nwith [1] and [12]."
+        assert Translator._parse_batch_response(response, 2) == [
+            "See [2] for details.",
+            "Compare\nwith [1] and [12].",
+        ]
+
+    def test_compact_single_line_batch(self):
+        response = "[1] Hello [2] World"
+        assert Translator._parse_batch_response(response, 2) == ["Hello", "World"]
+
+    def test_several_entries_on_one_line(self):
+        response = "[1] Hola [2] Mundo\n[3] Adios"
+        assert Translator._parse_batch_response(response, 3) == ["Hola", "Mundo", "Adios"]
+
+    def test_bulleted_entries_are_not_lost(self):
+        response = "- [1] Hola\n- [2] Mundo"
+        result = Translator._parse_batch_response(response, 2)
+        # The bullet of the next line is left on the previous entry
+        assert result[0].startswith("Hola")
+        assert result[1] == "Mundo"
 
 
 class TestTranslator:
@@ -168,3 +193,60 @@ class TestTranslator:
 
         # Note: translator and translation_thread will be automatically deleted
         # via the deleteLater() connections set up earlier
+
+
+class _ChatCompletionsHandler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        self.server.paths.append(self.path)
+        self.rfile.read(int(self.headers["Content-Length"]))
+        body = json.dumps({
+            "id": "chatcmpl-1",
+            "object": "chat.completion",
+            "created": 0,
+            "model": "llama3",
+            "choices": [{
+                "index": 0,
+                "message": {"role": "assistant", "content": "Hallo"},
+                "finish_reason": "stop",
+            }],
+        }).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.mark.parametrize(
+    "variable", ["BUZZ_TRANSLATION_API_BASE_URL", "BUZZ_TRANSLATION_API_BASE_URl"]
+)
+def test_translation_api_base_url_environment_variable(variable, monkeypatch, qtbot):
+    server = HTTPServer(("127.0.0.1", 0), _ChatCompletionsHandler)
+    server.paths = []
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        monkeypatch.setenv(
+            variable,
+            f"http://127.0.0.1:{server.server_port}/v1",
+        )
+        monkeypatch.setenv("BUZZ_TRANSLATION_API_KEY", "test-key")
+
+        transcription_options = TranscriptionOptions(
+            llm_model="llama3",
+            llm_prompt="Please translate this text:",
+        )
+        translator = Translator(
+            transcription_options,
+            AdvancedSettingsDialog(
+                transcription_options=transcription_options, parent=None
+            ),
+        )
+
+        assert translator._translate_single("Hello", 1) == ("Hallo", 1)
+        assert server.paths == ["/v1/chat/completions"]
+    finally:
+        server.shutdown()
+        server.server_close()

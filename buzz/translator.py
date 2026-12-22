@@ -3,7 +3,7 @@ import re
 import logging
 import queue
 
-from typing import Optional, List, Tuple
+from typing import Dict, Optional, List, Tuple
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from buzz.settings.settings import Settings
@@ -41,9 +41,13 @@ class Translator(QObject):
 
         settings = Settings()
         custom_openai_base_url = os.getenv(
-            "BUZZ_TRANSLATION_API_BASE_URl",
-            settings.value(
-                key=Settings.Key.CUSTOM_OPENAI_BASE_URL, default_value=""
+            "BUZZ_TRANSLATION_API_BASE_URL",
+            # Name the docs gave before #1058, still read for existing setups
+            os.getenv(
+                "BUZZ_TRANSLATION_API_BASE_URl",
+                settings.value(
+                    key=Settings.Key.CUSTOM_OPENAI_BASE_URL, default_value=""
+                )
             )
         )
         self.openai_api_key = os.getenv(
@@ -139,21 +143,30 @@ class Translator(QObject):
         return results
 
     @staticmethod
+    def _split_numbered(response: str, marker: str) -> Dict[int, str]:
+        """Split a response on [N] markers into {N: text}."""
+        # re.split with a group returns: [before, group1, after1, group2, after2, ...]
+        parts = re.split(marker, response, flags=re.MULTILINE)
+        return {
+            int(parts[i]): parts[i + 1].strip()
+            for i in range(1, len(parts) - 1, 2)
+        }
+
+    @staticmethod
     def _parse_batch_response(response: str, expected_count: int) -> List[str]:
         """Parse a numbered batch response like '[1] text\\n[2] text' into a list of strings."""
-        # Split on [N] markers — re.split with a group returns: [before, group1, after1, group2, after2, ...]
-        parts = re.split(r'\[(\d+)\]\s*', response)
+        expected = range(1, expected_count + 1)
 
-        translations = {}
-        for i in range(1, len(parts) - 1, 2):
-            num = int(parts[i])
-            text = parts[i + 1].strip()
-            translations[num] = text
+        # Split only on markers that start a line, so a reference like "[2]"
+        # inside a translation stays part of its text
+        translations = Translator._split_numbered(response, r'^[ \t]*\[(\d+)\]')
 
-        return [
-            translations.get(i, "")
-            for i in range(1, expected_count + 1)
-        ]
+        if not all(i in translations for i in expected):
+            # The reply did not put each entry on its own line (several on one
+            # line, bullets, numbering), so split on every marker instead
+            translations = Translator._split_numbered(response, r'\[(\d+)\]')
+
+        return [translations.get(i, "") for i in expected]
 
     def start(self):
         logging.debug("Starting translation queue")

@@ -196,7 +196,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
     def _ts_to_ms(self, ts: str) -> int:
         parts = ts.split(":")
         h, m, s = int(parts[0]), int(parts[1]), float(parts[2])
-        return int((h * 3600 + m * 60 + s) * 1000)
+        return round((h * 3600 + m * 60 + s) * 1000)
 
     def _find_db_segments(self, file_path: str, context: PluginContext):
         service = context.transcription_service

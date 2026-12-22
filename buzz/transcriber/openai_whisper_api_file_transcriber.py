@@ -18,6 +18,7 @@ from buzz.transcriber.transcriber import FileTranscriptionTask, Segment, Task
 
 
 def append_segment(result, txt: bytes, start: int, end: int):
+    """Append a segment, with start and end in ms."""
     if txt == b'':
         return True
 
@@ -26,8 +27,8 @@ def append_segment(result, txt: bytes, start: int, end: int):
     try:
         result.append(
             Segment(
-                start=start * 10,  # centisecond to ms
-                end=end * 10,  # centisecond to ms
+                start=start,
+                end=end,
                 text=txt.decode("utf-8"),
             )
         )
@@ -245,10 +246,13 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             result_segments = []
             if self.word_level_timings:
 
-                # Detect response from whisper.cpp API
+                # Detect response from whisper.cpp API. OpenAI segments have
+                # the same tokens, avg_logprob and no_speech_prob, but only
+                # whisper.cpp puts the words inside each segment.
                 first_segment = segments[0] if segments else None
                 is_whisper_cpp = (first_segment and hasattr(first_segment, "tokens")
-                                  and hasattr(first_segment, "avg_logprob") and hasattr(first_segment, "no_speech_prob"))
+                                  and hasattr(first_segment, "avg_logprob") and hasattr(first_segment, "no_speech_prob")
+                                  and getattr(first_segment, "words", None) is not None)
 
                 if is_whisper_cpp:
                     txt_buffer = b''
@@ -259,8 +263,9 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                         for word in self.get_value(segment, "words"):
 
                             txt = self.get_value(word, "word").encode("utf-8")
-                            start = self.get_value(word, "start")
-                            end = self.get_value(word, "end")
+                            # whisper.cpp server gives word times in seconds
+                            start = round(self.get_value(word, "start") * 1000 + offset_ms)
+                            end = round(self.get_value(word, "end") * 1000 + offset_ms)
 
                             if txt.startswith(b' ') and append_segment(result_segments, txt_buffer, txt_start, txt_end):
                                 txt_buffer = txt
@@ -284,19 +289,32 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
 
                 else:
                     for segment in segments:
-                        for word in self.get_value(segment, "words"):
+                        words = self.get_value(segment, "words")
+                        if words is None:
+                            # No word timings in the response (e.g. gpt-4o
+                            # models), so keep the segment text
                             result_segments.append(
                                 Segment(
-                                    int(self.get_value(word, "start") * 1000 + offset_ms),
-                                    int(self.get_value(word, "end") * 1000 + offset_ms),
+                                    round(self.get_value(segment, "start", 0) * 1000 + offset_ms),
+                                    round(self.get_value(segment, "end", 0) * 1000 + offset_ms),
+                                    self.get_value(segment, "text", ""),
+                                )
+                            )
+                            continue
+
+                        for word in words:
+                            result_segments.append(
+                                Segment(
+                                    round(self.get_value(word, "start") * 1000 + offset_ms),
+                                    round(self.get_value(word, "end") * 1000 + offset_ms),
                                     self.get_value(word, "word"),
                                 )
                             )
             else:
                 result_segments = [
                     Segment(
-                        int(self.get_value(segment, "start", 0) * 1000 + offset_ms),
-                        int(self.get_value(segment, "end", 0) * 1000 + offset_ms),
+                        round(self.get_value(segment, "start", 0) * 1000 + offset_ms),
+                        round(self.get_value(segment, "end", 0) * 1000 + offset_ms),
                         self.get_value(segment, "text", ""),
                     )
                     for segment in segments
