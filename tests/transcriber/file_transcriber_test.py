@@ -563,7 +563,7 @@ def make_exporting_transcriber(monkeypatch, output_directory: Path):
         FileTranscriptionTask(
             transcription_options=TranscriptionOptions(),
             file_transcription_options=FileTranscriptionOptions(
-                output_formats={OutputFormat.SRT, OutputFormat.TXT}
+                output_formats=[OutputFormat.SRT, OutputFormat.TXT]
             ),
             model_path="",
             file_path=test_audio_path,
@@ -592,7 +592,7 @@ def test_failed_export_keeps_transcription_and_other_formats(
     completed.assert_called_once_with([Segment(0, 1000, "transcript")])
     transcript = (tmp_path / "whisper-french.txt").read_text(encoding="utf-8")
     assert transcript.strip() == "transcript"
-    assert "whisper-french.srt" in caplog.text
+    assert "Failed to export transcription" in caplog.text
 
 
 def test_export_creates_missing_output_directory(tmp_path, monkeypatch):
