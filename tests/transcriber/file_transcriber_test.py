@@ -552,3 +552,57 @@ def test_folder_watch_delete_removes_source_file(tmp_path):
         assert not player.ready
     finally:
         player.close()
+
+
+def make_exporting_transcriber(monkeypatch, output_directory: Path):
+    monkeypatch.setattr(
+        "buzz.transcriber.transcriber.Settings.get_default_export_file_template",
+        lambda _settings: "{{ input_file_name }}",
+    )
+    transcriber = ConcreteFileTranscriber(
+        FileTranscriptionTask(
+            transcription_options=TranscriptionOptions(),
+            file_transcription_options=FileTranscriptionOptions(
+                output_formats={OutputFormat.SRT, OutputFormat.TXT}
+            ),
+            model_path="",
+            file_path=test_audio_path,
+            output_directory=str(output_directory),
+        )
+    )
+    monkeypatch.setattr(
+        transcriber, "transcribe", lambda: [Segment(0, 1000, "transcript")]
+    )
+    return transcriber
+
+
+def test_failed_export_keeps_transcription_and_other_formats(
+    tmp_path, monkeypatch, caplog
+):
+    """run() is a slot, so PyQt aborts the app on an exception that leaves it,
+    and the finished transcription is lost."""
+    transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+    completed = Mock()
+    transcriber.completed.connect(completed)
+    # A folder with the name of the SRT file, so that file can't be written
+    (tmp_path / "whisper-french.srt").mkdir()
+
+    transcriber.run()
+
+    completed.assert_called_once_with([Segment(0, 1000, "transcript")])
+    transcript = (tmp_path / "whisper-french.txt").read_text(encoding="utf-8")
+    assert transcript.strip() == "transcript"
+    assert "whisper-french.srt" in caplog.text
+
+
+def test_export_creates_missing_output_directory(tmp_path, monkeypatch):
+    """As in ``buzz add --srt --output-directory ./subtitles``, before the
+    folder exists."""
+    output_directory = tmp_path / "subtitles"
+
+    make_exporting_transcriber(monkeypatch, output_directory).run()
+
+    assert sorted(os.listdir(output_directory)) == [
+        "whisper-french.srt",
+        "whisper-french.txt",
+    ]

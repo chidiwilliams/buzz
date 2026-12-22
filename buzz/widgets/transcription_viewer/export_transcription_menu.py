@@ -105,12 +105,20 @@ class ExportTranscriptionMenu(QMenu):
             return
         output_file_path = resolve_document_portal_path(output_file_path)
 
-        write_output(
-            path=output_file_path,
-            segments=segments,
-            output_format=output_format,
-            segment_key=segment_key
-        )
+        try:
+            write_output(
+                path=output_file_path,
+                segments=segments,
+                output_format=output_format,
+                segment_key=segment_key
+            )
+        except Exception as exc:
+            logging.exception("Failed to export transcription")
+            QMessageBox.critical(
+                self,
+                _("Export Failed"),
+                str(exc),
+            )
 
     def _refresh_speaker_docx_action(self):
         segments = self.transcription_service.get_transcription_segments(
