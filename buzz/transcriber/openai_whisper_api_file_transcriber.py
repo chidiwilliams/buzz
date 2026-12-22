@@ -286,6 +286,7 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
 
                         # Append the last segment
                         append_segment(result_segments, txt_buffer, txt_start, txt_end)
+                        txt_buffer = b''
 
                 else:
                     for segment in segments:
