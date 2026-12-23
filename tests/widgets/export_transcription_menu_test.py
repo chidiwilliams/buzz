@@ -108,6 +108,34 @@ class TestExportTranscriptionMenu:
             "Nyomi: Bien"
         )
 
+    def test_should_show_error_when_export_cannot_be_written(
+        self,
+        tmp_path: pathlib.Path,
+        qtbot: QtBot,
+        transcription,
+        transcription_service,
+        mocker,
+    ):
+        output_file_path = tmp_path / "missing folder" / "transcrição.srt"
+        mocker.patch(
+            "PyQt6.QtWidgets.QFileDialog.getSaveFileName",
+            return_value=(str(output_file_path), ""),
+        )
+        critical = mocker.patch("PyQt6.QtWidgets.QMessageBox.critical")
+        translation_signal = TranslationSignal()
+        widget = ExportTranscriptionMenu(
+            transcription,
+            transcription_service,
+            False,
+            translation_signal.translation,
+        )
+        qtbot.add_widget(widget)
+
+        widget.actions()[1].trigger()
+
+        critical.assert_called_once()
+        assert "transcrição.srt" in critical.call_args.args[2]
+
     def test_should_export_colored_speaker_docx_with_optional_timestamps(
         self,
         tmp_path: pathlib.Path,

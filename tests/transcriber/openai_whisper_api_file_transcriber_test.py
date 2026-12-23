@@ -1,4 +1,5 @@
 import os
+import subprocess
 from unittest.mock import patch, Mock
 
 import pytest
@@ -356,3 +357,105 @@ class TestOpenAIWhisperAPITimestamps:
             (60200, 61380, " Hello"),
             (61380, 62580, " world"),
         ]
+
+
+class TestOpenAIWhisperAPITemporaryFiles:
+    @staticmethod
+    def transcribe(tmp_path, created, converted_size, create_side_effect):
+        file_path = str(tmp_path / "audio.wav")
+        open(file_path, "wb").close()
+        task = FileTranscriptionTask(
+            file_path=file_path,
+            transcription_options=TranscriptionOptions(openai_access_token="key"),
+            file_transcription_options=FileTranscriptionOptions(file_paths=[file_path]),
+            model_path="",
+        )
+
+        def fake_run(cmd, *args, **kwargs):
+            if cmd[0] == "ffprobe":
+                return subprocess.CompletedProcess(cmd, 0, stdout=b"60.0", stderr=b"")
+            # ffmpeg writes the converted file or a chunk, the last argument
+            created.append(cmd[-1])
+            with open(cmd[-1], "wb") as f:
+                f.truncate(converted_size if file_path in cmd else 1024)
+            return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
+
+        with patch(
+            "buzz.transcriber.openai_whisper_api_file_transcriber.subprocess.run",
+            side_effect=fake_run,
+        ), patch(
+            "buzz.transcriber.openai_whisper_api_file_transcriber.OpenAI"
+        ) as mock_openai:
+            mock_openai.return_value.audio.transcriptions.create.side_effect = create_side_effect
+            transcriber = OpenAIWhisperAPIFileTranscriber(task=task)
+            return transcriber.transcribe()
+
+    def test_removes_converted_mp3(self, tmp_path, metadata_dir):
+        response = Transcription(
+            text="Hello",
+            segments=[{"start": 0, "end": 1.5, "text": "Hello"}],
+        )
+        created = []
+
+        segments = self.transcribe(tmp_path, created, 1024, [response])
+
+        assert [segment.text for segment in segments] == ["Hello"]
+        assert len(created) == 1
+        assert not os.path.exists(created[0])
+
+    def test_removes_converted_mp3_and_chunk_when_request_fails(self, tmp_path):
+        created = []
+
+        # Over 25 MB, so the converted file is sent in two chunks
+        with pytest.raises(Exception, match="request failed"):
+            self.transcribe(
+                tmp_path, created, 26 * 1024 * 1024, Exception("request failed")
+            )
+
+        assert len(created) == 2
+        assert not any(os.path.exists(path) for path in created)
+
+    def test_removes_partial_chunk_when_cutting_it_fails(self, tmp_path):
+        created = []
+
+        def fake_run(cmd, *args, **kwargs):
+            if cmd[0] == "ffprobe":
+                return subprocess.CompletedProcess(cmd, 0, stdout=b"60.0", stderr=b"")
+            created.append(cmd[-1])
+            with open(cmd[-1], "wb") as f:
+                f.truncate(26 * 1024 * 1024)
+            if "-to" in cmd:
+                raise subprocess.CalledProcessError(1, cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
+
+        transcriber = self.create_transcriber(tmp_path)
+        with patch(
+            "buzz.transcriber.openai_whisper_api_file_transcriber.subprocess.run",
+            side_effect=fake_run,
+        ), pytest.raises(subprocess.CalledProcessError):
+            transcriber.transcribe()
+
+        assert len(created) == 2
+        assert not any(os.path.exists(path) for path in created)
+
+    def test_remove_temporary_files_after_terminated_thread(self, tmp_path):
+        transcriber = self.create_transcriber(tmp_path)
+        paths = [transcriber._temporary_mp3_path() for _ in range(2)]
+        # The second file was never written
+        open(paths[0], "wb").close()
+
+        transcriber.remove_temporary_files()
+
+        assert not any(os.path.exists(path) for path in paths)
+
+    @staticmethod
+    def create_transcriber(tmp_path):
+        file_path = str(tmp_path / "audio.wav")
+        open(file_path, "wb").close()
+        task = FileTranscriptionTask(
+            file_path=file_path,
+            transcription_options=TranscriptionOptions(openai_access_token="key"),
+            file_transcription_options=FileTranscriptionOptions(file_paths=[file_path]),
+            model_path="",
+        )
+        return OpenAIWhisperAPIFileTranscriber(task=task)
