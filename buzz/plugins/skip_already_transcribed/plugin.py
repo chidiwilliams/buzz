@@ -176,15 +176,14 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
     def _parse_vtt(self, text: str) -> List:
         from buzz.transcriber.transcriber import Segment
 
+        timestamp = r"(\d+:\d+:\d+\.\d+|[0-5]\d:[0-5]\d\.\d{3})"
         segments = []
         blocks = re.split(r"\n\n+", text.strip())
         for block in blocks:
             lines = block.strip().splitlines()
             if len(lines) < 2:
                 continue
-            m = re.match(
-                r"(\d+:\d+:\d+\.\d+) --> (\d+:\d+:\d+\.\d+)", lines[0]
-            )
+            m = re.match(rf"{timestamp} --> {timestamp}", lines[0])
             if not m:
                 continue
             start = self._ts_to_ms(m.group(1))
@@ -195,6 +194,8 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
 
     def _ts_to_ms(self, ts: str) -> int:
         parts = ts.split(":")
+        if len(parts) == 2:
+            parts.insert(0, "0")
         h, m, s = int(parts[0]), int(parts[1]), float(parts[2])
         return round((h * 3600 + m * 60 + s) * 1000)
 
