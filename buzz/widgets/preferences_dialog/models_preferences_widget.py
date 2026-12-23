@@ -14,6 +14,8 @@ from PyQt6.QtWidgets import (
     QLayout,
     QToolButton,
     QFileDialog,
+    QInputDialog,
+    QLineEdit,
 )
 
 from buzz.locale import _
@@ -29,7 +31,11 @@ from buzz.model_loader import (
 from buzz.settings.settings import Settings
 from buzz.settings.whisper_cpp_custom_models import (
     get_custom_models,
+    get_custom_model,
     add_custom_model,
+    rename_custom_model,
+    custom_model_name_exists,
+    is_registered_model_file,
 )
 from buzz.widgets.model_download_progress_dialog import ModelDownloadProgressDialog
 from buzz.widgets.model_type_combo_box import ModelTypeComboBox
@@ -182,6 +188,11 @@ class ModelsPreferencesWidget(QWidget):
         buttons_layout.addWidget(self.show_file_location_button)
         buttons_layout.addStretch(1)
 
+        self.rename_button = QPushButton(_("Rename"))
+        self.rename_button.setObjectName("RenameButton")
+        self.rename_button.clicked.connect(self.on_rename_button_clicked)
+        buttons_layout.addWidget(self.rename_button)
+
         self.delete_button = QPushButton(_("Delete"))
         self.delete_button.setObjectName("DeleteButton")
         self.delete_button.clicked.connect(self.on_delete_button_clicked)
@@ -212,6 +223,13 @@ class ModelsPreferencesWidget(QWidget):
         self.download_button.setEnabled(not is_custom)
         self.delete_button.setVisible(self.model.is_deletable())
         self.show_file_location_button.setVisible(self.model.is_deletable())
+
+        # Rename is only for a selected Whisper.cpp custom model.
+        self.rename_button.setVisible(
+            self.model.model_type == ModelType.WHISPER_CPP
+            and is_custom
+            and self.model.custom_model_id is not None
+        )
 
         # reset model list
         self.model_list_widget.clear()
@@ -336,7 +354,7 @@ class ModelsPreferencesWidget(QWidget):
 
     def on_browse_local_model_button_clicked(self):
         name = self.custom_model_name_input.text().strip()
-        if not name:
+        if not name or self._custom_model_name_taken(name):
             return
 
         file_path, _filter = QFileDialog.getOpenFileName(
@@ -349,6 +367,14 @@ class ModelsPreferencesWidget(QWidget):
             return
         file_path = resolve_document_portal_path(file_path)
 
+        if is_registered_model_file(model_root_dir, file_path):
+            QMessageBox.warning(
+                self,
+                _("Error"),
+                _("This model file is already added. Rename the existing model instead."),
+            )
+            return
+
         add_custom_model(name=name, path=file_path)
         self.custom_model_name_input.clear()
         self.custom_model_link_input.clear()
@@ -357,7 +383,7 @@ class ModelsPreferencesWidget(QWidget):
     def on_add_custom_model_button_clicked(self):
         name = self.custom_model_name_input.text().strip()
         url = self.custom_model_link_input.text().strip()
-        if not name or not url:
+        if not name or not url or self._custom_model_name_taken(name):
             return
 
         model_id = str(uuid.uuid4())
@@ -423,6 +449,42 @@ class ModelsPreferencesWidget(QWidget):
             if self.model.whisper_model_size == WhisperModelSize.CUSTOM:
                 self.model.custom_model_id = None
             self.reset()
+
+    def _custom_model_name_taken(self, name: str, exclude_id: Optional[str] = None) -> bool:
+        if custom_model_name_exists(model_root_dir, name, exclude_id=exclude_id):
+            QMessageBox.warning(
+                self,
+                _("Error"),
+                _("A custom model with this name already exists. Choose a different name."),
+            )
+            return True
+        return False
+
+    def on_rename_button_clicked(self):
+        custom_model_id = self.model.custom_model_id
+        if custom_model_id is None:
+            return
+
+        current = get_custom_model(model_root_dir, custom_model_id)
+        current_name = current.name if current is not None else ""
+
+        new_name, ok = QInputDialog.getText(
+            self,
+            _("Rename Model"),
+            _("Model name:"),
+            QLineEdit.EchoMode.Normal,
+            current_name,
+        )
+        if not ok:
+            return
+        new_name = new_name.strip()
+        if not new_name or new_name == current_name:
+            return
+        if self._custom_model_name_taken(new_name, exclude_id=custom_model_id):
+            return
+
+        rename_custom_model(model_root_dir, custom_model_id, new_name)
+        self.reset()
 
     def on_show_file_location_button_clicked(self):
         self.model.open_file_location()

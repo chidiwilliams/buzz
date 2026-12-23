@@ -14,10 +14,12 @@ from buzz.settings.whisper_cpp_custom_models import (
     LEGACY_CUSTOM_MODEL_FILENAME,
     LEGACY_CUSTOM_MODEL_ID,
     add_custom_model,
+    custom_model_name_exists,
     get_custom_model,
     get_custom_models,
     is_registered_model_file,
     remove_custom_model,
+    rename_custom_model,
 )
 
 
@@ -76,6 +78,45 @@ class TestRegistry:
         add_custom_model(name="Local", path=str(isolated_registry / "local.bin"))
         assert is_registered_model_file(str(isolated_registry), str(isolated_registry / "local.bin"))
         assert not is_registered_model_file(str(isolated_registry), str(isolated_registry / "other.bin"))
+
+
+class TestRenameAndDuplicates:
+    def test_rename_changes_name_in_place(self, isolated_registry):
+        model = add_custom_model(name="bad name", path=r"C:\models\turbo.bin")
+
+        renamed = rename_custom_model(str(isolated_registry), model.id, "Hebrew Turbo")
+
+        assert renamed is not None
+        assert renamed.id == model.id
+        assert renamed.path == r"C:\models\turbo.bin"
+        models = get_custom_models(str(isolated_registry))
+        assert [(m.id, m.name) for m in models] == [(model.id, "Hebrew Turbo")]
+
+    def test_rename_unknown_id_returns_none(self, isolated_registry):
+        assert rename_custom_model(str(isolated_registry), "nope", "X") is None
+
+    def test_rename_legacy_model_materialises_it(self, isolated_registry):
+        legacy_path = _write_model_file(
+            os.path.join(str(isolated_registry), LEGACY_CUSTOM_MODEL_FILENAME)
+        )
+        renamed = rename_custom_model(
+            str(isolated_registry), LEGACY_CUSTOM_MODEL_ID, "My Model"
+        )
+        assert renamed is not None
+        assert renamed.path == legacy_path
+        models = get_custom_models(str(isolated_registry))
+        assert len(models) == 1
+        assert models[0].id == LEGACY_CUSTOM_MODEL_ID
+        assert models[0].name == "My Model"
+
+    def test_custom_model_name_exists_is_case_insensitive(self, isolated_registry):
+        model = add_custom_model(name="Hebrew Turbo", path=r"C:\models\turbo.bin")
+        assert custom_model_name_exists(str(isolated_registry), "hebrew turbo")
+        assert not custom_model_name_exists(str(isolated_registry), "Other")
+        # The model itself is not counted when excluded (used when renaming).
+        assert not custom_model_name_exists(
+            str(isolated_registry), "Hebrew Turbo", exclude_id=model.id
+        )
 
 
 class TestLegacyCompatibility:
