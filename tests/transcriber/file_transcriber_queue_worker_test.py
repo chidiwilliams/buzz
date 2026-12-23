@@ -74,6 +74,7 @@ class TestFileTranscriberQueueWorker:
         simple_worker.cancel_task(task.uid)
 
         simple_worker.current.transcriber_thread.terminate.assert_called_once_with()
+        simple_worker.current.transcriber.remove_temporary_files.assert_called_once_with()
         assert simple_worker.is_running is False
         assert busy_spy.call_args_list == [
             unittest.mock.call(True),
