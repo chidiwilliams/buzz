@@ -457,6 +457,43 @@ def test_folder_watch_keeps_file_when_output_is_input_directory(tmp_path):
         player.close()
 
 
+def test_folder_watch_creates_output_directory_before_move(tmp_path):
+    """The drive of the output directory may be connected after the file was found."""
+    input_directory = tmp_path / "input"
+    output_directory = tmp_path / "output" / "subfolder"
+    input_directory.mkdir()
+
+    transcriber = make_folder_watch_transcriber(input_directory, output_directory)
+    source_path = transcriber.transcription_task.file_path
+
+    transcriber.run()
+
+    assert not os.path.exists(source_path)
+    assert (output_directory / "audio.mp3").is_file()
+
+
+def test_folder_watch_keeps_source_file_when_output_directory_cannot_be_created(
+    tmp_path,
+):
+    """Without an output directory there is no exported transcript, so the
+    source file must not be deleted."""
+    input_directory = tmp_path / "input"
+    input_directory.mkdir()
+    drive = tmp_path / "drive"
+    drive.touch()
+
+    transcriber = make_folder_watch_transcriber(
+        input_directory, drive / "output", delete_source_file=True
+    )
+    completed = Mock()
+    transcriber.completed.connect(completed)
+
+    transcriber.run()
+
+    completed.assert_called_once_with([])
+    assert os.path.isfile(transcriber.transcription_task.file_path)
+
+
 @pytest.mark.parametrize(
     "taken_names,expected_name",
     [

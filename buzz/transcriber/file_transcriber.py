@@ -263,6 +263,10 @@ class FileTranscriber(QObject):
         if not source_path or not os.path.exists(source_path):
             return
 
+        # If this fails the transcript can't be written either, so keep the source file.
+        if self.transcription_task.output_directory:
+            os.makedirs(self.transcription_task.output_directory, exist_ok=True)
+
         if self.transcription_task.delete_source_file:
             os.remove(source_path)
             return
