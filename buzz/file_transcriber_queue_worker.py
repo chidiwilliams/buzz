@@ -781,6 +781,8 @@ class FileTranscriberQueueWorker(QObject):
                     logging.warning("Transcriber thread did not terminate gracefully")
                     transcriber_thread.terminate()
                     transcriber_thread.wait()
+                    if transcriber is not None:
+                        transcriber.remove_temporary_files()
                     self._on_task_finished(task, activity_token)
 
     @staticmethod
