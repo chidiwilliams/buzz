@@ -37,7 +37,7 @@ from buzz.widgets.preferences_dialog.models.file_transcription_preferences impor
 SENTENCE_END = re.compile(r'.*[.!?。！？]')
 
 # Languages that don't use spaces between words
-NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
+NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
 
 class TranscriptionWorker(QObject):
     finished = pyqtSignal(list)

@@ -32,7 +32,7 @@ _ = plugin_gettext(__file__)
 SENTENCE_END = re.compile(r".*[.!?。！？]")
 
 # Languages that don't use spaces between words.
-NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
+NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
 
 DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/,/, "
 
