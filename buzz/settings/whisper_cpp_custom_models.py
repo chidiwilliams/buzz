@@ -152,6 +152,51 @@ def remove_custom_model(model_id: str) -> None:
     _save_stored(models)
 
 
+def rename_custom_model(
+    model_root_dir: str, model_id: str, new_name: str
+) -> Optional[CustomWhisperCppModel]:
+    """Change a model's name in place, keeping its id, file and source URL.
+
+    Works for the legacy single model too: it is materialised into the stored
+    registry under its stable id so the new name persists.
+    """
+    model = get_custom_model(model_root_dir, model_id)
+    if model is None:
+        return None
+    return add_custom_model(
+        name=new_name,
+        path=model.path,
+        source_url=model.source_url,
+        model_id=model.id,
+    )
+
+
+def custom_model_name_exists(
+    model_root_dir: str, name: str, exclude_id: Optional[str] = None
+) -> bool:
+    """Whether another custom model already uses ``name`` (case-insensitive)."""
+    target = name.strip().casefold()
+    if not target:
+        return False
+    for model in get_custom_models(model_root_dir):
+        if model.id == exclude_id:
+            continue
+        if model.name.strip().casefold() == target:
+            return True
+    return False
+
+
+def is_registered_model_file(model_root_dir: str, path: str) -> bool:
+    """Whether ``path`` is already registered by one of the custom models."""
+    if not path:
+        return False
+    normalized = os.path.normcase(os.path.abspath(path))
+    for model in get_custom_models(model_root_dir):
+        if model.path and os.path.normcase(os.path.abspath(model.path)) == normalized:
+            return True
+    return False
+
+
 def is_registered_model_file(model_root_dir: str, path: str) -> bool:
     """Whether ``path`` is already registered by one of the custom models."""
     if not path:
