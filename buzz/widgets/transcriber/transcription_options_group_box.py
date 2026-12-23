@@ -328,6 +328,16 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             )
         elif model_type == ModelType.WHISPER_CPP:
             for model in get_custom_models(model_root_dir):
+                # Only offer custom models whose file is actually present, so
+                # entries left behind by a deleted or failed model don't linger
+                # in the transcription selector.
+                probe = TranscriptionModel(
+                    model_type=ModelType.WHISPER_CPP,
+                    whisper_model_size=WhisperModelSize.CUSTOM,
+                    custom_model_id=model.id,
+                )
+                if probe.get_local_model_path() is None:
+                    continue
                 combo.addItem(
                     model.name or _("Custom"), (WhisperModelSize.CUSTOM, model.id)
                 )
