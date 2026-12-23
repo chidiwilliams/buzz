@@ -29,7 +29,7 @@ Relevant tools:
 
 - Mac OS - [BlackHole](https://github.com/ExistentialAudio/BlackHole).
 - Windows - [VB CABLE](https://vb-audio.com/Cable/)
-- Linux - [PulseAudio Volume Control](https://wiki.ubuntu.com/record_system_sound)
+- Linux - [PulseAudio monitor source](https://wiki.freedesktop.org/Software/PulseAudio/Documentation/User/Modules/#module-null-sink)
 
 ### 4. What model should I use?
 
