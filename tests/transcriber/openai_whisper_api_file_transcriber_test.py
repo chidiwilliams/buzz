@@ -248,6 +248,49 @@ class TestOpenAIWhisperAPIWordLevelTimings:
 
         assert [s.text for s in segments] == [" Hello", " world"]
 
+    def test_whisper_cpp_last_word_of_segment_is_not_repeated(self, tmp_path):
+        # The last word of a segment is appended when the segment ends, the
+        # first word of the next segment must not append it again
+        response = TranscriptionVerbose.construct(
+            task="transcribe",
+            language="english",
+            duration=5.0,
+            text=" Hello world How are you",
+            segments=[
+                {
+                    "id": 0, "text": " Hello world", "start": 0.0, "end": 2.58,
+                    "tokens": [2425, 1002], "avg_logprob": -0.3,
+                    "compression_ratio": None, "no_speech_prob": 0.01,
+                    "seek": None, "temperature": 0.0,
+                    "words": [
+                        {"word": " Hello", "start": 0.2, "end": 1.38, "probability": 0.9},
+                        {"word": " world", "start": 1.38, "end": 2.58, "probability": 0.9},
+                    ],
+                },
+                {
+                    "id": 1, "text": " How are you", "start": 2.58, "end": 4.6,
+                    "tokens": [1012, 366, 291], "avg_logprob": -0.3,
+                    "compression_ratio": None, "no_speech_prob": 0.01,
+                    "seek": None, "temperature": 0.0,
+                    "words": [
+                        {"word": " How", "start": 2.8, "end": 3.2, "probability": 0.9},
+                        {"word": " are", "start": 3.2, "end": 3.6, "probability": 0.9},
+                        {"word": " you", "start": 3.6, "end": 4.6, "probability": 0.9},
+                    ],
+                },
+            ],
+        )
+
+        segments = self.get_segments(tmp_path, response)
+
+        assert [(s.start, s.end, s.text) for s in segments] == [
+            (200, 1380, " Hello"),
+            (1380, 2580, " world"),
+            (2800, 3200, " How"),
+            (3200, 3600, " are"),
+            (3600, 4600, " you"),
+        ]
+
 
 class TestOpenAIWhisperAPITimestamps:
     def test_rounds_segment_times_to_nearest_millisecond(self, tmp_path):

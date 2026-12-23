@@ -41,13 +41,16 @@ def group_speaker_segments(
 
         if groups and groups[-1].speaker == speaker:
             if text:
-                separator = (
-                    "\n"
-                    if segment.start_time - groups[-1].end_time
-                    >= paragraph_split_time
-                    else " "
-                )
-                groups[-1].text += separator + text
+                if groups[-1].text:
+                    separator = (
+                        "\n"
+                        if segment.start_time - groups[-1].end_time
+                        >= paragraph_split_time
+                        else " "
+                    )
+                    groups[-1].text += separator + text
+                else:
+                    groups[-1].text = text
             groups[-1].end_time = segment.end_time
         else:
             groups.append(
