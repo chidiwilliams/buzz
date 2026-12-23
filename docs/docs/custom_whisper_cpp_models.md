@@ -28,11 +28,20 @@ Each custom model appears by its name in the model list in **Preferences → Mod
 in the model selector on the main transcription screen. Select the one you want to use;
 switch to another at any time.
 
+Each custom model must have a unique name. To change a name, use **Rename** rather than
+adding the model again.
+
+## Renaming a model
+
+Select a custom model in **Preferences → Models** and click **Rename**. The new name is
+used everywhere the model appears, including the transcription model selector.
+
 ## Deleting a model
 
-Deleting a custom model removes it from the list. If Buzz downloaded the model file, that
-file is also deleted. If you added a model that was already on your computer, only the
-list entry is removed — your original file is left untouched.
+Deleting a custom model removes it from the list, including the transcription model
+selector. If Buzz downloaded the model file, that file is also deleted. If you added a
+model that was already on your computer, only the list entry is removed — your original
+file is left untouched.
 
 ## Upgrading from earlier versions
 
