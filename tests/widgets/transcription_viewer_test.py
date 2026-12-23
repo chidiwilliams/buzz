@@ -483,6 +483,39 @@ class TestTranscriptionViewerWidget:
         assert emitted_segments[0].start == 40
         assert emitted_segments[0].end == 2000
 
+    def test_transcription_worker_joins_cantonese_words_without_spaces(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao, transcription_service
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="yue",
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        # Word-level timings give one segment per character for Cantonese
+        transcription_segment_dao.insert(TranscriptionSegment(0, 100, "今", "", str(id)))
+        transcription_segment_dao.insert(TranscriptionSegment(100, 200, "日", "", str(id)))
+        transcription_segment_dao.insert(TranscriptionSegment(200, 300, "好。", "", str(id)))
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        transcript = worker.get_transcript(None)
+
+        segment = transcript["segments"][0]
+        assert segment["text"] == "今日好。"
+        assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
+
     # TODO - Fix this test on Windows, should work.
     #  Possibly the `on_loop_toggle_changed` gets triggered on setChecked
     @pytest.mark.skipif(sys.platform.startswith("win"), reason="Skipping on Windows")

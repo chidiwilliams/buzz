@@ -514,6 +514,64 @@ def test_transcript_resizer_keeps_millisecond_timestamps(tmp_path, monkeypatch):
     assert captured["segs"][0].end == 4020
 
 
+def test_transcript_resizer_joins_cantonese_words_without_spaces(tmp_path, monkeypatch):
+    import logging
+    import sys
+    import types
+
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.plugins.base import PluginContext
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+
+    class _DBSeg:
+        def __init__(self, text, start, end):
+            self.text = text
+            self.start_time = start
+            self.end_time = end
+
+    class _Service:
+        def get_transcription_segments(self, transcription_id):
+            # Word-level timings give one segment per character for Cantonese
+            return [_DBSeg("今", 0, 100), _DBSeg("日", 100, 200), _DBSeg("好。", 200, 300)]
+
+        def replace_transcription_segments(self, tid, segs):
+            pass
+
+    class _Options:
+        word_level_timings = True
+        language = "yue"
+
+    class _Task:
+        transcription_options = _Options()
+        file_path = str(audio)
+        original_file_path = str(audio)
+
+    import buzz.whisper_audio as wa
+    monkeypatch.setattr(wa, "load_audio", lambda path: b"audio")
+
+    transcripts = []
+
+    def transcribe_any(func, **kw):
+        transcripts.append(func(kw.get("audio")))
+        return types.SimpleNamespace(segments=[])
+
+    monkeypatch.setitem(
+        sys.modules, "stable_whisper", types.SimpleNamespace(transcribe_any=transcribe_any)
+    )
+
+    ctx = PluginContext(
+        config={}, transcription_service=_Service(), settings=None,
+        logger=logging.getLogger("test"),
+    )
+    resizer.TranscriptResizerPlugin().on_complete("tid", _Task(), [], ctx)
+
+    segment = transcripts[0]["segments"][0]
+    assert segment["text"] == "今日好。"
+    assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
+
+
 def test_export_docx_loads():
     from buzz.plugins.loader import load_plugin_from_dir
 
