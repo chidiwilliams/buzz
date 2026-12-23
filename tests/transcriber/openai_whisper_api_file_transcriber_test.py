@@ -414,3 +414,48 @@ class TestOpenAIWhisperAPITemporaryFiles:
 
         assert len(created) == 2
         assert not any(os.path.exists(path) for path in created)
+
+    def test_removes_partial_chunk_when_cutting_it_fails(self, tmp_path):
+        created = []
+
+        def fake_run(cmd, *args, **kwargs):
+            if cmd[0] == "ffprobe":
+                return subprocess.CompletedProcess(cmd, 0, stdout=b"60.0", stderr=b"")
+            created.append(cmd[-1])
+            with open(cmd[-1], "wb") as f:
+                f.truncate(26 * 1024 * 1024)
+            if "-to" in cmd:
+                raise subprocess.CalledProcessError(1, cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
+
+        transcriber = self.create_transcriber(tmp_path)
+        with patch(
+            "buzz.transcriber.openai_whisper_api_file_transcriber.subprocess.run",
+            side_effect=fake_run,
+        ), pytest.raises(subprocess.CalledProcessError):
+            transcriber.transcribe()
+
+        assert len(created) == 2
+        assert not any(os.path.exists(path) for path in created)
+
+    def test_remove_temporary_files_after_terminated_thread(self, tmp_path):
+        transcriber = self.create_transcriber(tmp_path)
+        paths = [transcriber._temporary_mp3_path() for _ in range(2)]
+        # The second file was never written
+        open(paths[0], "wb").close()
+
+        transcriber.remove_temporary_files()
+
+        assert not any(os.path.exists(path) for path in paths)
+
+    @staticmethod
+    def create_transcriber(tmp_path):
+        file_path = str(tmp_path / "audio.wav")
+        open(file_path, "wb").close()
+        task = FileTranscriptionTask(
+            file_path=file_path,
+            transcription_options=TranscriptionOptions(openai_access_token="key"),
+            file_transcription_options=FileTranscriptionOptions(file_paths=[file_path]),
+            model_path="",
+        )
+        return OpenAIWhisperAPIFileTranscriber(task=task)

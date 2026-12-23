@@ -311,6 +311,10 @@ class FileTranscriber(QObject):
         if process is not None and process.poll() is None:
             process.kill()
 
+    def remove_temporary_files(self):
+        """Remove files left behind when the transcriber's thread was
+        terminated, which skips its own cleanup."""
+
 
 def write_output(
     path: str,

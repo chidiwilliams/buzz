@@ -55,6 +55,7 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
         )
         self.word_level_timings = self.transcription_task.transcription_options.word_level_timings
         self.api_responses = []
+        self._temporary_files: List[str] = []
         logging.debug("Will use whisper API on %s, %s",
                       custom_openai_base_url, self.whisper_api_model)
 
@@ -77,16 +78,28 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             self.task,
         )
 
-        mp3_file = tempfile.mktemp() + ".mp3"
-        mp3_file = str(Path(mp3_file).resolve())
+        mp3_file = self._temporary_mp3_path()
 
         try:
             return self._convert_and_transcribe(mp3_file)
         finally:
-            try:
-                os.remove(mp3_file)
-            except OSError:
-                pass
+            self._remove_temporary_file(mp3_file)
+
+    def _temporary_mp3_path(self) -> str:
+        path = str(Path(tempfile.mktemp() + ".mp3").resolve())
+        self._temporary_files.append(path)
+        return path
+
+    @staticmethod
+    def _remove_temporary_file(path: str) -> None:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+    def remove_temporary_files(self):
+        for path in self._temporary_files:
+            self._remove_temporary_file(path)
 
     def _convert_and_transcribe(self, mp3_file: str) -> List[Segment]:
         cmd = [
@@ -166,44 +179,43 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             chunk_start = i * chunk_duration
             chunk_end = min((i + 1) * chunk_duration, duration_secs)
 
-            chunk_file = tempfile.mktemp() + ".mp3"
-            chunk_file = str(Path(chunk_file).resolve())
-
-            # fmt: off
-            cmd = [
-                "ffmpeg",
-                "-i", mp3_file,
-                "-ss", str(chunk_start),
-                "-to", str(chunk_end),
-                "-c", "copy",
-                chunk_file,
-            ]
-            # fmt: on
-            if sys.platform == "win32":
-                si = subprocess.STARTUPINFO()
-                si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-                si.wShowWindow = subprocess.SW_HIDE
-                subprocess.run(
-                    cmd,
-                    capture_output=True,
-                    check=True,
-                    startupinfo=si,
-                    env=app_env,
-                    creationflags=subprocess.CREATE_NO_WINDOW
-                )
-            else:
-                subprocess.run(cmd, capture_output=True, check=True)
-
-            logging.debug('Created chunk file "%s"', chunk_file)
+            chunk_file = self._temporary_mp3_path()
 
             try:
+                # fmt: off
+                cmd = [
+                    "ffmpeg",
+                    "-i", mp3_file,
+                    "-ss", str(chunk_start),
+                    "-to", str(chunk_end),
+                    "-c", "copy",
+                    chunk_file,
+                ]
+                # fmt: on
+                if sys.platform == "win32":
+                    si = subprocess.STARTUPINFO()
+                    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                    si.wShowWindow = subprocess.SW_HIDE
+                    subprocess.run(
+                        cmd,
+                        capture_output=True,
+                        check=True,
+                        startupinfo=si,
+                        env=app_env,
+                        creationflags=subprocess.CREATE_NO_WINDOW
+                    )
+                else:
+                    subprocess.run(cmd, capture_output=True, check=True)
+
+                logging.debug('Created chunk file "%s"', chunk_file)
+
                 segments.extend(
                     self.get_segments_for_file(
                         chunk_file, offset_ms=int(chunk_start * 1000)
                     )
                 )
             finally:
-                os.remove(chunk_file)
+                self._remove_temporary_file(chunk_file)
             self.progress.emit((i + 1, num_chunks))
 
         return segments
