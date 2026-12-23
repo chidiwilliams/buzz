@@ -125,9 +125,18 @@ class FileTranscriber(QObject):
                 display_name=self.transcription_task.display_name,
             )
 
-            write_output(
-                path=default_path, segments=segments, output_format=output_format
-            )
+            # Only log a failed export: the transcription is done and can still be
+            # exported from the viewer. An exception leaving this slot would make
+            # PyQt abort the app, and the transcription would be lost.
+            try:
+                if self.transcription_task.output_directory:
+                    # The folder given to the CLI may not exist yet
+                    os.makedirs(self.transcription_task.output_directory, exist_ok=True)
+                write_output(
+                    path=default_path, segments=segments, output_format=output_format
+                )
+            except Exception:
+                logging.exception("Failed to export transcription to %s", default_path)
 
     def _identify_speakers(self, segments: List[Segment]) -> List[Segment]:
         """Add automatic speaker labels before the transcription is exported."""
@@ -329,7 +338,7 @@ def write_output(
         len(segments),
     )
 
-    with open(os.fsencode(path), "w", encoding="utf-8") as file:
+    with open(path, "w", encoding="utf-8") as file:
         def segment_content(segment):
             content = getattr(segment, segment_key).strip()
             speaker = getattr(segment, "speaker", "").strip()
