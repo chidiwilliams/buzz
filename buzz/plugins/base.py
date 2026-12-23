@@ -223,6 +223,7 @@ class PluginMetadata:
     version: str = "1.0.0"
     pip_dependencies: List[str] = field(default_factory=list)
     config_fields: List[ConfigField] = field(default_factory=list)
+    icon: str = ""
 
 
 class PluginContext:

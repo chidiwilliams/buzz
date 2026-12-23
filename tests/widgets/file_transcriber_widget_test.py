@@ -6,8 +6,14 @@ from PyQt6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from buzz.model_loader import ModelType, TranscriptionModel
+from buzz.plugins import engines
+from buzz.plugins.base import PluginContext
+from buzz.plugins.loader import load_plugin_from_dir
 from buzz.transcriber.transcriber import TranscriptionOptions
 from buzz.widgets.transcriber.file_transcriber_widget import FileTranscriberWidget
+from buzz.widgets.transcriber.transcription_options_group_box import (
+    TranscriptionOptionsGroupBox,
+)
 from buzz.widgets.transcriber.speaker_identification_options_widget import (
     SpeakerIdentificationOptions,
     SpeakerIdentificationOptionsWidget,
@@ -17,6 +23,38 @@ from tests.audio import test_audio_path
 
 
 class TestFileTranscriberWidget:
+    def test_plugin_without_options_preserves_user_resized_dialog(self, qtbot: QtBot):
+        plugin = load_plugin_from_dir("buzz/plugins/fonadalabs")
+        engines.set_plugin_engines(
+            [plugin], lambda _plugin: PluginContext({}, None, None, None)
+        )
+        assert engines.get_engine("fonadalabs/kapture") is not None
+        try:
+            widget = FileTranscriberWidget(file_paths=[test_audio_path])
+            assert engines.get_engine("fonadalabs/kapture") is not None
+            qtbot.add_widget(widget)
+            widget.show()
+            group = widget.form_widget.findChild(TranscriptionOptionsGroupBox)
+            combo = group.model_type_combo_box
+            index = next(
+                (
+                    i
+                    for i in range(combo.count())
+                    if combo.itemData(i) == (ModelType.PLUGIN, "fonadalabs/kapture")
+                ),
+                -1,
+            )
+            assert index >= 0
+            widget.resize(widget.width() + 80, widget.height() + 60)
+            user_size = widget.size()
+            combo.setCurrentIndex(index)
+            qtbot.wait(100)
+            assert group.plugin_options_layout.rowCount() == 0
+            assert widget.width() == user_size.width()
+            assert user_size.height() <= widget.height() <= user_size.height() + 4
+        finally:
+            engines.clear()
+
     def test_should_set_window_title(self, qtbot: QtBot):
         widget = FileTranscriberWidget(
             file_paths=[test_audio_path],
@@ -29,12 +67,14 @@ class TestFileTranscriberWidget:
             file_paths=[test_audio_path],
         )
         qtbot.add_widget(widget)
+        widget.transcription_options.language = None
 
         mock_triggered = Mock()
         widget.triggered.connect(mock_triggered)
 
-        with qtbot.wait_signal(widget.triggered, timeout=30 * 1000):
-            qtbot.mouseClick(widget.run_button, Qt.MouseButton.LeftButton)
+        with patch.object(TranscriptionModel, "get_local_model_path", return_value="test-model"):
+            with qtbot.wait_signal(widget.triggered, timeout=1000):
+                qtbot.mouseClick(widget.run_button, Qt.MouseButton.LeftButton)
 
         (
             transcription_options,

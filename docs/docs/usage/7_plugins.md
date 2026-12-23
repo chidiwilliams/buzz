@@ -32,6 +32,10 @@ Adds the **GigaAM** engine to the **Model** list of file import, folder watch an
 
 When GigaAM is selected you can pick the language (or let it detect the language) and the maximum segment length. The number of CPU threads it uses is set in the plugin's settings.
 
+### FonadaLabs Kapture 3.1
+
+Adds a cloud transcription engine for Indian languages. Audio is sent to FonadaLabs only when this engine is selected. A FonadaLabs API key is required.
+
 ### Export to DOCX
 
 Exports the completed transcript to a Microsoft Word `.docx` file. Timestamps can optionally be included. No extra dependencies required.

@@ -1,0 +1,10 @@
+{
+  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Pievieno mākoņa transkripciju ar Kapture 3.1. Audio tiek nosūtīts uz FonadaLabs.",
+  "Choose an audio file to transcribe.": "Izvēlieties transkribējamo audio failu.",
+  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "Mākoņa runas atpazīšana Indijas valodām. Sapulces audio tiek nosūtīts uz FonadaLabs.",
+  "Enter a FonadaLabs API key in Help → Plugins settings.": "Ievadiet FonadaLabs API atslēgu sadaļā Palīdzība → Spraudņi.",
+  "FonadaLabs API key": "FonadaLabs API atslēga",
+  "FonadaLabs speech recognition": "FonadaLabs runas atpazīšana",
+  "Unsupported FonadaLabs model.": "Neatbalstīts FonadaLabs modelis.",
+  "Odia": "odiju"
+}

@@ -1,0 +1,10 @@
+{
+  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "添加 Kapture 3.1 云端转录功能。音频会上传至 FonadaLabs。",
+  "Choose an audio file to transcribe.": "选择要转录的音频文件。",
+  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "面向印度语言的云端语音识别。会议音频会发送至 FonadaLabs。",
+  "Enter a FonadaLabs API key in Help → Plugins settings.": "在“帮助 → 插件”设置中输入 FonadaLabs API 密钥。",
+  "FonadaLabs API key": "FonadaLabs API 密钥",
+  "FonadaLabs speech recognition": "FonadaLabs 语音识别",
+  "Unsupported FonadaLabs model.": "不支持此 FonadaLabs 模型。",
+  "Odia": "奥迪亚语"
+}
