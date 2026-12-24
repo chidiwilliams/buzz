@@ -160,3 +160,94 @@ class TestTranscriptionResizerWidgetCreateNewTranscript:
             transcription.id_as_uuid
         )
         assert len(segments) > 1
+
+
+class TestTranscriptionResizerWidgetKeepsSegmentDetails:
+    """Resizing and extending only change timings and split texts, the speakers,
+    translations and metadata of the segments must survive."""
+
+    long_text = (
+        "This is a fairly long sentence that should be split into "
+        "several smaller subtitle entries when resized."
+    )
+
+    @pytest.fixture()
+    def transcription(
+        self, transcription_dao, transcription_segment_dao
+    ) -> Transcription:
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+                word_level_timings=0,
+            )
+        )
+        for start, end, text, translation, speaker, metadata in (
+            (0, 1000, "Hello.", "Hallo.", "Anna", '[{"confidence": "0.21"}]'),
+            (2000, 7000, self.long_text, "Ein langer Satz.", "Ben", "[]"),
+        ):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(
+                    start,
+                    end,
+                    text,
+                    translation,
+                    str(id),
+                    speaker=speaker,
+                    metadata=metadata,
+                )
+            )
+        return transcription_dao.find_by_id(str(id))
+
+    @pytest.fixture(params=[True, False], ids=["new transcript", "in place"])
+    def saved_segments(self, request, qtbot, transcription, transcription_service):
+        """Press a button of the dialog and return the segments it saved."""
+
+        def run(click):
+            updated_ids = []
+            widget = TranscriptionResizerWidget(
+                transcription=transcription,
+                transcription_service=transcription_service,
+            )
+            qtbot.add_widget(widget)
+            widget.transcriptions_updated.connect(updated_ids.append)
+            with patch.object(widget.settings, "set_value"):
+                widget.create_new_transcript_checkbox.setChecked(request.param)
+
+            click(widget)
+
+            assert (updated_ids[0] != transcription.id_as_uuid) == request.param
+            return transcription_service.get_transcription_segments(updated_ids[0])
+
+        return run
+
+    def test_extend_keeps_speaker_translation_and_metadata(self, saved_segments):
+        segments = saved_segments(lambda widget: widget.on_extend_button_clicked())
+
+        assert [
+            (s.start_time, s.end_time, s.text, s.translation, s.speaker, s.metadata)
+            for s in segments
+        ] == [
+            (0, 1200, "Hello.", "Hallo.", "Anna", '[{"confidence": "0.21"}]'),
+            (2000, 7200, self.long_text, "Ein langer Satz.", "Ben", "[]"),
+        ]
+
+    def test_resize_keeps_speaker_of_split_segments(self, saved_segments):
+        segments = saved_segments(lambda widget: widget.on_resize_button_clicked())
+
+        whole, *pieces = segments
+        assert (whole.text, whole.translation, whole.speaker, whole.metadata) == (
+            "Hello.",
+            "Hallo.",
+            "Anna",
+            '[{"confidence": "0.21"}]',
+        )
+        assert len(pieces) > 1
+        assert {piece.speaker for piece in pieces} == {"Ben"}
+        # The translation of the whole segment fits none of its pieces
+        assert {piece.translation for piece in pieces} == {""}
