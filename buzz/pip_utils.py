@@ -91,12 +91,18 @@ def get_pip_cmd() -> List[str]:
 
     # Try to bootstrap pip via ensurepip (available in CPython stdlib)
     logger.info("pip not found, bootstrapping via ensurepip...")
-    bootstrap = subprocess.run(
-        [sys.executable, "-m", "ensurepip", "--upgrade"],
-        capture_output=True,
-        timeout=60,
-        **hide_kwargs,
-    )
+    try:
+        bootstrap = subprocess.run(
+            [sys.executable, "-m", "ensurepip", "--upgrade"],
+            capture_output=True,
+            timeout=60,
+            **hide_kwargs,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(
+            "pip is not available and ensurepip failed. "
+            "Please install pip manually and try again."
+        ) from exc
     if bootstrap.returncode != 0:
         raise RuntimeError(
             "pip is not available and ensurepip failed. "
@@ -132,12 +138,26 @@ def pip_install(
         text=True,
         **subprocess_hide_window_kwargs(),
     )
-    for line in process.stdout:
-        line = line.rstrip()
-        if line:
-            logger.debug("pip: %s", line)
-            if progress_callback:
-                progress_callback(line)
+    try:
+        if process.stdout is not None:
+            for line in process.stdout:
+                line = line.rstrip()
+                if line:
+                    logger.debug("pip: %s", line)
+                    if progress_callback:
+                        progress_callback(line)
+    except BaseException:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+        raise
+    finally:
+        close = getattr(process.stdout, "close", None)
+        if callable(close):
+            close()
 
     process.wait()
     if process.returncode != 0:
