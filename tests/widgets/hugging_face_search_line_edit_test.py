@@ -8,12 +8,14 @@ from PyQt6.QtNetwork import QNetworkReply, QNetworkAccessManager
 from PyQt6.QtWidgets import QListWidgetItem
 from pytestqt.qtbot import QtBot
 
+from buzz import model_loader
 from buzz.widgets.transcriber.hugging_face_search_line_edit import HuggingFaceSearchLineEdit
 
 
 @pytest.fixture
 def widget(qtbot: QtBot):
-    mock_manager = MagicMock(spec=QNetworkAccessManager)
+    # Use attribute lists so Qt teardown does not mistake mocks for live QObjects.
+    mock_manager = MagicMock(spec=dir(QNetworkAccessManager))
     mock_manager.finished = MagicMock()
     mock_manager.finished.connect = MagicMock()
     w = HuggingFaceSearchLineEdit(network_access_manager=mock_manager)
@@ -25,12 +27,56 @@ def widget(qtbot: QtBot):
 
 
 class TestHuggingFaceSearchLineEdit:
+    def test_choose_downloaded_model_offline(self, widget, tmp_path, monkeypatch, qtbot):
+        monkeypatch.setattr(model_loader, "model_root_dir", str(tmp_path))
+        for name, weights in [
+            ("fast", "model.bin"),
+            ("native", "model.safetensors"),
+            ("sharded", "model.safetensors.index.json"),
+            ("partial", "model.bin"),
+            ("cpp", "ggml-tiny.bin"),
+        ]:
+            repo = tmp_path / f"models--org--{name}"
+            (repo / "refs").mkdir(parents=True)
+            (repo / "refs" / "main").write_text("a" * 40)
+            snapshot = repo / "snapshots" / ("a" * 40)
+            snapshot.mkdir(parents=True)
+            (snapshot / weights).touch()
+            (snapshot / "config.json").touch()
+            if name != "partial":
+                (snapshot / model_loader.DOWNLOAD_COMPLETE_MARKER).touch()
+
+        widget.downloaded_models_action.trigger()
+        assert widget.popup.count() == 1
+        assert widget.popup.item(0).text() == "org/fast"
+
+        widget.search_native_asr = True
+        widget.downloaded_models_action.trigger()
+        assert [widget.popup.item(i).text() for i in range(widget.popup.count())] == [
+            "org/native", "org/sharded",
+        ]
+        with qtbot.waitSignal(widget.model_selected) as selected:
+            widget.on_select_item()
+        assert selected.args == ["org/native"]
+        assert widget.text() == "org/native"
+        widget.network_manager.get.assert_not_called()
+
+    def test_downloaded_models_ignore_pending_search(self, widget, tmp_path, monkeypatch):
+        monkeypatch.setattr(model_loader, "model_root_dir", str(tmp_path))
+        widget.setText("whisper")
+        reply = widget.fetch_models()
+        widget.downloaded_models_action.trigger()
+        widget.on_request_response(reply)
+        reply.readAll.assert_not_called()
+        assert widget.popup.count() == 0
+        assert widget.text() == "whisper"
+
     def test_initial_state(self, widget):
         assert widget.text() == ""
         assert widget.placeholderText() != ""
 
     def test_default_value_set(self, qtbot: QtBot):
-        mock_manager = MagicMock(spec=QNetworkAccessManager)
+        mock_manager = MagicMock(spec=dir(QNetworkAccessManager))
         mock_manager.finished = MagicMock()
         mock_manager.finished.connect = MagicMock()
         w = HuggingFaceSearchLineEdit(default_value="openai/whisper-tiny", network_access_manager=mock_manager)
@@ -90,8 +136,8 @@ class TestHuggingFaceSearchLineEdit:
 
     def test_out_of_order_native_replies_keep_newest_results(self, widget):
         widget.search_native_asr = True
-        stale = MagicMock(spec=QNetworkReply)
-        latest = MagicMock(spec=QNetworkReply)
+        stale = MagicMock(spec=dir(QNetworkReply))
+        latest = MagicMock(spec=dir(QNetworkReply))
         widget.network_manager.get.side_effect = [stale, latest]
         widget.setText("qwen")
         widget.fetch_models()
@@ -110,7 +156,7 @@ class TestHuggingFaceSearchLineEdit:
 
     def test_native_asr_search_filters_by_format_and_architecture(self, widget):
         widget.search_native_asr = True
-        reply = MagicMock(spec=QNetworkReply)
+        reply = MagicMock(spec=dir(QNetworkReply))
         reply.error.return_value = QNetworkReply.NetworkError.NoError
         models = [
             {"id": "oruk/oruk-fourier-2b", "tags": ["transformers", "safetensors", "qwen3_asr"]},
@@ -143,13 +189,13 @@ class TestHuggingFaceSearchLineEdit:
         assert widget.popup.count() == 0
 
     def test_on_request_response_network_error_does_not_populate_popup(self, widget):
-        mock_reply = MagicMock(spec=QNetworkReply)
+        mock_reply = MagicMock(spec=dir(QNetworkReply))
         mock_reply.error.return_value = QNetworkReply.NetworkError.ConnectionRefusedError
         widget.on_request_response(mock_reply)
         assert widget.popup.count() == 0
 
     def test_on_request_response_populates_popup(self, widget):
-        mock_reply = MagicMock(spec=QNetworkReply)
+        mock_reply = MagicMock(spec=dir(QNetworkReply))
         mock_reply.error.return_value = QNetworkReply.NetworkError.NoError
         models = [{"id": "openai/whisper-tiny"}, {"id": "openai/whisper-base"}]
         mock_reply.readAll.return_value.data.return_value = json.dumps(models).encode()
@@ -159,7 +205,7 @@ class TestHuggingFaceSearchLineEdit:
         assert widget.popup.item(1).text() == "openai/whisper-base"
 
     def test_on_request_response_empty_models_does_not_show_popup(self, widget):
-        mock_reply = MagicMock(spec=QNetworkReply)
+        mock_reply = MagicMock(spec=dir(QNetworkReply))
         mock_reply.error.return_value = QNetworkReply.NetworkError.NoError
         mock_reply.readAll.return_value.data.return_value = json.dumps([]).encode()
         widget.on_request_response(mock_reply)
@@ -167,7 +213,7 @@ class TestHuggingFaceSearchLineEdit:
         widget.popup.show.assert_not_called()
 
     def test_on_request_response_item_has_user_role_data(self, widget):
-        mock_reply = MagicMock(spec=QNetworkReply)
+        mock_reply = MagicMock(spec=dir(QNetworkReply))
         mock_reply.error.return_value = QNetworkReply.NetworkError.NoError
         models = [{"id": "facebook/mms-1b-all"}]
         mock_reply.readAll.return_value.data.return_value = json.dumps(models).encode()

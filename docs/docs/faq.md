@@ -70,6 +70,10 @@ For method 2 there is no need to uninstall the antivirus, but see if you can tem
 
 Yes, Buzz can be used without internet connection if you download the necessary models on some other computer that has the internet and manually move them to the offline computer. The easiest way to find where the models are stored is to go to Help -> Preferences -> Models. Then download some model, and push "Show file location" button. This will open the folder where the models are stored. Copy the models folder to the same location on the offline computer. F.e. for Linux it is `.cache/Buzz/models` in your home directory.
 
+For Hugging Face or the Custom option in Faster Whisper, click the folder icon in the model ID field to choose a downloaded model. Buzz lists completed downloads for the selected engine, even when you are offline.
+
+To use a different drive or a shared folder, set [`BUZZ_MODEL_ROOT`](./preferences.md) to the models folder before starting Buzz. For example, set it to `D:\Models\Buzz` on Windows. Copy existing downloads there first, keeping the folder structure intact.
+
 Please also check [`scripts/download-models.py`](https://github.com/chidiwilliams/buzz/blob/main/scripts/download-models.py). This is a script that can help you prepare model cache of offline use.
 
 ### 8. Buzz crashes, what to do?
