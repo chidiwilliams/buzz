@@ -196,3 +196,30 @@ class TestPipInstall:
 
         process.terminate.assert_called_once_with()
         process.wait.assert_called_once_with(timeout=5)
+
+    def test_callback_error_kills_process_on_wait_timeout_and_closes_stdout(
+        self, monkeypatch
+    ):
+        monkeypatch.setattr(
+            pip_utils, "get_pip_cmd", lambda: ["python", "-m", "pip"]
+        )
+        stdout = MagicMock()
+        stdout.__iter__.return_value = iter(["Collecting foo"])
+        process = MagicMock()
+        process.stdout = stdout
+        process.wait.side_effect = [
+            pip_utils.subprocess.TimeoutExpired(cmd=["pip"], timeout=5),
+            0,
+        ]
+
+        def fail(_line):
+            raise ValueError("canceled")
+
+        with patch.object(pip_utils.subprocess, "Popen", return_value=process):
+            with pytest.raises(ValueError, match="canceled"):
+                pip_utils.pip_install(["foo"], progress_callback=fail)
+
+        process.terminate.assert_called_once_with()
+        process.kill.assert_called_once_with()
+        assert process.wait.call_count == 2
+        stdout.close.assert_called_once_with()
