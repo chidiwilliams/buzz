@@ -1173,6 +1173,43 @@ def test_sat_keeps_millisecond_timestamps_from_result_files(tmp_path):
     assert (vtt_result[0].start, vtt_result[0].end) == (1001, 4020)
 
 
+def test_sat_splits_cues_separated_by_blank_lines_with_spaces(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".srt").write_text(
+        "1\n00:00:01,000 --> 00:00:03,500\nFirst line.\n \t\n"
+        "2\n00:00:04,000 --> 00:00:06,000\nSecond line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3500, "First line."),
+        Segment(4000, 6000, "Second line."),
+    ]
+
+
+def test_sat_reads_vtt_cues_with_identifiers(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".vtt").write_text(
+        "WEBVTT\n\n"
+        "NOTE Example comment\n00:00:00.000 --> 00:09:00.000\n"
+        "Do not parse this as a cue identifier.\n\n"
+        "cue-1\n00:00:01.000 --> 00:00:03.000\nFirst line.\n\n"
+        "2\n00:00:03.500 --> 00:00:05.000 align:start\nSecond line.\n\n"
+        "00:00:05.500 --> 00:00:07.000\nThird line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First line."),
+        Segment(3500, 5000, "Second line."),
+        Segment(5500, 7000, "Third line."),
+    ]
+
+
 def test_sat_skips_on_srt_file_with_brackets_in_name(tmp_path):
     plugin = _sat_plugin()
     audio = tmp_path / "Interview [Part 1].mp3"
