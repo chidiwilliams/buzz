@@ -14,9 +14,15 @@ from buzz.transcriber.transcriber import (
     TranscriptionOptions,
     FileTranscriptionOptions,
     Segment,
+    Task,
 )
 
-from openai.types.audio import Transcription, Translation, TranscriptionVerbose
+from openai.types.audio import (
+    Transcription,
+    TranscriptionVerbose,
+    Translation,
+    TranslationVerbose,
+)
 
 
 class TestAppendSegment:
@@ -289,6 +295,47 @@ class TestOpenAIWhisperAPIWordLevelTimings:
             (2800, 3200, " How"),
             (3200, 3600, " are"),
             (3600, 4600, " you"),
+        ]
+
+
+    def test_translation_with_word_level_timings_keeps_segments(self, tmp_path):
+        # The translations endpoint takes no timestamp_granularities, and its
+        # response has segments without words
+        file_path = str(tmp_path / "chunk.mp3")
+        open(file_path, "wb").close()
+        task = FileTranscriptionTask(
+            file_path=file_path,
+            transcription_options=TranscriptionOptions(
+                openai_access_token="key",
+                task=Task.TRANSLATE,
+                word_level_timings=True,
+            ),
+            file_transcription_options=FileTranscriptionOptions(file_paths=[file_path]),
+            model_path="",
+        )
+        response = TranslationVerbose.construct(
+            language="english",
+            duration=5.0,
+            text=" Hello world How are you",
+            segments=[
+                {"id": 0, "text": " Hello world", "start": 0.0, "end": 2.58},
+                {"id": 1, "text": " How are you", "start": 2.58, "end": 4.6},
+            ],
+        )
+
+        transcriber = OpenAIWhisperAPIFileTranscriber(task=task)
+        # autospec, so that an option the client does not accept raises
+        with patch.object(
+            type(transcriber.openai_client.audio.translations),
+            "create",
+            autospec=True,
+            return_value=response,
+        ):
+            segments = transcriber.get_segments_for_file(file_path)
+
+        assert [(s.start, s.end, s.text) for s in segments] == [
+            (0, 2580, " Hello world"),
+            (2580, 4600, " How are you"),
         ]
 
 
