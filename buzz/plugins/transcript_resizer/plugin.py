@@ -29,12 +29,13 @@ logger = logging.getLogger(__name__)
 _ = plugin_gettext(__file__)
 
 # Matches a segment whose text ends with sentence-ending punctuation.
-SENTENCE_END = re.compile(r".*[.!?。！？]")
+SENTENCE_END = re.compile(r".*[.!?。！？।۔؟]")
 
 # Languages that don't use spaces between words.
 NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
 
-DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/,/, "
+# The danda goes before the Arabic marks, or Qt would show the field right to left.
+DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, "
 
 
 class TranscriptResizerPlugin(BuzzPlugin):

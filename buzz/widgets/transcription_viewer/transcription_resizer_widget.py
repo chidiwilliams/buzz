@@ -34,7 +34,7 @@ from buzz.widgets.preferences_dialog.models.file_transcription_preferences impor
 )
 
 
-SENTENCE_END = re.compile(r'.*[.!?。！？]')
+SENTENCE_END = re.compile(r'.*[.!?。！？।۔؟]')
 
 # Languages that don't use spaces between words
 NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
@@ -304,7 +304,8 @@ class TranscriptionResizerWidget(QWidget):
         self.split_by_punctuation = QCheckBox(_("Split by punctuation"))
         self.split_by_punctuation.setChecked(True)
         self.split_by_punctuation.setMinimumWidth(250)
-        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/,/, ", self)
+        # The danda goes before the Arabic marks, or Qt would show the field right to left
+        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, ", self)
         split_by_punctuation_layout = QHBoxLayout()
         split_by_punctuation_layout.addWidget(self.split_by_punctuation)
         split_by_punctuation_layout.addWidget(self.split_by_punctuation_input)
