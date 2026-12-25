@@ -45,6 +45,7 @@ import requests
 import huggingface_hub
 import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional, List, Tuple
 
 from PyQt6.QtCore import QObject, pyqtSignal, QRunnable
@@ -77,7 +78,6 @@ except Exception as e:
 if sys.platform == "win32":
     try:
         from huggingface_hub import file_download
-        from pathlib import Path
 
         _original_create_symlink = file_download._create_symlink
 
@@ -449,6 +449,33 @@ def is_fun_asr_model(model_id: str) -> bool:
 
 def _snapshot_is_complete(snapshot_path: str) -> bool:
     return os.path.exists(os.path.join(snapshot_path, DOWNLOAD_COMPLETE_MARKER))
+
+
+def get_downloaded_model_ids(*, native_asr: bool) -> list[str]:
+    """List complete Hub models for the selected engine without contacting the Hub."""
+    weights = (
+        ("model.safetensors", "model.safetensors.index.json", "pytorch_model.bin")
+        if native_asr else ("model.bin",)
+    )
+    model_ids = []
+    for repo in Path(model_root_dir).glob("models--*"):
+        model_id = repo.name.removeprefix("models--").replace("--", "/")
+        try:
+            # Resolve the current revision only. Older snapshots may still exist
+            # after a model update or an interrupted download.
+            config = huggingface_hub.try_to_load_from_cache(
+                model_id, "config.json", cache_dir=model_root_dir
+            )
+            if not isinstance(config, str):
+                continue
+            snapshot = Path(config).parent
+            if _snapshot_is_complete(str(snapshot)) and any(
+                (snapshot / name).is_file() for name in weights
+            ):
+                model_ids.append(model_id)
+        except (OSError, ValueError):
+            logging.debug("Cannot read cached model %s", model_id, exc_info=True)
+    return sorted(model_ids, key=str.casefold)
 
 
 @dataclass()
