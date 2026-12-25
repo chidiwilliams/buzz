@@ -32,6 +32,10 @@ This feature is available since `1.4.6`.
 
 **Base URL** - By default all requests are sent to API provided by OpenAI company. Their API URL is `https://api.openai.com/v1/`. Compatible APIs are also provided by other companies. List of available API URLs and services to run yourself are available on [discussion page](https://github.com/chidiwilliams/buzz/discussions/827)
 
+**OpenAI API model** - Leave blank for automatic selection. Live **Transcribe** on the native OpenAI API uses `gpt-transcribe`, which returns text in the spoken language. Clear a saved `whisper-1` override if you want to switch live transcription to the new default. Custom OpenAI-compatible servers keep their previous default, and saved model names still take precedence.
+
+OpenAI [retires `whisper-1` and its audio translation endpoint on February 26, 2027](https://developers.openai.com/api/docs/deprecations). This change does not migrate Buzz's cloud file timestamps or **Translate to English**. Use a local Whisper backend for those tasks if you need to avoid the retiring native OpenAI endpoint.
+
 **Reduce GPU RAM** - Will slightly compressed model versions for Huggingface, Faster Whisper and Whisper.cpp transcriptions to reduce required GPU memory. Same as `BUZZ_REDUCE_GPU_MEMORY` advanced preference.
 
 ### Default export file name
