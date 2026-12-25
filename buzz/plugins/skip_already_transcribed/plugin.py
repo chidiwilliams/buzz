@@ -157,7 +157,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         from buzz.transcriber.transcriber import Segment
 
         segments = []
-        blocks = re.split(r"\n\n+", text.strip())
+        blocks = re.split(r"(?:\n[ \t]*){2,}", text.strip())
         for block in blocks:
             lines = block.strip().splitlines()
             if len(lines) < 3:
@@ -178,17 +178,21 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
 
         timestamp = r"(\d+:\d+:\d+\.\d+|[0-5]\d:[0-5]\d\.\d{3})"
         segments = []
-        blocks = re.split(r"\n\n+", text.strip())
+        blocks = re.split(r"(?:\n[ \t]*){2,}", text.strip())
         for block in blocks:
             lines = block.strip().splitlines()
-            if len(lines) < 2:
+            if len(lines) < 2 or re.match(r"NOTE(?:\s|$)", lines[0]):
                 continue
             m = re.match(rf"{timestamp} --> {timestamp}", lines[0])
+            body_start = 1
+            if not m and len(lines) >= 3:
+                m = re.match(rf"{timestamp} --> {timestamp}", lines[1])
+                body_start = 2
             if not m:
                 continue
             start = self._ts_to_ms(m.group(1))
             end = self._ts_to_ms(m.group(2))
-            body = "\n".join(lines[1:])
+            body = "\n".join(lines[body_start:])
             segments.append(Segment(start=start, end=end, text=body))
         return segments
 
