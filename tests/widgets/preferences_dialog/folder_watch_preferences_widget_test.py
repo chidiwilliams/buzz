@@ -1,7 +1,8 @@
 from unittest.mock import Mock, patch
 
+from PyQt6.QtCore import QSettings, Qt, QTimer
 from PyQt6.QtGui import QFont
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QLabel, QLineEdit
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QLabel, QLineEdit
 
 from buzz.model_loader import TranscriptionModel
 from buzz.transcriber.transcriber import Task
@@ -61,6 +62,31 @@ class TestFolderWatchPreferencesWidget:
         assert last_config_changed_call[0][0].enabled
         assert last_config_changed_call[0][0].input_directory == "test/input/folder"
         assert last_config_changed_call[0][0].output_directory == "test/output/folder"
+
+    def test_cancel_input_folder_keeps_watch_directory(self, qtbot, qapp, tmp_path):
+        settings = QSettings(str(tmp_path / "watch.ini"), QSettings.Format.IniFormat)
+        settings.setValue("enabled", True)
+        settings.setValue("input_folder", str(tmp_path))
+        widget = FolderWatchPreferencesWidget(FolderWatchPreferences.load(settings))
+        qtbot.add_widget(widget)
+
+        def cancel_dialog():
+            dialog = qapp.activeModalWidget()
+            assert isinstance(dialog, QFileDialog)
+            dialog.reject()
+
+        attribute = Qt.ApplicationAttribute.AA_DontUseNativeDialogs
+        previous = qapp.testAttribute(attribute)
+        qapp.setAttribute(attribute)
+        try:
+            QTimer.singleShot(0, cancel_dialog)
+            widget.input_folder_browse_button.click()
+        finally:
+            qapp.setAttribute(attribute, previous)
+
+        assert widget.input_folder_line_edit.text() == str(tmp_path)
+        widget.config.save(settings)
+        assert FolderWatchPreferences.load(settings).input_directory == str(tmp_path)
 
     def test_rejects_output_folder_inside_input_folder(self, qtbot, tmp_path):
         input_dir = tmp_path / "watch"
