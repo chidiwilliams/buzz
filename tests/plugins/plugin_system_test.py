@@ -1132,6 +1132,23 @@ def test_sat_skips_on_vtt_file(tmp_path):
     assert result[1].start == 3000
 
 
+def test_sat_reads_vtt_timestamps_without_hours(tmp_path):
+    audio = tmp_path / "talk.wav"
+    audio.touch()
+    audio.with_suffix(".vtt").write_text(
+        "WEBVTT\n\n"
+        "00:00.000 --> 00:12.480\nFirst line.\n\n"
+        "59:59.500 --> 01:00:01.000\nSecond line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(0, 12480, "First line."),
+        Segment(3599500, 3601000, "Second line."),
+    ]
+
+
 def test_sat_keeps_millisecond_timestamps_from_result_files(tmp_path):
     plugin = _sat_plugin()
     # 1.001 s, 2.01 s and 4.02 s are not exact in binary floating point, so
