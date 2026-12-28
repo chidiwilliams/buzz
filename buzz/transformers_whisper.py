@@ -346,10 +346,16 @@ class TransformersTranscriber:
         model.generation_config.no_repeat_ngram_size = 3
         model.generation_config.repetition_penalty = 1.2
 
-        generate_kwargs = {
-            "language": language,
-            "task": task,
-        }
+        if getattr(model.generation_config, "is_multilingual", True):
+            generate_kwargs = {
+                "language": language,
+                "task": task,
+            }
+        else:
+            # English-only models (e.g. openai/whisper-tiny.en) have no language or
+            # task tokens, generate() raises if either is set
+            model.generation_config.language = None
+            generate_kwargs = {}
         if initial_prompt:
             generate_kwargs["prompt_ids"] = self._get_prompt_ids(processor, initial_prompt)
 
