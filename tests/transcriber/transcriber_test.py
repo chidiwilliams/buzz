@@ -9,6 +9,7 @@ from buzz.transcriber.transcriber import (
     OutputFormat,
     Segment,
     Task,
+    segment_separator,
 )
 
 
@@ -92,3 +93,46 @@ def test_write_output_keeps_multiline_subtitles_together(
     write_output(str(path), [segment], output_format, segment_key="translation")
 
     assert path.read_text(encoding="utf-8") == expected
+
+
+@pytest.mark.parametrize("language", ["zh", "yue", "ja", "th", "lo", "km", "my"])
+def test_segment_separator_is_empty_for_words_of_non_space_languages(language):
+    assert segment_separator(language, Task.TRANSCRIBE, True) == ""
+    # Database values
+    assert segment_separator(language, "transcribe", 1) == ""
+
+
+@pytest.mark.parametrize(
+    "language,task,word_level_timings",
+    [
+        ("en", Task.TRANSCRIBE, True),
+        ("ko", Task.TRANSCRIBE, True),
+        (None, Task.TRANSCRIBE, True),
+        # Translations are in English
+        ("yue", Task.TRANSLATE, True),
+        ("yue", "translate", 1),
+        # Whole sentences
+        ("yue", Task.TRANSCRIBE, False),
+        ("yue", "transcribe", None),
+    ],
+)
+def test_segment_separator_is_a_space_otherwise(language, task, word_level_timings):
+    assert segment_separator(language, task, word_level_timings) == " "
+
+
+def test_write_output_joins_text_with_separator(tmp_path):
+    path = tmp_path / "out.txt"
+    segments = [Segment(0, 100, "今"), Segment(100, 200, "日"), Segment(5000, 5100, "好")]
+
+    write_output(str(path), segments, OutputFormat.TXT, separator="")
+
+    assert path.read_text(encoding="utf-8") == "今日\n\n好"
+
+
+def test_write_output_keeps_space_before_speaker_labels(tmp_path):
+    path = tmp_path / "out.txt"
+    segments = [Segment(0, 100, "今日", speaker="A"), Segment(100, 200, "好", speaker="B")]
+
+    write_output(str(path), segments, OutputFormat.TXT, separator="")
+
+    assert path.read_text(encoding="utf-8") == "A: 今日 B: 好 "

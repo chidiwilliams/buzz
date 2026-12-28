@@ -141,6 +141,29 @@ LANGUAGES = {
     "yue": _("Cantonese"),
 }
 
+# Languages written without spaces between words. Word-level timings give one
+# segment per character for these.
+NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
+
+
+def segment_separator(
+    language: Optional[str],
+    task: "Task | str | None",
+    word_level_timings: "bool | int | None",
+) -> str:
+    """Return what to put between segments when joining them into running text.
+
+    Nothing for word-level segments of a language written without spaces. Whole
+    sentences keep the space, as do translations, which are in English.
+    """
+    if (
+        word_level_timings
+        and language in NON_SPACE_LANGUAGES
+        and task not in (Task.TRANSLATE, Task.TRANSLATE.value)
+    ):
+        return ""
+    return " "
+
 
 @dataclass()
 class TranscriptionOptions:

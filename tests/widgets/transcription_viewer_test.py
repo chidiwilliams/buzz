@@ -483,6 +483,103 @@ class TestTranscriptionViewerWidget:
         assert emitted_segments[0].start == 40
         assert emitted_segments[0].end == 2000
 
+    def test_transcription_worker_joins_cantonese_words_without_spaces(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao, transcription_service
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="yue",
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        # Word-level timings give one segment per character for Cantonese
+        transcription_segment_dao.insert(TranscriptionSegment(0, 100, "今", "", str(id)))
+        transcription_segment_dao.insert(TranscriptionSegment(100, 200, "日", "", str(id)))
+        transcription_segment_dao.insert(TranscriptionSegment(200, 300, "好。", "", str(id)))
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        transcript = worker.get_transcript(None)
+
+        segment = transcript["segments"][0]
+        assert segment["text"] == "今日好。"
+        assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
+
+    @pytest.mark.parametrize("language", ["yue", "zh"])
+    def test_transcription_worker_keeps_spaces_in_translations(
+            self, transcription_dao, transcription_segment_dao, transcription_service, language
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                # Language of the audio, the text is in English
+                language=language,
+                task=Task.TRANSLATE.value,
+                model_type=ModelType.WHISPER_CPP.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for i, text in enumerate(["It", "is", "good."]):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(i * 100, i * 100 + 100, text, "", str(id))
+            )
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        assert worker.get_transcript(None)["segments"][0]["text"] == "It is good. "
+
+    @pytest.mark.parametrize("view_mode", [ViewMode.TEXT, ViewMode.SPEAKERS])
+    def test_text_views_join_cantonese_words_without_spaces(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao,
+            transcription_service, shortcuts, view_mode
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="yue",
+                word_level_timings=1,
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for i, text in enumerate("今日好"):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(i * 100, i * 100 + 100, text, "", str(id))
+            )
+
+        widget = TranscriptionViewerWidget(
+            transcription_dao.find_by_id(str(id)), transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.view_mode = view_mode
+        widget.reset_view()
+
+        assert "今日好" in widget.text_display_box.toPlainText()
+        widget.close()
+
     # TODO - Fix this test on Windows, should work.
     #  Possibly the `on_loop_toggle_changed` gets triggered on setChecked
     @pytest.mark.skipif(sys.platform.startswith("win"), reason="Skipping on Windows")
