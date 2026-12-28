@@ -1543,6 +1543,14 @@ msgstr "Wybierz folder"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Nie można zapisać klucza API OpenAI w breloku kluczy"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "nie wybrano"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Obserwacja folderu jest włączona, ale brakuje tych folderów:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

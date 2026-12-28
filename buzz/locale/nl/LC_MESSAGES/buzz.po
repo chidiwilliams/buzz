@@ -1547,6 +1547,14 @@ msgstr "Kies een invoermap"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "De OpenAI-api-sleutel kan niet worden bewaard in de sleutelbos"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "niet gekozen"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Map bijhouden is ingeschakeld, maar deze mappen ontbreken:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

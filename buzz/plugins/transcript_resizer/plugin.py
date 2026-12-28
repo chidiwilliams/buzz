@@ -31,9 +31,6 @@ _ = plugin_gettext(__file__)
 # Matches a segment whose text ends with sentence-ending punctuation.
 SENTENCE_END = re.compile(r".*[.!?。！？।۔؟]")
 
-# Languages that don't use spaces between words.
-NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
-
 # The danda goes before the Arabic marks, or Qt would show the field right to left.
 DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, "
 
@@ -111,9 +108,15 @@ class TranscriptResizerPlugin(BuzzPlugin):
             return
 
         language = getattr(options, "language", None) or ""
+        transcription_task = getattr(options, "task", None)
 
         new_segments = self._regroup(
-            transcription_id, audio_path, language, regroup_string, context
+            transcription_id,
+            audio_path,
+            language,
+            transcription_task,
+            regroup_string,
+            context,
         )
         if not new_segments:
             context.log.info("Transcript resizer produced no segments; keeping original")
@@ -167,14 +170,22 @@ class TranscriptResizerPlugin(BuzzPlugin):
                 return path
         return None
 
-    def _regroup(self, transcription_id, audio_path, language, regroup_string, context):
+    def _regroup(
+        self,
+        transcription_id,
+        audio_path,
+        language,
+        transcription_task,
+        regroup_string,
+        context,
+    ):
         import stable_whisper
 
         from buzz import whisper_audio
-        from buzz.transcriber.transcriber import Segment
+        from buzz.transcriber.transcriber import Segment, segment_separator
 
-        is_non_space = language in NON_SPACE_LANGUAGES
-        separator = "" if is_non_space else " "
+        # Only word-level transcripts are regrouped
+        separator = segment_separator(language, transcription_task, True)
 
         def get_transcript(audio, **kwargs) -> dict:
             buzz_segments = context.transcription_service.get_transcription_segments(

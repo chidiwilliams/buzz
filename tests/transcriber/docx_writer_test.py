@@ -26,3 +26,19 @@ def test_docx_preserves_readable_text_around_invalid_xml_characters(tmp_path, wr
     assert "Hello world & <你好> 🎧" in text
     if writer is write_speaker_docx:
         assert "Speaker 1" in text
+
+
+@pytest.mark.parametrize("writer", [write_plain_docx, write_speaker_docx])
+@pytest.mark.parametrize("separator,expected", [("", "今日好"), (" ", "今 日 好")])
+def test_docx_joins_segments_with_separator(tmp_path, writer, separator, expected):
+    path = tmp_path / "transcript.docx"
+    segments = [
+        SimpleNamespace(text=text, speaker="A", start_time=i * 100, end_time=i * 100 + 100)
+        for i, text in enumerate("今日好")
+    ]
+
+    writer(str(path), "Title", segments, include_timestamps=False, separator=separator)
+
+    with zipfile.ZipFile(path) as docx:
+        document = ElementTree.fromstring(docx.read("word/document.xml"))
+    assert expected in "".join(document.itertext())

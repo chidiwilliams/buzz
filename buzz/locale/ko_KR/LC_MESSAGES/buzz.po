@@ -1481,6 +1481,14 @@ msgstr "폴더 선택"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "OpenAI API 키를 키 저장소에 저장하지 못했습니다"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "선택되지 않음"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "폴더 감시가 켜져 있지만 다음 폴더를 찾을 수 없습니다:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

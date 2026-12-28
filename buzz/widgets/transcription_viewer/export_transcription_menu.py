@@ -13,6 +13,7 @@ from buzz.transcriber.docx_writer import write_speaker_docx
 from buzz.transcriber.transcriber import (
     OutputFormat,
     Segment,
+    segment_separator,
 )
 
 
@@ -110,7 +111,8 @@ class ExportTranscriptionMenu(QMenu):
                 path=output_file_path,
                 segments=segments,
                 output_format=output_format,
-                segment_key=segment_key
+                segment_key=segment_key,
+                separator=" " if segment_key == "translation" else self._separator(),
             )
         except Exception as exc:
             logging.exception("Failed to export transcription")
@@ -119,6 +121,13 @@ class ExportTranscriptionMenu(QMenu):
                 _("Export Failed"),
                 str(exc),
             )
+
+    def _separator(self) -> str:
+        return segment_separator(
+            self.transcription.language,
+            self.transcription.task,
+            self.transcription.word_level_timings,
+        )
 
     def _refresh_speaker_docx_action(self):
         segments = self.transcription_service.get_transcription_segments(
@@ -180,6 +189,7 @@ class ExportTranscriptionMenu(QMenu):
                     timestamp_choice == QMessageBox.StandardButton.Yes
                 ),
                 unassigned_label=_("Unassigned"),
+                separator=self._separator(),
             )
         except Exception as exc:
             logging.exception("Failed to export speaker DOCX")
