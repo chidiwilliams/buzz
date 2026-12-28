@@ -1546,6 +1546,14 @@ msgstr "Selecciona carpeta"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "No s'ha pogut desar la clau OpenAI API a l'anell de claus"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "no seleccionada"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "El seguiment de carpetes està habilitat, però falten aquestes carpetes:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
