@@ -361,7 +361,7 @@ class TestTranscriptionViewerWidget:
             mock_signal.emit.assert_called_once_with(new_transcript_id)
 
             # 4. The regroup string is constructed.
-            expected_regroup_string_with_bug = 'mg=0.2++42+1_sp=.* /./. /。/?/? /？/!/! /！/,/, _sl=42'
+            expected_regroup_string_with_bug = 'mg=0.2++42+1_sp=.* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, _sl=42'
 
             # 5. Worker is created with the correct arguments
             mock_worker_class.assert_called_once()
@@ -446,6 +446,39 @@ class TestTranscriptionViewerWidget:
             assert emitted_segments[0].start == 1000
             assert emitted_segments[0].end == 2000
             assert emitted_segments[0].text == "Hello"
+
+    def test_transcription_worker_ends_sentences_at_urdu_and_hindi_marks(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao, transcription_service
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="ur",
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for index, word in enumerate("موسم اچھا ہے۔ آپ کہاں ہیں؟ मैं ठीक हूँ। گھر پر۔".split()):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(index * 300, index * 300 + 300, word, "", str(id))
+            )
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        transcript = worker.get_transcript(None)
+
+        assert [segment["text"].strip() for segment in transcript["segments"]] == [
+            "موسم اچھا ہے۔", "آپ کہاں ہیں؟", "मैं ठीक हूँ।", "گھر پر۔"
+        ]
 
     def test_transcription_worker_merges_segments_closer_than_gap(
             self, qtbot: QtBot, transcription_dao, transcription_segment_dao, transcription_service
