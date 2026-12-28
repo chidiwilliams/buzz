@@ -154,7 +154,7 @@ class AISummaryPlugin(BuzzPlugin):
 
     def _write_file(self, cfg, task, summary, context):
         try:
-            source_path = task.file_path or task.original_file_path or "transcript"
+            source_path = task.original_file_path or task.file_path or "transcript"
             stem = os.path.splitext(os.path.basename(source_path))[0]
             folder = (cfg.get("output_folder") or "").strip()
             if not folder:
