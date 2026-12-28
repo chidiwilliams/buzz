@@ -336,6 +336,8 @@ class GeneralPreferencesWidget(QWidget):
         folder = resolve_document_portal_path(
             QFileDialog.getExistingDirectory(self, _("Select Export Folder"))
         )
+        if not folder:
+            return
         self.recording_export_folder_line_edit.setText(folder)
         self.on_recording_export_folder_changed(folder)
 

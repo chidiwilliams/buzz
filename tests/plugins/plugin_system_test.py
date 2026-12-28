@@ -1314,6 +1314,122 @@ def test_sat_keeps_millisecond_timestamps_from_result_files(tmp_path):
     assert (vtt_result[0].start, vtt_result[0].end) == (1001, 4020)
 
 
+@pytest.mark.parametrize(
+    "extension, content",
+    [
+        (".srt", "1\n00:00:01,000 --> 00:00:03,000\nFrom subtitles.\n"),
+        (".vtt", "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nFrom subtitles.\n"),
+    ],
+)
+@pytest.mark.parametrize("subtitles_in_output_directory", [False, True])
+def test_sat_prefers_subtitles_over_text_file(
+    tmp_path, extension, content, subtitles_in_output_directory
+):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".txt").write_text("From text file.", encoding="utf-8")
+    output_directory = tmp_path / "output"
+    output_directory.mkdir()
+    subtitles_dir = output_directory if subtitles_in_output_directory else tmp_path
+    (subtitles_dir / f"talk{extension}").write_text(content, encoding="utf-8")
+
+    task = _SatTask(str(audio), output_directory=str(output_directory))
+    result = _sat_plugin().check_skip(task, _sat_context())
+    assert result == [Segment(1000, 3000, "From subtitles.")]
+
+
+def test_sat_uses_text_file_when_subtitles_have_no_cues(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".srt").write_text("", encoding="utf-8")
+    audio.with_suffix(".txt").write_text("From text file.", encoding="utf-8")
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [Segment(0, 0, "From text file.")]
+
+
+def test_sat_splits_cues_separated_by_blank_lines_with_spaces(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".srt").write_text(
+        "1\n00:00:01,000 --> 00:00:03,500\nFirst line.\n \t\n"
+        "2\n00:00:04,000 --> 00:00:06,000\nSecond line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3500, "First line."),
+        Segment(4000, 6000, "Second line."),
+    ]
+
+
+def test_sat_splits_vtt_cues_separated_by_blank_lines_with_spaces(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".vtt").write_text(
+        "WEBVTT\n \n"
+        "00:00:01.000 --> 00:00:03.000\nFirst line.\n \t\n"
+        "cue-2\n00:00:03.500 --> 00:00:05.000\nSecond line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First line."),
+        Segment(3500, 5000, "Second line."),
+    ]
+
+
+@pytest.mark.parametrize(
+    "extension, content",
+    [
+        (
+            ".srt",
+            "1\n00:00:01,000 --> 00:00:03,000\nFirst line.\n \t\nStill first.\n\n"
+            "2\n00:00:03,500 --> 00:00:05,000\nSecond line.\n",
+        ),
+        (
+            ".vtt",
+            "WEBVTT\n\n"
+            "00:00:01.000 --> 00:00:03.000\nFirst line.\n \t\nStill first.\n\n"
+            "00:00:03.500 --> 00:00:05.000\nSecond line.\n",
+        ),
+    ],
+)
+def test_sat_keeps_cue_text_after_line_with_only_spaces(tmp_path, extension, content):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(extension).write_text(content, encoding="utf-8")
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First line.\n \t\nStill first."),
+        Segment(3500, 5000, "Second line."),
+    ]
+
+
+def test_sat_reads_vtt_cues_with_identifiers(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".vtt").write_text(
+        "WEBVTT\n\n"
+        "NOTE Example comment\n00:00:00.000 --> 00:09:00.000\n"
+        "Do not parse this as a cue identifier.\n\n"
+        "cue-1\n00:00:01.000 --> 00:00:03.000\nFirst line.\n\n"
+        "2\n00:00:03.500 --> 00:00:05.000 align:start\nSecond line.\n\n"
+        "00:00:05.500 --> 00:00:07.000\nThird line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First line."),
+        Segment(3500, 5000, "Second line."),
+        Segment(5500, 7000, "Third line."),
+    ]
+
+
 def test_sat_skips_on_srt_file_with_brackets_in_name(tmp_path):
     plugin = _sat_plugin()
     audio = tmp_path / "Interview [Part 1].mp3"

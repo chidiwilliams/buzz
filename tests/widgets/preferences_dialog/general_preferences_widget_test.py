@@ -154,6 +154,38 @@ class TestGeneralPreferencesWidget:
             key=widget.settings.Key.RECORDING_TRANSCRIBER_EXPORT_FOLDER,
             default_value='/home/user/documents') == '/path/to/export/folder'
 
+    def test_cancel_export_folder_keeps_saved_folder(self, qtbot, mocker, tmp_path):
+        # Canceling the folder dialog returns an empty string
+        mocker.patch(
+            "PyQt6.QtWidgets.QFileDialog.getExistingDirectory",
+            return_value="",
+        )
+        settings = Settings()
+        keys = {
+            Settings.Key.RECORDING_TRANSCRIBER_EXPORT_ENABLED: True,
+            Settings.Key.RECORDING_TRANSCRIBER_EXPORT_FOLDER: str(tmp_path),
+        }
+        previous = {key: settings.settings.value(key.value) for key in keys}
+        for key, value in keys.items():
+            settings.set_value(key, value)
+
+        try:
+            widget = GeneralPreferencesWidget()
+            qtbot.add_widget(widget)
+
+            widget.recording_export_folder_browse_button.click()
+
+            assert widget.recording_export_folder_line_edit.text() == str(tmp_path)
+            assert settings.value(
+                Settings.Key.RECORDING_TRANSCRIBER_EXPORT_FOLDER, ""
+            ) == str(tmp_path)
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    settings.settings.remove(key.value)
+                else:
+                    settings.set_value(key, value)
+
     def test_openai_base_url_preferences(self, qtbot, mocker):
         widget = GeneralPreferencesWidget()
         qtbot.add_widget(widget)

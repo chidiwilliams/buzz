@@ -1554,6 +1554,14 @@ msgstr "Sélectionner un dossier"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Impossible de sauvegarder la clé API OpenAI dans le trousseau"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "non sélectionné"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "La surveillance de dossier est activée, mais ces dossiers sont introuvables :"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

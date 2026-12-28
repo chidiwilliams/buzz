@@ -396,6 +396,27 @@ class TestModelBackends:
 
         assert received == ["hf text"]
 
+    @pytest.mark.parametrize(
+        "language,is_mms,expected",
+        [
+            (None, False, None),
+            ("", False, None),
+            ("en", False, "en"),
+            ("fr", False, "fr"),
+            (None, True, "eng"),
+        ],
+    )
+    def test_hugging_face_language(self, language, is_mms, expected):
+        from buzz.transformers_whisper import TransformersTranscriber
+
+        t = make_transcriber(model_type=ModelType.HUGGING_FACE)
+        t.transcription_options.language = language
+        model = MagicMock(spec=TransformersTranscriber, is_mms_model=is_mms)
+
+        t._transcribe_hugging_face(np.ones(16000, dtype=np.float32), model)
+
+        assert model.transcribe.call_args.kwargs["language"] == expected
+
 
 class TestStartLocalWhisperServer:
     def test_success_creates_openai_client(self):

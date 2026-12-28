@@ -1498,6 +1498,14 @@ msgstr "選擇資料夾"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "無法將 OpenAI API 金鑰儲存至鑰匙圈"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "未選擇"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "資料夾監視已啟用，但缺少以下資料夾："
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
