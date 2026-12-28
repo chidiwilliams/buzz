@@ -43,6 +43,7 @@ def write_plain_docx(
     title: str,
     segments,
     include_timestamps: bool,
+    separator: str = " ",
 ) -> None:
     paragraphs = [_heading_xml(title)]
 
@@ -68,7 +69,7 @@ def write_plain_docx(
                 and current
             ):
                 paragraphs.append(
-                    _paragraph_xml([(" ".join(current), False, None)])
+                    _paragraph_xml([(separator.join(current), False, None)])
                 )
                 current = []
             text = (segment.text or "").strip()
@@ -77,7 +78,7 @@ def write_plain_docx(
             previous_end = segment.end_time
         if current:
             paragraphs.append(
-                _paragraph_xml([(" ".join(current), False, None)])
+                _paragraph_xml([(separator.join(current), False, None)])
             )
 
     _write_docx_package(out_path, paragraphs)
@@ -89,11 +90,13 @@ def write_speaker_docx(
     segments,
     include_timestamps: bool,
     unassigned_label: str = "Unassigned",
+    separator: str = " ",
 ) -> None:
     paragraphs = [_heading_xml(title)]
     groups, speaker_order = group_speaker_segments(
         segments,
         paragraph_split_time=PARAGRAPH_SPLIT_TIME,
+        separator=separator,
     )
     colors = {
         speaker: SPEAKER_COLORS[index % len(SPEAKER_COLORS)].lstrip("#")

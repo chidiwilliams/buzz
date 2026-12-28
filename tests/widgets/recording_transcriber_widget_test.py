@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 import pytest
 import platform
@@ -7,6 +8,7 @@ import tempfile
 
 from unittest.mock import patch, MagicMock
 from pytestqt.qtbot import QtBot
+from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QColorDialog
 from PyQt6.QtGui import QColor
 
@@ -1696,6 +1698,105 @@ class TestCloseWaitsForWorkerThreads:
 
             assert widget.transcription_thread is None
             translation_thread.wait()
+
+
+class _BlockingWorker(QObject):
+    """Stands in for RecordingTranscriber and Translator: keeps its thread busy
+    until released, like a chunk that is still being processed after a stop."""
+    transcription = pyqtSignal(str)
+    translation = pyqtSignal(str, int)
+    finished = pyqtSignal()
+    error = pyqtSignal(str)
+    amplitude_changed = pyqtSignal(float)
+    average_amplitude_changed = pyqtSignal(float)
+    queue_size_changed = pyqtSignal(int)
+
+    def __init__(self, error_message=None):
+        super().__init__()
+        self.release = threading.Event()
+        self.error_message = error_message
+
+    def start(self):
+        self.release.wait(30)
+        if self.error_message is not None:
+            self.error.emit(self.error_message)
+        else:
+            self.finished.emit()
+
+    def stop_recording(self):
+        pass
+
+    def stop(self):
+        pass
+
+
+class TestRestartWaitsForWorkerThreads:
+    @staticmethod
+    @contextlib.contextmanager
+    def _recording(qtbot, transcriber, translator=None):
+        module = "buzz.widgets.recording_transcriber_widget"
+        with _widget_ctx(qtbot) as widget, \
+                patch(f"{module}.RecordingTranscriber", return_value=transcriber), \
+                patch(f"{module}.Translator", return_value=translator), \
+                patch(f"{module}.QMessageBox.critical"), \
+                patch.object(widget, "reset_recording_amplitude_listener"), \
+                patch("buzz.model_loader.TranscriptionModel.is_available", return_value=True), \
+                patch("buzz.model_loader.TranscriptionModel.get_local_model_path",
+                      return_value="/fake/model"):
+            widget.transcription_options.enable_llm_translation = translator is not None
+            try:
+                widget.on_record_button_clicked()
+                qtbot.waitUntil(widget.transcription_thread.isRunning, timeout=5000)
+                yield widget
+            finally:
+                transcriber.release.set()
+                if translator is not None:
+                    translator.release.set()
+                qtbot.waitUntil(lambda: not widget._has_worker_threads(), timeout=5000)
+
+    @pytest.mark.timeout(60)
+    def test_record_button_disabled_until_transcription_thread_finishes(self, qtbot):
+        transcriber = _BlockingWorker()
+        with self._recording(qtbot, transcriber) as widget:
+            widget.record_button.click()
+
+            assert widget.current_status == widget.RecordingStatus.STOPPED
+            assert not widget.record_button.isEnabled()
+
+            # Changing options must not enable it either
+            widget.reset_transcriber_controls()
+            assert not widget.record_button.isEnabled()
+
+            thread = widget.transcription_thread
+            widget.record_button.click()
+            assert widget.transcription_thread is thread
+
+            transcriber.release.set()
+            qtbot.waitUntil(widget.record_button.isEnabled, timeout=5000)
+            assert widget.transcription_thread is None
+
+    @pytest.mark.timeout(60)
+    def test_record_button_disabled_until_translation_thread_finishes(self, qtbot):
+        transcriber, translator = _BlockingWorker(), _BlockingWorker()
+        with self._recording(qtbot, transcriber, translator) as widget:
+            widget.record_button.click()
+
+            transcriber.release.set()
+            qtbot.waitUntil(lambda: widget.transcription_thread is None, timeout=5000)
+            assert not widget.record_button.isEnabled()
+
+            translator.release.set()
+            qtbot.waitUntil(widget.record_button.isEnabled, timeout=5000)
+            assert widget.translation_thread is None
+
+    @pytest.mark.timeout(60)
+    def test_transcriber_error_stops_translator(self, qtbot):
+        transcriber, translator = _BlockingWorker(error_message="failed"), _BlockingWorker()
+        translator.stop = translator.release.set
+        with self._recording(qtbot, transcriber, translator) as widget:
+            transcriber.release.set()
+            qtbot.waitUntil(lambda: not widget._has_worker_threads(), timeout=5000)
+            assert widget.record_button.isEnabled()
 
 
 class TestCopyButtonReset:

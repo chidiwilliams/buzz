@@ -57,7 +57,7 @@ from buzz.widgets.icon import (
 from buzz.translator import Translator
 from buzz.widgets.text_display_box import TextDisplayBox
 from buzz.widgets.toolbar import ToolBar
-from buzz.transcriber.transcriber import TranscriptionOptions
+from buzz.transcriber.transcriber import TranscriptionOptions, segment_separator
 from buzz.widgets.transcriber.advanced_settings_dialog import AdvancedSettingsDialog
 from buzz.widgets.transcription_viewer.export_transcription_menu import (
     ExportTranscriptionMenu,
@@ -1191,6 +1191,13 @@ class TranscriptionViewerWidget(QWidget):
         self.speaker_filter_combo.setCurrentIndex(max(previous_index, 0))
         self.speaker_filter_combo.blockSignals(False)
 
+    def _segment_separator(self) -> str:
+        return segment_separator(
+            self.transcription.language,
+            self.transcription.task,
+            self.transcription.word_level_timings,
+        )
+
     def _render_speakers_view(self, _index=None):
         if not hasattr(self, "text_display_box"):
             return
@@ -1210,6 +1217,7 @@ class TranscriptionViewerWidget(QWidget):
         groups, speaker_order = group_speaker_segments(
             segments,
             paragraph_split_time=paragraph_split_time,
+            separator=self._segment_separator(),
         )
 
         colors = {
@@ -1304,6 +1312,12 @@ class TranscriptionViewerWidget(QWidget):
 
             combined_text = ""
             previous_end_time = None
+            # Speaker labels need the space whatever the language
+            separator = (
+                " "
+                if any(segment.speaker.strip() for segment in segments)
+                else self._segment_separator()
+            )
 
             paragraph_split_time = int(
                 os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000"))
@@ -1314,7 +1328,7 @@ class TranscriptionViewerWidget(QWidget):
                 text = segment.text.strip()
                 if segment.speaker.strip():
                     text = f"{segment.speaker.strip()}: {text}"
-                combined_text += text + " "
+                combined_text += text + separator
                 previous_end_time = segment.end_time
 
             self._set_plain_text_display(combined_text.strip())

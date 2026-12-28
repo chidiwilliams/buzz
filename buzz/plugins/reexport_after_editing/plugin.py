@@ -87,6 +87,13 @@ class ReexportAfterEditingPlugin(BuzzPlugin):
             return
 
         from buzz.transcriber.file_transcriber import write_output
+        from buzz.transcriber.transcriber import segment_separator
+
+        separator = segment_separator(
+            transcription.language,
+            transcription.task,
+            transcription.word_level_timings,
+        )
 
         template = (context.config.get("file_name") or "").strip() or DEFAULT_FILE_NAME
         file_name = output_file_name(transcription, template)
@@ -99,7 +106,12 @@ class ReexportAfterEditingPlugin(BuzzPlugin):
         for output_format in output_formats:
             path = os.path.join(folder, f"{file_name}.{output_format.value}")
             try:
-                write_output(path=path, segments=segments, output_format=output_format)
+                write_output(
+                    path=path,
+                    segments=segments,
+                    output_format=output_format,
+                    separator=separator,
+                )
                 context.log.info("Re-exported %s", path)
             except Exception as exc:
                 context.log.error("Re-export to %s failed: %s", path, exc)

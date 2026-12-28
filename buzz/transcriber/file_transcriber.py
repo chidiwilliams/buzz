@@ -18,6 +18,7 @@ from buzz.transcriber.transcriber import (
     get_output_file_path,
     Segment,
     OutputFormat,
+    segment_separator,
 )
 
 app_env = os.environ.copy()
@@ -138,8 +139,14 @@ class FileTranscriber(QObject):
                 if self.transcription_task.output_directory:
                     # The folder given to the CLI may not exist yet
                     os.makedirs(self.transcription_task.output_directory, exist_ok=True)
+                options = self.transcription_task.transcription_options
                 write_output(
-                    path=default_path, segments=segments, output_format=output_format
+                    path=default_path,
+                    segments=segments,
+                    output_format=output_format,
+                    separator=segment_separator(
+                        options.language, options.task, options.word_level_timings
+                    ),
                 )
             except Exception:
                 logging.exception("Failed to export transcription to %s", default_path)
@@ -339,8 +346,10 @@ def write_output(
     path: str,
     segments: List[Segment],
     output_format: OutputFormat,
-    segment_key: str = 'text'
+    segment_key: str = 'text',
+    separator: str = " ",
 ):
+    """Write segments to a file. ``separator`` joins the segments of a TXT file."""
     logging.debug(
         "Writing transcription output, path = %s, output format = %s, number of segments = %s",
         path,
@@ -364,13 +373,16 @@ def write_output(
         if output_format == OutputFormat.TXT:
             combined_text = ""
             previous_end_time = None
+            # Speaker labels need the space whatever the language
+            if any(getattr(segment, "speaker", "").strip() for segment in segments):
+                separator = " "
 
             paragraph_split_time = int(os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000"))
             
             for segment in segments:
                 if previous_end_time is not None and (segment.start - previous_end_time) >= paragraph_split_time:
                     combined_text += "\n\n"
-                combined_text += segment_content(segment) + " "
+                combined_text += segment_content(segment) + separator
                 previous_end_time = segment.end
 
             file.write(combined_text)

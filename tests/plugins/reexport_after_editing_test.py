@@ -225,3 +225,19 @@ def test_has_translations_for_every_locale(monkeypatch):
             translations = json.load(f)
         assert set(translations) == sources, locale
         assert all(value.strip() for value in translations.values()), locale
+
+
+def test_reexports_cantonese_words_without_spaces(tmp_path):
+    segments = [
+        TranscriptionSegment(i * 100, i * 100 + 100, text, "", "tid")
+        for i, text in enumerate("今日好")
+    ]
+    transcription = _transcription(
+        tmp_path, language="yue", word_level_timings=1, export_formats="txt"
+    )
+
+    reexport.ReexportAfterEditingPlugin().on_viewer_closed(
+        transcription, True, _context(_Service(segments), "out")
+    )
+
+    assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "今日好"
