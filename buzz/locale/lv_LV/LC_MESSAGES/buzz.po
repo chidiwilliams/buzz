@@ -1279,6 +1279,17 @@ msgid "No segments for this speaker."
 msgstr "Šim runātājam nav segmentu."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Tulkojums nav pilnīgs"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmenti, kurus neizdevās iztulkot: {} no {}. To esošie tulkojumi netika mainīti."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "API atslēgas kļūda"
 

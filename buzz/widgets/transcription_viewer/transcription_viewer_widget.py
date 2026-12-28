@@ -141,6 +141,9 @@ class TranscriptionViewerWidget(QWidget):
         self.translation_thread = None
         self.translator = None
         self.translation_requested = False
+        self.queued_translations = 0
+        self.received_translations = 0
+        self.failed_translations = 0
         self.view_mode = ViewMode.TIMESTAMPS
 
         self._init_search_debounce()
@@ -206,6 +209,7 @@ class TranscriptionViewerWidget(QWidget):
         )
         self.translation_thread = QThread()
         self.translator.moveToThread(self.translation_thread)
+        self.translator.translation.connect(self.on_translation_received)
         self.translation_thread.started.connect(self.translator.start)
         self.translation_thread.start()
 
@@ -1598,12 +1602,48 @@ class TranscriptionViewerWidget(QWidget):
 
         self.save_preferences()
 
-        segments = self.table_widget.segments()
+        # Segments without text have nothing to translate
+        segments = [
+            segment for segment in self.table_widget.segments()
+            if segment.value("text").strip()
+        ]
+        self.queued_translations += len(segments)
         logging.debug(
             f"Queueing {len(segments)} segments for translation "
             f"with model {self.transcription_options.llm_model}")
         for segment in segments:
             self.translator.enqueue(segment.value("text"), segment.value("id"))
+
+    def on_translation_received(self, translation: str, _segment_id: int):
+        self.received_translations += 1
+        # The translator reports a failed translation as an empty one
+        if not translation.strip():
+            self.failed_translations += 1
+
+        if self.received_translations < self.queued_translations:
+            return
+
+        failed, total = self.failed_translations, self.queued_translations
+        self.queued_translations = 0
+        self.received_translations = 0
+        self.failed_translations = 0
+
+        # The last results can still arrive after the window was closed
+        if failed and not self._viewer_closed_emitted:
+            self._show_failed_translations(failed, total)
+
+    def _show_failed_translations(self, failed: int, total: int):
+        message_box = QMessageBox(self)
+        message_box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        message_box.setIcon(QMessageBox.Icon.Warning)
+        message_box.setWindowTitle(_("Translation incomplete"))
+        message_box.setText(
+            _("Segments that could not be translated: {} of {}. "
+              "Their existing translations were not changed.").format(failed, total)
+        )
+        message_box.addButton(_("Ok"), QMessageBox.ButtonRole.AcceptRole)
+        # Doesn't block, so the viewer stays usable
+        message_box.open()
 
     def on_resize_button_clicked(self):
         self.transcription_resizer_dialog = TranscriptionResizerWidget(
