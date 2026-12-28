@@ -143,12 +143,18 @@ def to_segments(db_segments) -> List:
 def output_file_name(transcription, template: str) -> str:
     """Fill in the file name template, like Buzz's export file name."""
     from buzz.paths import safe_filename_component
+    from buzz.transcriber.transcriber import FileTranscriptionTask
 
     input_file_name = transcription.name or os.path.splitext(
         os.path.basename(transcription.file or "")
     )[0]
-    # Extracted speech files end with "_speech"
-    if not transcription.name and input_file_name.endswith("_speech"):
+    # A watched file that was deleted after speech extraction is stored under the
+    # name of the temporary "_speech.mp3". An imported file has its own name.
+    if (
+        not transcription.name
+        and transcription.source != FileTranscriptionTask.Source.FILE_IMPORT.value
+        and (transcription.file or "").endswith("_speech.mp3")
+    ):
         input_file_name = input_file_name[: -len("_speech")]
 
     file_name = (

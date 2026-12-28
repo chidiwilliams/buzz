@@ -1475,6 +1475,20 @@ def test_sat_strips_speech_suffix(tmp_path):
     assert result[0].text == "From file."
 
 
+def test_sat_prefers_result_file_with_speech_suffix(tmp_path):
+    """The result of "talk.mp3" must not be taken for the one of "talk_speech.mp3"."""
+    (tmp_path / "talk.txt").write_text("Whole talk.", encoding="utf-8")
+    (tmp_path / "talk_speech.srt").write_text(
+        "1\n00:00:01,000 --> 00:00:03,500\nOnly the speech.\n\n", encoding="utf-8"
+    )
+
+    ctx = _sat_context(config={"check_result_files": True, "check_database": False})
+    task = _SatTask(file_path=str(tmp_path / "talk_speech.mp3"))
+    result = _sat_plugin().check_skip(task, ctx)
+    assert result is not None
+    assert result[0].text == "Only the speech."
+
+
 def test_sat_run_check_skip_integration(qtbot, isolated_plugins, transcription_service, plugin_settings, tmp_path):
     """Manager.run_check_skip calls through to the plugin."""
     from buzz.plugins.manager import PluginManager

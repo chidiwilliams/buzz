@@ -271,9 +271,6 @@ def get_output_file_path(
     display_name: str | None = None,
 ):
     input_file_name = display_name or os.path.splitext(os.path.basename(file_path))[0]
-    # Remove "_speech" suffix from extracted speech files
-    if input_file_name.endswith("_speech"):
-        input_file_name = input_file_name[:-7]
     input_file_name = safe_filename_component(input_file_name)
     date_time_now = datetime.datetime.now().strftime("%d-%b-%Y %H-%M-%S")
 
