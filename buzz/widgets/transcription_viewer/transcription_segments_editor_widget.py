@@ -534,6 +534,10 @@ class TranscriptionSegmentsEditorWidget(QTableView):
         self.setColumnWidth(Column.TRANSLATION.value, text_column_width)
 
     def update_translation(self, translation: str, segment_id: Optional[int] = None):
+        # A failed translation arrives empty, keep what the segment already has
+        if not translation.strip():
+            return
+
         self.has_translations = True
         self.resizeEvent(None)
 

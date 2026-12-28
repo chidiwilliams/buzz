@@ -226,6 +226,27 @@ class TestTranslator:
 
         assert translations == [("", 1), ("", 2)]
 
+    @patch('openai.OpenAI', autospec=True)
+    def test_single_reply_without_text(self, mock_openai, qtbot):
+        mock_chat = Mock()
+        mock_openai.return_value.chat = mock_chat
+        mock_chat.completions.create.return_value = Mock(
+            choices=[Mock(message=Mock(content=None))]
+        )
+
+        transcription_options = TranscriptionOptions(
+            llm_model="llama3",
+            llm_prompt="Please translate this text:",
+        )
+        translator = Translator(
+            transcription_options,
+            AdvancedSettingsDialog(
+                transcription_options=transcription_options, parent=None
+            )
+        )
+
+        assert translator._translate_single("Hello", 1) == ("", 1)
+
 
 class _ChatCompletionsHandler(BaseHTTPRequestHandler):
     def do_POST(self):
