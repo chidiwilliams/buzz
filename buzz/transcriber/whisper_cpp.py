@@ -558,10 +558,9 @@ class WhisperCpp:
         """
         whisper_cli_path = get_whisper_cli_path()
 
-        # whisper-cli reads flac, mp3, ogg and wav directly. Convert anything
-        # else to WAV first, mirroring transcribe().
+        # Ogg files can contain Opus, which whisper-cli cannot decode directly.
         file_to_process, temp_file = WhisperCpp._prepare_input(
-            file_path, ('.mp3', '.wav', '.flac', '.ogg')
+            file_path, ('.mp3', '.wav', '.flac')
         )
 
         cmd = [
