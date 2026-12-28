@@ -462,6 +462,60 @@ def test_transcript_resizer_regroups_with_word_timings(tmp_path, monkeypatch):
     assert captured["segs"][0].end == 2000  # 2.0s * 100
 
 
+@pytest.mark.parametrize(
+    "language,sentences",
+    [
+        ("ur", ["موسم اچھا ہے۔", "آپ کہاں ہیں؟", "گھر پر۔"]),
+        ("ar", ["أين أنت؟", "أنا في البيت."]),
+        ("hi", ["मौसम अच्छा है।", "मैं घर पर हूँ।"]),
+    ],
+)
+@pytest.mark.parametrize(
+    "config,pause", [({}, 0), ({"split_by_punctuation": False}, 1000)]
+)
+def test_transcript_resizer_ends_sentences_at_urdu_arabic_and_hindi_marks(
+    tmp_path, monkeypatch, language, sentences, config, pause
+):
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.plugins.base import PluginContext
+    from types import SimpleNamespace
+    import logging
+    import numpy as np
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+
+    words = []
+    time = 0
+    for sentence in sentences:
+        for word in sentence.split():
+            words.append(SimpleNamespace(text=word, start_time=time, end_time=time + 300))
+            time += 300
+        time += pause
+
+    captured = {}
+    service = SimpleNamespace(
+        get_transcription_segments=lambda transcription_id: words,
+        replace_transcription_segments=lambda tid, segs: captured.update(segs=segs),
+    )
+    task = SimpleNamespace(
+        transcription_options=SimpleNamespace(word_level_timings=True, language=language),
+        file_path=str(audio),
+        original_file_path=str(audio),
+    )
+
+    import buzz.whisper_audio as wa
+    monkeypatch.setattr(wa, "load_audio", lambda path: np.zeros(16000, dtype=np.float32))
+
+    ctx = PluginContext(
+        config=config, transcription_service=service, settings=None,
+        logger=logging.getLogger("test"),
+    )
+    resizer.TranscriptResizerPlugin().on_complete("tid", task, [], ctx)
+
+    assert [segment.text.strip() for segment in captured["segs"]] == sentences
+
+
 def test_transcript_resizer_keeps_millisecond_timestamps(tmp_path, monkeypatch):
     from buzz.plugins.transcript_resizer import plugin as resizer
     from buzz.plugins.base import PluginContext
