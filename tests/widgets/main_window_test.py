@@ -1466,6 +1466,34 @@ class TestMainWindowFolderWatch:
 
         window.close()
 
+    def test_should_store_deleted_source_not_extracted_speech(
+        self, qtbot: QtBot, db, transcription_service, tmp_path
+    ):
+        window = MainWindow(transcription_service)
+        qtbot.add_widget(window)
+
+        task = FileTranscriptionTask(
+            transcription_options=TranscriptionOptions(extract_speech=True),
+            file_transcription_options=FileTranscriptionOptions(),
+            model_path="",
+            file_path=str(tmp_path / "talk.mp4"),
+            original_file_path=str(tmp_path / "talk.mp4"),
+            output_directory=str(tmp_path),
+            source=FileTranscriptionTask.Source.FOLDER_WATCH,
+            delete_source_file=True,
+        )
+        transcription_service.create_transcription(task)
+        task.file_path = str(tmp_path / "temporary" / "talk_speech.mp3")
+
+        window.on_task_completed(task, [])
+
+        transcription = transcription_service.transcription_dao.find_by_id(
+            str(task.uid)
+        )
+        assert transcription.file == str(tmp_path / "talk.mp4")
+
+        window.close()
+
 
 class TestMainWindowUrlImport:
     def test_should_store_downloaded_audio_not_extracted_speech(

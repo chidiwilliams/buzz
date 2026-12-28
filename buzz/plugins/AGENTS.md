@@ -197,6 +197,8 @@ Passed to every hook. Fields:
 
 - `task` is a `FileTranscriptionTask` (see `buzz/transcriber/transcriber.py`):
   `file_path`, `original_file_path`, `uid`, `transcription_options`, etc.
+  With "Extract speech" on, `file_path` is a temporary file outside the source
+  folder. Use `original_file_path or file_path` to save next to the source.
 - `transcription` (`on_viewer_closed`) is a `Transcription` database record
   (see `buzz/db/entity/transcription.py`).
 - `segments` is a `list[Segment]`; `Segment(start, end, text, translation="")`

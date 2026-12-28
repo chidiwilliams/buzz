@@ -413,9 +413,6 @@ class FileTranscriberQueueWorker(QObject):
         thread was running, so cancel_task had nothing to stop."""
         if self.current.task.uid not in self.canceled_tasks:
             return False
-        # No transcriber will report completion, so on_task_completed won't
-        # get to remove the extracted speech file.
-        self._remove_speech_file()
         self.is_running = False
         self._on_task_finished()
         return True
@@ -480,13 +477,18 @@ class FileTranscriberQueueWorker(QObject):
             device = "cuda" if torch.cuda.is_available() else "cpu"
 
         task_file_path = Path(self.current.task.file_path)
-        speech_path = task_file_path.with_name(f"{task_file_path.stem}_speech.mp3")
-
-        status = self._extract_speech(str(task_file_path), str(speech_path), device)
+        try:
+            # Not next to the source, where the user may have a file of that name
+            speech_path = Path(
+                tempfile.mkdtemp(prefix="buzz-"), f"{task_file_path.stem}_speech.mp3"
+            )
+            self.speech_path = speech_path
+            status = self._extract_speech(str(task_file_path), str(speech_path), device)
+        except OSError as exc:
+            logging.error("Failed to start speech extraction: %s", exc)
+            status = "error"
 
         if status == "error":
-            # A terminated child can't remove its half-written output.
-            _remove_partial_speech_file(str(speech_path))
             # Canceling kills the extraction process, which also reads as an
             # error here. Reporting it would overwrite the canceled status.
             if self.current.task.uid not in self.canceled_tasks:
@@ -495,9 +497,11 @@ class FileTranscriberQueueWorker(QObject):
                     _("Speech extraction failed! Check your internet connection \u2014 a model may need to be downloaded."),
                 )
         elif status == "ok":
-            self.speech_path = speech_path
             if not self.current.task.original_file_path:
                 self.current.task.original_file_path = str(task_file_path)
+            # Without an output folder, exports go to the folder of file_path
+            if not self.current.task.output_directory:
+                self.current.task.output_directory = str(task_file_path.parent)
             self.current.task.file_path = str(speech_path)
 
         return status
@@ -724,6 +728,7 @@ class FileTranscriberQueueWorker(QObject):
             self.task_activity.finish(activity_token)
         if task is not self.current.task or activity_token != self.current.activity_token:
             return
+        self._remove_speech_file()
         self.current.activity_token = None
         self.is_running = False
         # Use signal to avoid blocking in signal handler context
@@ -844,7 +849,8 @@ class FileTranscriberQueueWorker(QObject):
     def _remove_speech_file(self):
         if self.speech_path is not None:
             try:
-                Path(self.speech_path).unlink()
+                Path(self.speech_path).unlink(missing_ok=True)
+                Path(self.speech_path).parent.rmdir()
             except Exception:
                 pass
             self.speech_path = None
@@ -865,3 +871,4 @@ class FileTranscriberQueueWorker(QObject):
 
         # Terminate the speech extraction process if one is still running.
         self._terminate_speech_extractor_process()
+        self._remove_speech_file()
