@@ -253,9 +253,7 @@ msgstr "Usar somente a CPU e desabilitar aceleração por GPU"
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Ative isso se modelos maiores não couberem na memória da GPU e o Buzz "
-"travarMarque isso se modelos maiores não couberem na memória da GPU e o Buzz "
-"travar"
+"Marque isso se modelos maiores não couberem na memória da GPU e o Buzz travar"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -814,8 +812,7 @@ msgstr ""
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
 "Não foi possível reiniciar a transcrição: trabalhador de transcrição não "
-"encontrado.Não foi possível reiniciar a transcrição: trabalhador de "
-"transcrição não encontrado."
+"encontrado."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1328,9 +1325,8 @@ msgstr "Duração desejada da legenda"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
-"Disponível apenas se os tempos de nível de palavra estavam desativados "
-"durante a transcriçãoDisponível apenas se os tempos em nível de palavra "
-"foram desabilitados durante a transcrição"
+"Disponível apenas se os tempos em nível de palavra foram desabilitados "
+"durante a transcrição"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1358,9 +1354,8 @@ msgstr "Mesclar"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
-"Disponível apenas se os tempos de nível de palavra estavam ativados durante "
-"a transcriçãoDisponível apenas se os tempos em nível de palavra foram "
-"habilitados durante a transcrição"
+"Disponível apenas se os tempos em nível de palavra foram habilitados durante "
+"a transcrição"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
