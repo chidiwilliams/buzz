@@ -1557,6 +1557,14 @@ msgstr ""
 "OpenAI-API-Schlüssel konnte nicht im Schlüsselbund gespeichert werdenDer "
 "OpenAI-API-Schlüssel kann nicht im Schlüsselbund gespeichert werden"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "nicht ausgewählt"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Die Ordnerüberwachung ist aktiviert, aber diese Ordner fehlen:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

@@ -1528,6 +1528,14 @@ msgstr "Izvēlieties mapi"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Neizdevās saglabāt OpenAI API atslēgu atslēgu saišķī"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "nav izvēlēta"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Mapes vērošana ir ieslēgta, bet trūkst šo mapju:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

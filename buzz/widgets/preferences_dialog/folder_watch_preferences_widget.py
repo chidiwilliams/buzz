@@ -178,6 +178,8 @@ class FolderWatchPreferencesWidget(QWidget):
         folder = resolve_document_portal_path(
             QFileDialog.getExistingDirectory(self, _("Select Input Folder"))
         )
+        if not folder:
+            return
         self.input_folder_line_edit.setText(folder)
         self.on_input_folder_changed(folder)
 

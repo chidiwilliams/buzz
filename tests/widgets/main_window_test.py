@@ -9,7 +9,7 @@ from unittest.mock import call, patch, Mock
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import QSettings, QSize, Qt
 from PyQt6.QtGui import QKeyEvent, QAction
 from PyQt6.QtWidgets import (
     QMessageBox,
@@ -36,6 +36,7 @@ from buzz.transcriber.transcriber import (
 )
 from buzz.widgets.main_window import MainWindow
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import FileTranscriptionPreferences
+from buzz.widgets.preferences_dialog.models.preferences import Preferences
 from buzz.widgets.transcriber.file_transcriber_widget import FileTranscriberWidget
 from buzz.widgets.transcriber.speaker_identification_options_widget import (
     SpeakerIdentificationOptions,
@@ -1354,6 +1355,75 @@ class TestMainWindow:
 
 
 class TestMainWindowFolderWatch:
+    @staticmethod
+    def _preferences(input_directory, output_directory, enabled=True) -> Preferences:
+        preferences = Preferences.load(QSettings())
+        preferences.folder_watch.enabled = enabled
+        preferences.folder_watch.input_directory = str(input_directory)
+        preferences.folder_watch.output_directory = str(output_directory)
+        return preferences
+
+    @staticmethod
+    def _error_texts(window: MainWindow) -> List[str]:
+        return [box.text() for box in window.findChildren(QMessageBox)]
+
+    def test_should_show_error_at_startup_when_watch_folders_are_missing(
+        self, qtbot: QtBot, transcription_service, tmp_path
+    ):
+        input_directory = tmp_path / "missing input"
+        preferences = self._preferences(input_directory, "")
+        with patch.object(MainWindow, "load_preferences", return_value=preferences):
+            window = MainWindow(transcription_service)
+        qtbot.add_widget(window)
+
+        qtbot.wait_until(lambda: bool(self._error_texts(window)), timeout=3000)
+
+        assert self._error_texts(window) == [
+            _("Folder watch is enabled, but these folders are missing:")
+            + f"\n\n{_('Input folder')}: {input_directory}"
+            + f"\n{_('Output folder')}: {_('not selected')}"
+        ]
+        window.close()
+
+    def test_should_list_only_missing_folder_when_preferences_change(
+        self, qtbot: QtBot, transcription_service, tmp_path
+    ):
+        window = MainWindow(transcription_service)
+        qtbot.add_widget(window)
+        output_directory = tmp_path / "missing output"
+
+        with patch.object(window, "save_preferences"):
+            window.on_preferences_changed(
+                self._preferences(tmp_path, output_directory)
+            )
+        qtbot.wait_until(lambda: bool(self._error_texts(window)), timeout=3000)
+
+        (text,) = self._error_texts(window)
+        assert str(output_directory) in text
+        assert _("Input folder") not in text
+        window.close()
+
+    @pytest.mark.parametrize("enabled", [True, False])
+    def test_should_not_show_error_when_folders_exist_or_watch_is_disabled(
+        self, qtbot: QtBot, transcription_service, tmp_path, enabled
+    ):
+        window = MainWindow(transcription_service)
+        qtbot.add_widget(window)
+        input_directory = tmp_path / "input"
+        output_directory = tmp_path / "output"
+        if enabled:
+            input_directory.mkdir()
+            output_directory.mkdir()
+
+        with patch.object(window, "save_preferences"):
+            window.on_preferences_changed(
+                self._preferences(input_directory, output_directory, enabled)
+            )
+        qtbot.wait(100)
+
+        assert self._error_texts(window) == []
+        window.close()
+
     def test_should_store_new_file_path_after_folder_watch_move(
         self, qtbot: QtBot, db, transcription_service, tmp_path
     ):
