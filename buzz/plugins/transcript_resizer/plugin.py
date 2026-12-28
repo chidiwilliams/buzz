@@ -31,9 +31,6 @@ _ = plugin_gettext(__file__)
 # Matches a segment whose text ends with sentence-ending punctuation.
 SENTENCE_END = re.compile(r".*[.!?。！？]")
 
-# Languages that don't use spaces between words.
-NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
-
 DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/,/, "
 
 
@@ -170,7 +167,7 @@ class TranscriptResizerPlugin(BuzzPlugin):
         import stable_whisper
 
         from buzz import whisper_audio
-        from buzz.transcriber.transcriber import Segment
+        from buzz.transcriber.transcriber import NON_SPACE_LANGUAGES, Segment
 
         is_non_space = language in NON_SPACE_LANGUAGES
         separator = "" if is_non_space else " "

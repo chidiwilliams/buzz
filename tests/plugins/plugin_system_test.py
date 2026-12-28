@@ -621,6 +621,40 @@ def test_export_docx_writes_file(tmp_path):
     assert "Hello world." in document
 
 
+def test_export_docx_joins_cantonese_words_without_spaces(tmp_path):
+    import logging
+    import types
+    import zipfile
+
+    from buzz.plugins.base import PluginContext
+    from buzz.plugins.export_docx import plugin as ed
+    from buzz.transcriber.transcriber import TranscriptionOptions
+
+    segments = [
+        types.SimpleNamespace(text=text, start_time=i * 100, end_time=i * 100 + 100)
+        for i, text in enumerate("今日好")
+    ]
+    ctx = PluginContext(
+        config={"output_folder": str(tmp_path)},
+        transcription_service=types.SimpleNamespace(
+            get_transcription_segments=lambda transcription_id: segments
+        ),
+        settings=None,
+        logger=logging.getLogger("test"),
+    )
+    task = types.SimpleNamespace(
+        file_path="/tmp/a.wav",
+        original_file_path="/tmp/a.wav",
+        transcription_options=TranscriptionOptions(
+            language="yue", word_level_timings=True
+        ),
+    )
+    ed.ExportDocxPlugin().on_complete("tid", task, [], ctx)
+
+    with zipfile.ZipFile(tmp_path / "a.docx") as docx:
+        assert "今日好" in docx.read("word/document.xml").decode("utf-8")
+
+
 def test_plugins_dialog_builds_and_wraps(qtbot):
     from PyQt6.QtCore import Qt
     from buzz.widgets.plugins_dialog.plugins_dialog import PluginsDialog

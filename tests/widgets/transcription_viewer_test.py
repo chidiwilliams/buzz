@@ -516,6 +516,39 @@ class TestTranscriptionViewerWidget:
         assert segment["text"] == "今日好。"
         assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
 
+    @pytest.mark.parametrize("view_mode", [ViewMode.TEXT, ViewMode.SPEAKERS])
+    def test_text_views_join_cantonese_words_without_spaces(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao,
+            transcription_service, shortcuts, view_mode
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="yue",
+                word_level_timings=1,
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for i, text in enumerate("今日好"):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(i * 100, i * 100 + 100, text, "", str(id))
+            )
+
+        widget = TranscriptionViewerWidget(
+            transcription_dao.find_by_id(str(id)), transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.view_mode = view_mode
+        widget.reset_view()
+
+        assert "今日好" in widget.text_display_box.toPlainText()
+        widget.close()
+
     # TODO - Fix this test on Windows, should work.
     #  Possibly the `on_loop_toggle_changed` gets triggered on setChecked
     @pytest.mark.skipif(sys.platform.startswith("win"), reason="Skipping on Windows")

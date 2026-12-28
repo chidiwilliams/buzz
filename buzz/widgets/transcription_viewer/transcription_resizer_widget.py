@@ -28,7 +28,7 @@ from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
 from buzz.widgets.line_edit import LineEdit
-from buzz.transcriber.transcriber import Segment
+from buzz.transcriber.transcriber import NON_SPACE_LANGUAGES, Segment
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
@@ -36,8 +36,6 @@ from buzz.widgets.preferences_dialog.models.file_transcription_preferences impor
 
 SENTENCE_END = re.compile(r'.*[.!?。！？]')
 
-# Languages that don't use spaces between words
-NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
 
 class TranscriptionWorker(QObject):
     finished = pyqtSignal(list)
