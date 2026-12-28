@@ -572,6 +572,55 @@ def test_transcript_resizer_joins_cantonese_words_without_spaces(tmp_path, monke
     assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
 
 
+@pytest.mark.parametrize("language", ["yue", "zh"])
+def test_transcript_resizer_keeps_spaces_in_translations(tmp_path, monkeypatch, language):
+    import logging
+    import sys
+    import types
+
+    import buzz.whisper_audio as wa
+    from buzz.plugins.base import PluginContext
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.transcriber.transcriber import Task, TranscriptionOptions
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+    segments = [
+        types.SimpleNamespace(text=text, start_time=i * 100, end_time=i * 100 + 100)
+        for i, text in enumerate(["It", "is", "good."])
+    ]
+    transcripts = []
+
+    def transcribe_any(func, **kwargs):
+        transcripts.append(func(None))
+        return types.SimpleNamespace(segments=[])
+
+    monkeypatch.setattr(wa, "load_audio", lambda path: b"audio")
+    monkeypatch.setitem(
+        sys.modules, "stable_whisper", types.SimpleNamespace(transcribe_any=transcribe_any)
+    )
+    ctx = PluginContext(
+        config={},
+        transcription_service=types.SimpleNamespace(
+            get_transcription_segments=lambda transcription_id: segments
+        ),
+        settings=None,
+        logger=logging.getLogger("test"),
+    )
+    task = types.SimpleNamespace(
+        file_path=str(audio),
+        original_file_path=str(audio),
+        # Language of the audio, the text is in English
+        transcription_options=TranscriptionOptions(
+            language=language, task=Task.TRANSLATE, word_level_timings=True
+        ),
+    )
+
+    resizer.TranscriptResizerPlugin().on_complete("tid", task, [], ctx)
+
+    assert transcripts[0]["segments"][0]["text"] == "It is good. "
+
+
 def test_export_docx_loads():
     from buzz.plugins.loader import load_plugin_from_dir
 

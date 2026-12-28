@@ -516,6 +516,37 @@ class TestTranscriptionViewerWidget:
         assert segment["text"] == "今日好。"
         assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
 
+    @pytest.mark.parametrize("language", ["yue", "zh"])
+    def test_transcription_worker_keeps_spaces_in_translations(
+            self, transcription_dao, transcription_segment_dao, transcription_service, language
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                # Language of the audio, the text is in English
+                language=language,
+                task=Task.TRANSLATE.value,
+                model_type=ModelType.WHISPER_CPP.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for i, text in enumerate(["It", "is", "good."]):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(i * 100, i * 100 + 100, text, "", str(id))
+            )
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        assert worker.get_transcript(None)["segments"][0]["text"] == "It is good. "
+
     @pytest.mark.parametrize("view_mode", [ViewMode.TEXT, ViewMode.SPEAKERS])
     def test_text_views_join_cantonese_words_without_spaces(
             self, qtbot: QtBot, transcription_dao, transcription_segment_dao,

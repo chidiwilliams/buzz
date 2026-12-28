@@ -28,7 +28,7 @@ from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
 from buzz.widgets.line_edit import LineEdit
-from buzz.transcriber.transcriber import NON_SPACE_LANGUAGES, Segment
+from buzz.transcriber.transcriber import Segment, segment_separator
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
@@ -52,12 +52,10 @@ class TranscriptionWorker(QObject):
             transcription_id=self.transcription.id_as_uuid
         )
 
-        # Check if the language uses spaces between words
-        language = self.transcription.language or ""
-        is_non_space_language = language in NON_SPACE_LANGUAGES
-
-        # For non-space languages, don't add spaces between words
-        separator = "" if is_non_space_language else " "
+        # Only word-level transcripts are merged
+        separator = segment_separator(
+            self.transcription.language, self.transcription.task, True
+        )
 
         segments = []
         words = []
