@@ -1522,6 +1522,14 @@ msgstr "入力フォルダを選択"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "OpenAI API キーをkeyringに保存できません"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "未選択"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "フォルダ監視が有効になっていますが、次のフォルダが見つかりません:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

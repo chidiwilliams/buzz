@@ -1541,6 +1541,14 @@ msgstr "Selecionar Pasta de Entrada"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Não foi possível salvar a chave da API OpenAI no cofre de chaves"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "não selecionada"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "O monitoramento de pasta está habilitado, mas estas pastas não foram encontradas:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
