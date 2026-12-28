@@ -354,11 +354,8 @@ class RecordingTranscriber(QObject):
             )
             effective_task = Task.TRANSCRIBE.value
         else:
-            language = (
-                self.transcription_options.language
-                if self.transcription_options.language is not None
-                else "en"
-            )
+            # None lets the model detect the language
+            language = self.transcription_options.language or None
             effective_task = self.transcription_options.task.value
 
         return model.transcribe(

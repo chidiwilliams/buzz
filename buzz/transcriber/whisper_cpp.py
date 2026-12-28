@@ -10,7 +10,12 @@ import json
 from typing import List, Optional
 from buzz import metadata_cache
 from buzz.assets import APP_BASE_DIR
-from buzz.transcriber.transcriber import Segment, Task, FileTranscriptionTask
+from buzz.transcriber.transcriber import (
+    NON_SPACE_LANGUAGES,
+    FileTranscriptionTask,
+    Segment,
+    Task,
+)
 from buzz.transcriber.file_transcriber import app_env
 
 
@@ -342,8 +347,7 @@ class WhisperCpp:
         """Parse word-level timings from whisper-cli JSON output."""
         segments = []
         transcription = result.get("transcription", [])
-        non_space_languages = {"zh", "yue", "ja", "th", "lo", "km", "my"}
-        is_non_space_language = language in non_space_languages
+        is_non_space_language = language in NON_SPACE_LANGUAGES
 
         # Filter out bogus / uncommitted chunk fragments superseded by a subsequent chunk
         valid_transcription = []

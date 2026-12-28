@@ -94,6 +94,7 @@ Folder watch lets Buzz transcribe audio and video files automatically. Buzz watc
 transcribes every new media file that appears in it, while Buzz is running.
 
 **Enable folder watch** - Turns folder watch on or off. The other options are available only when it is enabled.
+Files are watched once both an input folder and an output folder are chosen.
 
 **Input folder** - Folder to watch for new files. Subfolders are watched too. Hidden files and folders are ignored.
 Buzz waits until a file has stopped changing for about 30 seconds before transcribing it, so files

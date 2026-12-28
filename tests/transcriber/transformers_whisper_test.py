@@ -2,7 +2,8 @@ import os
 import sys
 import platform
 import subprocess
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
@@ -111,6 +112,32 @@ class TestGetMmsRepoId:
         with patch("os.path.exists", return_value=True), \
              patch("buzz.transformers_whisper.os.sep", "/"):
             assert transcriber._get_mms_repo_id() == "openai/whisper-large-v3"
+
+
+class TestWhisperGenerateOptions:
+    @pytest.mark.parametrize(
+        "config,expected_kwargs,expected_language",
+        [
+            ({"is_multilingual": True}, {"language": "en", "task": "transcribe"}, "en"),
+            # Models without the flag are treated as multilingual
+            ({}, {"language": "en", "task": "transcribe"}, "en"),
+            # English-only models raise if language or task is set
+            ({"is_multilingual": False}, {}, None),
+        ],
+    )
+    def test_language_and_task(self, config, expected_kwargs, expected_language):
+        model = MagicMock(generation_config=SimpleNamespace(**config))
+        with patch("buzz.transformers_whisper.cuda_works", return_value=False), \
+             patch("buzz.transformers_whisper.AutoModelForSpeechSeq2Seq.from_pretrained", return_value=model), \
+             patch("buzz.transformers_whisper.AutoProcessor.from_pretrained"), \
+             patch("buzz.transformers_whisper.pipeline") as pipeline:
+            pipeline.return_value.return_value = {"text": "", "chunks": []}
+            TransformersTranscriber("openai/whisper-tiny.en").transcribe(
+                np.zeros(16000, dtype=np.float32), language="en", task="transcribe"
+            )
+
+        assert pipeline.call_args.kwargs["generate_kwargs"] == expected_kwargs
+        assert model.generation_config.language == expected_language
 
 
 class TestLoadAudioInput:
