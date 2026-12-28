@@ -186,6 +186,9 @@ class FileTranscriber(QObject):
             "progress_hooks": [self.on_download_progress],
             "outtmpl": download_template,
             "logger": logging.getLogger(),
+            # A link copied from an open playlist names the playlist as well
+            # (watch?v=...&list=...). Take the linked video, not the whole list.
+            "noplaylist": True,
         }
 
         if cookiefile:

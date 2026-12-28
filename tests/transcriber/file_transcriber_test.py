@@ -241,6 +241,25 @@ def test_downloaded_file_path_rejects_missing_reported_file(tmp_path):
         _downloaded_file_path({"filepath": str(missing)})
 
 
+def test_url_download_takes_only_the_linked_video_of_a_playlist(monkeypatch, tmp_path):
+    transcriber = make_transcriber()
+    options = {}
+    downloaded_file = tmp_path / "source.webm"
+    downloaded_file.write_bytes(b"downloaded audio")
+    monkeypatch.setattr(FakeYoutubeDL, "downloaded_file", downloaded_file)
+    monkeypatch.setattr(
+        FakeYoutubeDL, "on_extract", lambda ydl: options.update(ydl.options)
+    )
+    monkeypatch.setattr("yt_dlp.YoutubeDL", FakeYoutubeDL)
+    monkeypatch.setattr(
+        "buzz.transcriber.file_transcriber.subprocess.Popen", fake_popen()
+    )
+
+    transcriber._download_from_url()
+
+    assert options["noplaylist"] is True
+
+
 def test_url_download_rejects_ffmpeg_failure_with_empty_stderr(
     monkeypatch, tmp_path
 ):
