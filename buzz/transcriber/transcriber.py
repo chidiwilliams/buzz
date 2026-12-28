@@ -141,6 +141,29 @@ LANGUAGES = {
     "yue": _("Cantonese"),
 }
 
+# Languages written without spaces between words. Word-level timings give one
+# segment per character for these.
+NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
+
+
+def segment_separator(
+    language: Optional[str],
+    task: "Task | str | None",
+    word_level_timings: "bool | int | None",
+) -> str:
+    """Return what to put between segments when joining them into running text.
+
+    Nothing for word-level segments of a language written without spaces. Whole
+    sentences keep the space, as do translations, which are in English.
+    """
+    if (
+        word_level_timings
+        and language in NON_SPACE_LANGUAGES
+        and task not in (Task.TRANSLATE, Task.TRANSLATE.value)
+    ):
+        return ""
+    return " "
+
 
 @dataclass()
 class TranscriptionOptions:
@@ -271,9 +294,6 @@ def get_output_file_path(
     display_name: str | None = None,
 ):
     input_file_name = display_name or os.path.splitext(os.path.basename(file_path))[0]
-    # Remove "_speech" suffix from extracted speech files
-    if input_file_name.endswith("_speech"):
-        input_file_name = input_file_name[:-7]
     input_file_name = safe_filename_component(input_file_name)
     date_time_now = datetime.datetime.now().strftime("%d-%b-%Y %H-%M-%S")
 
