@@ -742,8 +742,10 @@ class TestTranscriberMetadata:
             "segments": [{"avg_logprob": -0.3, "words": []}]
         }
 
-    def test_hugging_face(self, metadata_dir):
+    @pytest.mark.parametrize("language", ["en", "ko", None])
+    def test_hugging_face(self, metadata_dir, language):
         task = self.make_task(ModelType.HUGGING_FACE)
+        task.transcription_options.language = language
         result = {
             "text": "Hello",
             "segments": [{"start": 0.0, "end": 1.5, "text": "Hello", "score": 0.9}],
@@ -754,5 +756,6 @@ class TestTranscriberMetadata:
         with patch("buzz.transformers_whisper.TransformersTranscriber", return_value=model):
             segments = WhisperFileTranscriber.transcribe_hugging_face(task)
 
+        assert model.transcribe.call_args.kwargs["language"] == language
         assert [segment.text for segment in segments] == ["Hello"]
         assert metadata_cache.load_metadata(task.uid, metadata_cache.HUGGING_FACE) == result

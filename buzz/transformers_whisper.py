@@ -246,14 +246,14 @@ class TransformersTranscriber:
     def transcribe(
         self,
         audio: Union[str, np.ndarray],
-        language: str,
+        language: str | None,
         task: str,
         word_timestamps: bool = False,
         initial_prompt: str = "",
     ):
         """Transcribe audio using a Whisper, MMS, Parakeet, VibeVoice, Qwen3 ASR or FunASR model."""
         if self._is_mms:
-            return self._transcribe_mms(audio, language)
+            return self._transcribe_mms(audio, language or "eng")
         elif self._is_parakeet:
             return self._transcribe_parakeet(audio)
         elif self._is_vibevoice:
@@ -291,7 +291,7 @@ class TransformersTranscriber:
     def _transcribe_whisper(
         self,
         audio: Union[str, np.ndarray],
-        language: str,
+        language: str | None,
         task: str,
         word_timestamps: bool = False,
         initial_prompt: str = "",
@@ -700,7 +700,7 @@ class TransformersTranscriber:
     def _transcribe_qwen(
         self,
         audio: Union[str, np.ndarray],
-        language: str,
+        language: str | None,
     ):
         """Transcribe using a Qwen3 ASR model (e.g. Qwen/Qwen3-ASR-1.7B-hf).
 
@@ -796,7 +796,7 @@ class TransformersTranscriber:
     def _transcribe_fun_asr(
         self,
         audio: Union[str, np.ndarray],
-        language: str,
+        language: str | None,
         initial_prompt: str = "",
     ):
         """Transcribe using a FunASR model (e.g. FunAudioLLM/Fun-ASR-Nano-2512-hf).
