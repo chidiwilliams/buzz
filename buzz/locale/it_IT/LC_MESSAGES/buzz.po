@@ -1551,6 +1551,14 @@ msgstr "Seleziona cartella di input"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Impossibile salvare la chiave API OpenAI nel portachiavi"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "non selezionata"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Il controllo cartelle è abilitato, ma mancano queste cartelle:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."

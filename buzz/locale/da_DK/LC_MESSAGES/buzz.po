@@ -1538,6 +1538,14 @@ msgstr "Vælg inputmappe"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Kan ikke gemme OpenAI API-nøgle i nøgleringen"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "ikke valgt"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Mappeovervågning er aktiveret, men disse mapper mangler:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
