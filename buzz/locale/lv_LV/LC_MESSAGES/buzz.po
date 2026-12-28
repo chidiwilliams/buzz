@@ -251,8 +251,8 @@ msgstr "Izmantot tikai CPU un deaktivēt GPU paātrināšanu"
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Iestatiet, ja lielāki modeļi neietilpst GPU atmiņā un Buzz avarēAktivizējiet "
-"šo, ja lielāki modeļi neietilpst jūsu video kartes atmiņā un Buzz avarē"
+"Aktivizējiet šo, ja lielāki modeļi neietilpst jūsu video kartes atmiņā un "
+"Buzz avarē"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -531,7 +531,7 @@ msgstr "Runas atpazīšanas iestatījumi"
 #: buzz/widgets/transcriber/advanced_settings_dialog.py
 msgid "Initial Prompt:"
 msgstr ""
-"Sākotnējais uzaicinājums:Sākotnējais\n"
+"Sākotnējais\n"
 "vaicājums:"
 
 #: buzz/widgets/transcriber/advanced_settings_dialog.py
@@ -1279,6 +1279,17 @@ msgid "No segments for this speaker."
 msgstr "Šim runātājam nav segmentu."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Tulkojums nav pilnīgs"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmenti, kurus neizdevās iztulkot: {} no {}. To esošie tulkojumi netika mainīti."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "API atslēgas kļūda"
 
@@ -1540,8 +1551,8 @@ msgstr "Mapes vērošana ir ieslēgta, bet trūkst šo mapju:"
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
 msgstr ""
-"Whisper serveris neizdevās palaist. Sīkāk skatīt žurnālos.Whisper serverim "
-"neizdevās ieslēgties. Lūdzu pārbaudiet lietotnes žurnāla ierakstus."
+"Whisper serverim neizdevās ieslēgties. Lūdzu pārbaudiet lietotnes žurnāla "
+"ierakstus."
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

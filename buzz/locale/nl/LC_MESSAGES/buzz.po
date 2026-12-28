@@ -256,9 +256,8 @@ msgstr "Alleen CPU gebruiken en GPU-versnelling uitschakelen"
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Stel dit in als grotere modellen niet passen in uw GPU-geheugen en Buzz "
-"crashtGebruik dit als grotere modellen niet in het GPU-geheugen passen en "
-"Buzz crasht"
+"Gebruik dit als grotere modellen niet in het GPU-geheugen passen en Buzz "
+"crasht"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -512,8 +511,8 @@ msgstr "Model:"
 #: buzz/transcriber/recording_transcriber.py
 msgid "First time use of a model may take up to several minutest to load."
 msgstr ""
-"Eerste gebruik van een model kan enkele minuten duren om te laden.Let op: de "
-"eerste keer kan het enkele minuten duren voordat het model geladen is."
+"Let op: de eerste keer kan het enkele minuten duren voordat het model "
+"geladen is."
 
 #: buzz/widgets/transcriber/transcription_options_group_box.py
 msgid "Api Key:"
@@ -820,9 +819,8 @@ msgstr ""
 #: buzz/widgets/transcription_tasks_table_widget.py
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
-"Kon transcriptie niet opnieuw starten: transcribeerder niet "
-"gevonden.Transcriptie kon niet opnieuw worden gestart: transcriptieproces "
-"niet gevonden."
+"Transcriptie kon niet opnieuw worden gestart: transcriptieproces niet "
+"gevonden."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1292,6 +1290,17 @@ msgid "No segments for this speaker."
 msgstr "Geen segmenten voor deze spreker."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Vertaling onvolledig"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmenten die niet vertaald konden worden: {} van {}. Hun bestaande vertalingen zijn niet gewijzigd."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "Api-sleutel vereist"
 
@@ -1334,9 +1343,8 @@ msgstr "Voorkeurslengte van ondertiteling"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
-"Alleen beschikbaar als woordniveautijden waren uitgeschakeld tijdens de "
-"transcriptieAlleen beschikbaar als timings op woordniveau zijn uitgeschakeld "
-"tijdens transcriptie"
+"Alleen beschikbaar als timings op woordniveau zijn uitgeschakeld tijdens "
+"transcriptie"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1364,9 +1372,8 @@ msgstr "Samenvoegen"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
-"Alleen beschikbaar als woordniveautijden waren ingeschakeld tijdens de "
-"transcriptieAlleen beschikbaar als timings op woordniveau zijn ingeschakeld "
-"tijdens transcriptie"
+"Alleen beschikbaar als timings op woordniveau zijn ingeschakeld tijdens "
+"transcriptie"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
@@ -1559,8 +1566,7 @@ msgstr "Map bijhouden is ingeschakeld, maar deze mappen ontbreken:"
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
 msgstr ""
-"Whisper-server kon niet starten. Controleer de logboeken voor details.De "
-"Whisper-server kon niet worden gestart. Raadpleeg de logboeken voor meer "
+"De Whisper-server kon niet worden gestart. Raadpleeg de logboeken voor meer "
 "informatie."
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py

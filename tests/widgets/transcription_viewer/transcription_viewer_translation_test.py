@@ -5,6 +5,7 @@ import uuid
 from unittest.mock import Mock, patch
 
 import pytest
+from PyQt6.QtWidgets import QMessageBox
 from pytestqt.qtbot import QtBot
 
 from buzz.db.entity.transcription import Transcription
@@ -227,3 +228,100 @@ class TestTranscriptionViewerTranslation:
         assert next_widget.transcription_options.llm_prompt != ""
 
         next_widget.close()
+
+    @staticmethod
+    def reply_with(first: str, second: str):
+        """Replies matching the request, as the translator may send the two
+        segments in one batch or one by one"""
+        def create(**kwargs):
+            text = kwargs["messages"][1]["content"]
+            text = text.replace("First segment", first)
+            text = text.replace("Second segment", second)
+            return Mock(choices=[Mock(message=Mock(content=text))])
+        return create
+
+    @staticmethod
+    def refuse(**_kwargs):
+        return Mock(choices=[Mock(message=Mock(content=None))])
+
+    def translate(self, qtbot, widget):
+        widget.transcription_options.llm_model = "llama3"
+        widget.transcription_options.llm_prompt = "Translate this:"
+        widget.run_translation()
+        assert widget.queued_translations > 0
+        # Back to zero once every queued segment has been answered
+        qtbot.wait_until(lambda: widget.queued_translations == 0, timeout=10 * 1000)
+
+    @staticmethod
+    def saved_translations(transcription, transcription_service):
+        return [
+            segment.translation
+            for segment in transcription_service.get_transcription_segments(
+                transcription.id_as_uuid)
+        ]
+
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            pytest.param(RuntimeError("Service unavailable"), id="api_error"),
+            pytest.param(refuse, id="refusal"),
+        ],
+    )
+    def test_failed_translation_keeps_existing_and_tells_the_user(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts,
+        viewer_settings, openai_client, failure
+    ):
+        widget = self.open_viewer(
+            qtbot, transcription, transcription_service, shortcuts)
+        create = openai_client.chat.completions.create
+
+        create.side_effect = self.reply_with("Pirmais", "Otrais")
+        self.translate(qtbot, widget)
+        assert self.saved_translations(
+            transcription, transcription_service) == ["Pirmais", "Otrais"]
+        assert widget.findChildren(QMessageBox) == []
+
+        create.side_effect = failure
+        self.translate(qtbot, widget)
+
+        assert self.saved_translations(
+            transcription, transcription_service) == ["Pirmais", "Otrais"]
+        [message_box] = widget.findChildren(QMessageBox)
+        assert "2 of 2" in message_box.text()
+
+        message_box.close()
+        widget.close()
+
+    def test_partly_failed_translation_saves_the_rest(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts,
+        viewer_settings, openai_client
+    ):
+        widget = self.open_viewer(
+            qtbot, transcription, transcription_service, shortcuts)
+        create = openai_client.chat.completions.create
+
+        create.side_effect = self.reply_with("Pirmais", "Otrais")
+        self.translate(qtbot, widget)
+        create.side_effect = self.reply_with("Jauns", "")
+        self.translate(qtbot, widget)
+
+        assert self.saved_translations(
+            transcription, transcription_service) == ["Jauns", "Otrais"]
+        [message_box] = widget.findChildren(QMessageBox)
+        assert "1 of 2" in message_box.text()
+
+        message_box.close()
+        widget.close()
+
+    def test_no_message_when_results_arrive_after_closing(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts,
+        viewer_settings, openai_client
+    ):
+        widget = self.open_viewer(
+            qtbot, transcription, transcription_service, shortcuts)
+        widget.close()
+
+        widget.queued_translations = 1
+        widget.on_translation_received("", 1)
+
+        assert widget.findChildren(QMessageBox) == []

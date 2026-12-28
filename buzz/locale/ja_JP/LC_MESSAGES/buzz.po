@@ -1277,6 +1277,16 @@ msgid "No segments for this speaker."
 msgstr "この話者のセグメントはありません。"
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "翻訳が完了していません"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr "翻訳できなかったセグメント: {} / {}。既存の翻訳は変更されていません。"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "APIキーが必要"
 
