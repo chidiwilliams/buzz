@@ -113,10 +113,12 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         if task.output_directory:
             search_dirs.append(Path(task.output_directory))
 
-        for search_dir in search_dirs:
-            if not search_dir.is_dir():
-                continue
-            for fmt in OutputFormat:
+        # Text files have no timestamps, so use them only if there are no
+        # subtitles in any of the folders
+        for fmt in (OutputFormat.SRT, OutputFormat.VTT, OutputFormat.TXT):
+            for search_dir in search_dirs:
+                if not search_dir.is_dir():
+                    continue
                 for pattern in patterns:
                     for candidate in search_dir.glob(f"{pattern}.{fmt.value}"):
                         segments = self._parse_result_file(candidate, fmt, context)
@@ -153,11 +155,37 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             context.log.warning("Failed to parse result file %s: %s", path, exc)
         return None
 
+    def _split_cues(self, text: str) -> List[str]:
+        """Split subtitle text into cue blocks.
+
+        An empty line always ends a cue. A line with only whitespace can also be
+        part of the cue text, so it ends a cue only if a new cue follows: a
+        timestamp line, optionally after a cue number or identifier.
+        """
+        timestamp_line = re.compile(r"\s*[\d:.,]+ --> ")
+        lines = text.strip().split("\n")
+        blocks = [[]]
+        blank_lines = []
+        for i, line in enumerate(lines):
+            if not line.strip():
+                blank_lines.append(line)
+                continue
+            if blank_lines:
+                if "" in blank_lines or any(
+                    timestamp_line.match(header) for header in lines[i : i + 2]
+                ):
+                    blocks.append([])
+                else:
+                    blocks[-1].extend(blank_lines)
+                blank_lines = []
+            blocks[-1].append(line)
+        return ["\n".join(block) for block in blocks]
+
     def _parse_srt(self, text: str) -> List:
         from buzz.transcriber.transcriber import Segment
 
         segments = []
-        blocks = re.split(r"(?:\n[ \t]*){2,}", text.strip())
+        blocks = self._split_cues(text)
         for block in blocks:
             lines = block.strip().splitlines()
             if len(lines) < 3:
@@ -178,7 +206,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
 
         timestamp = r"(\d+:\d+:\d+\.\d+|[0-5]\d:[0-5]\d\.\d{3})"
         segments = []
-        blocks = re.split(r"(?:\n[ \t]*){2,}", text.strip())
+        blocks = self._split_cues(text)
         for block in blocks:
             lines = block.strip().splitlines()
             if len(lines) < 2 or re.match(r"NOTE(?:\s|$)", lines[0]):
