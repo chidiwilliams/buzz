@@ -579,6 +579,9 @@ class RecordingTranscriberWidget(QWidget):
         if not self.transcription_options.model.is_available():
             button_enabled = False
 
+        if self._has_worker_threads():
+            button_enabled = False
+
         self.record_button.setEnabled(button_enabled)
 
     def on_device_changed(self, device_id: int):
@@ -701,9 +704,6 @@ class RecordingTranscriberWidget(QWidget):
         self.transcription_thread.finished.connect(
             self._on_transcription_thread_finished
         )
-        self.transcription_thread.finished.connect(
-            lambda: setattr(self, 'transcription_thread', None)
-        )
 
         self.transcriber.transcription.connect(self.on_next_transcription)
         self.transcriber.amplitude_changed.connect(
@@ -741,10 +741,7 @@ class RecordingTranscriberWidget(QWidget):
 
             self.translation_thread.started.connect(self.translator.start)
             self.translation_thread.finished.connect(
-                self.translation_thread.deleteLater
-            )
-            self.translation_thread.finished.connect(
-                lambda: setattr(self, "translation_thread", None)
+                self._on_translation_thread_finished
             )
 
             self.translator.finished.connect(self.translation_thread.quit)
@@ -777,7 +774,8 @@ class RecordingTranscriberWidget(QWidget):
 
     def set_recording_status_stopped(self):
         self.record_button.set_stopped()
-        self.record_button.setEnabled(True)
+        # Enabled once the worker threads finish, see _on_worker_thread_finished
+        self.record_button.setEnabled(not self._has_worker_threads())
         self.current_status = self.RecordingStatus.STOPPED
         self.transcription_options_group_box.setEnabled(True)
         self.audio_devices_combo_box.setEnabled(True)
@@ -1140,6 +1138,9 @@ class RecordingTranscriberWidget(QWidget):
         self.transcription_stopped.emit()
 
     def on_transcriber_error(self, error: str):
+        if self.translator is not None:
+            self.translator.stop()
+
         self.reset_record_button()
         self.set_recording_status_stopped()
         self.reset_recording_amplitude_listener()
@@ -1225,16 +1226,25 @@ class RecordingTranscriberWidget(QWidget):
         self._do_close()
         super().closeEvent(event)
 
-    def _cleanup_transcription_thread(self):
-        """Wait for the OS thread to exit, schedule deletion, and clear the reference.
+    def _has_worker_threads(self) -> bool:
+        """Whether threads of the last recording are still around.
+
+        A chunk being transcribed or translated can't be interrupted, so they may
+        outlive the recording by a while. Starting a new recording would replace
+        the references to them, and Qt aborts the app if a running QThread is
+        destroyed.
+        """
+        return self.transcription_thread is not None or self.translation_thread is not None
+
+    @staticmethod
+    def _dispose_thread(thread: Optional[QThread]):
+        """Wait for the OS thread to exit and schedule deletion.
 
         QThread::finished is emitted before the OS thread fully exits, so we
         must call thread.wait() before dropping the last reference or calling
         deleteLater() — otherwise Qt destroys the C++ object while the thread
         is still in its final cleanup steps.
         """
-        thread = self.transcription_thread
-        self.transcription_thread = None
         if thread is not None:
             try:
                 thread.wait()
@@ -1242,14 +1252,30 @@ class RecordingTranscriberWidget(QWidget):
             except RuntimeError:
                 pass
 
+    def _cleanup_transcription_thread(self):
+        thread = self.transcription_thread
+        self.transcription_thread = None
+        self._dispose_thread(thread)
+
     def _on_transcription_thread_finished(self):
         self._cleanup_transcription_thread()
+        self._on_worker_thread_finished()
+
+    def _on_translation_thread_finished(self):
+        thread = self.translation_thread
+        self.translation_thread = None
+        self._dispose_thread(thread)
+        self._on_worker_thread_finished()
+
+    def _on_worker_thread_finished(self):
+        if self.current_status == self.RecordingStatus.STOPPED:
+            self.reset_transcriber_controls()
 
     def _on_close_thread_finished(self):
         # A bound method rather than a lambda, so the connection goes away with
         # the window if it is deleted before the thread finishes
         thread = self.sender()
-        # finished is emitted before the OS thread exits, see _cleanup_transcription_thread
+        # finished is emitted before the OS thread exits, see _dispose_thread
         try:
             thread.wait()
         except RuntimeError:
