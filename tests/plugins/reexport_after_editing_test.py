@@ -160,6 +160,33 @@ def test_speech_suffix_is_removed_from_the_file_name(tmp_path):
     assert os.listdir(tmp_path) == ["talk (edited).txt"]
 
 
+@pytest.mark.parametrize(
+    "source,file_name,expected",
+    [
+        ("file_import", "talk_speech.mp3", "talk_speech (edited).txt"),
+        ("file_import", "talk_speech.mp4", "talk_speech (edited).txt"),
+        ("folder_watch", "talk_speech.mp4", "talk_speech (edited).txt"),
+        # Deleted after its speech was extracted, so only the temporary name is left
+        ("folder_watch", "talk_speech.mp3", "talk (edited).txt"),
+    ],
+)
+def test_only_the_temporary_speech_file_loses_its_suffix(
+    tmp_path, source, file_name, expected
+):
+    transcription = _transcription(
+        tmp_path,
+        file=str(tmp_path / file_name),
+        source=source,
+        export_formats="txt",
+    )
+
+    reexport.ReexportAfterEditingPlugin().on_viewer_closed(
+        transcription, True, _context(_Service(_segments()))
+    )
+
+    assert os.listdir(tmp_path) == [expected]
+
+
 def test_parse_export_formats_ignores_unknown_and_duplicates():
     assert reexport.parse_export_formats("srt, docx, txt,srt") == [
         OutputFormat.SRT,

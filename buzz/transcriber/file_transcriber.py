@@ -113,11 +113,17 @@ class FileTranscriber(QObject):
 
         self.completed.emit(segments)
 
+        # After speech extraction file_path is the temporary "_speech.mp3", but
+        # the exports are named after the original file.
+        source_path = (
+            self.transcription_task.original_file_path
+            or self.transcription_task.file_path
+        )
         for (
             output_format
         ) in self.transcription_task.file_transcription_options.output_formats:
             default_path = get_output_file_path(
-                file_path=self.transcription_task.file_path,
+                file_path=source_path,
                 output_format=output_format,
                 language=self.transcription_task.transcription_options.language,
                 output_directory=self.transcription_task.output_directory,

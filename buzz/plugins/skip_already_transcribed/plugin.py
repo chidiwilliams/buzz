@@ -72,7 +72,13 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             return None
 
         if context.config.get("check_result_files"):
-            segments = self._find_result_file_segments(file_path, task, context)
+            stem = Path(file_path).stem
+            segments = self._find_result_file_segments(file_path, stem, task, context)
+            if segments is None and stem.endswith("_speech"):
+                # Buzz 1.4.5 and older left "_speech" out of the exported name
+                segments = self._find_result_file_segments(
+                    file_path, stem[: -len("_speech")], task, context
+                )
             if segments is not None:
                 context.log.info(
                     "Skipping transcription: found existing result file for %s",
@@ -91,13 +97,12 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
 
         return None
 
-    def _find_result_file_segments(self, file_path: str, task, context: PluginContext):
+    def _find_result_file_segments(
+        self, file_path: str, stem: str, task, context: PluginContext
+    ):
         from buzz.paths import safe_filename_component
         from buzz.transcriber.transcriber import OutputFormat
 
-        stem = Path(file_path).stem
-        if stem.endswith("_speech"):
-            stem = stem[:-7]
         # Match the name get_output_file_path writes, e.g. "what?" -> "what_"
         stem = safe_filename_component(stem)
 

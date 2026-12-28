@@ -643,3 +643,40 @@ def test_export_creates_missing_output_directory(tmp_path, monkeypatch):
         "whisper-french.srt",
         "whisper-french.txt",
     ]
+
+
+def test_export_keeps_speech_at_the_end_of_a_file_name(tmp_path, monkeypatch):
+    """Two different files, so neither transcript may replace the other."""
+    for file_name in ["wedding.mp4", "wedding_speech.mp4"]:
+        transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+        transcriber.transcription_task.file_path = str(tmp_path / file_name)
+        monkeypatch.setattr(
+            transcriber,
+            "transcribe",
+            lambda text=file_name: [Segment(0, 1000, text)],
+        )
+        transcriber.run()
+
+    assert sorted(os.listdir(tmp_path)) == [
+        "wedding.srt",
+        "wedding.txt",
+        "wedding_speech.srt",
+        "wedding_speech.txt",
+    ]
+    for stem in ["wedding", "wedding_speech"]:
+        transcript = (tmp_path / f"{stem}.txt").read_text(encoding="utf-8")
+        assert transcript.strip() == f"{stem}.mp4"
+
+
+@pytest.mark.parametrize("stem", ["wedding", "wedding_speech"])
+def test_export_after_speech_extraction_is_named_after_the_original_file(
+    tmp_path, monkeypatch, stem
+):
+    transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+    # As FileTranscriberQueueWorker leaves the task after extracting speech
+    transcriber.transcription_task.original_file_path = str(tmp_path / f"{stem}.mp4")
+    transcriber.transcription_task.file_path = str(tmp_path / f"{stem}_speech.mp3")
+
+    transcriber.run()
+
+    assert sorted(os.listdir(tmp_path)) == [f"{stem}.srt", f"{stem}.txt"]
