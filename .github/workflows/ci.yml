@@ -66,10 +66,8 @@ jobs:
           path: .venv
           key: venv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock') }}
 
-      - uses: AnimMouse/setup-ffmpeg@v1
-        id: setup-ffmpeg
-        with:
-          version: ${{ matrix.os == 'macos-latest' && '711' || '8.1' }}
+      - name: Set up FFmpeg
+        uses: ./.github/actions/setup-ffmpeg
 
       - name: Test ffmpeg
         run: ffmpeg -i ./testdata/audio-long.mp3 ./testdata/audio-long.wav
@@ -204,10 +202,8 @@ jobs:
           echo "=== Disk space ==="
           df -h
 
-      - uses: AnimMouse/setup-ffmpeg@v1
-        id: setup-ffmpeg
-        with:
-          version: ${{ matrix.os == 'macos-latest' && '711' || '8.1' }}
+      - name: Set up FFmpeg
+        uses: ./.github/actions/setup-ffmpeg
 
       - name: Install MSVC for Windows
         run: |

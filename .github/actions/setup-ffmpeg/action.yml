@@ -1,0 +1,87 @@
+name: Set up FFmpeg
+description: >
+  Put a fixed, checksum-verified FFmpeg release build on PATH. The Windows,
+  macOS and AppImage bundles ship these binaries (see Buzz.spec).
+
+# To update: pick new builds, then change the URLs and SHA-256 sums together.
+# Always use versioned files, never "latest" or nightly links. Antivirus tools
+# distrust binaries they have not seen before, so prefer widely used releases.
+#
+# - Windows: gyan.dev, linked from ffmpeg.org. Its GitHub mirror keeps every
+#   release at a fixed URL.
+# - Linux: BtbN, linked from ffmpeg.org. Daily builds are deleted after 14 days,
+#   so use the last build of a month, which is kept for two years.
+# - macOS: Martin Riedl. The builder ffmpeg.org links to (evermeet.cx) has no
+#   Apple Silicon builds.
+
+runs:
+  using: composite
+  steps:
+    - name: Select FFmpeg build
+      id: build
+      shell: bash
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Windows-X64)
+            files="b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip"
+            ;;
+          Linux-X64)
+            files="1baa4ab43583a6c9882e7c7e61ed3bf16f8f09254c9a4265d616c30fe1fdf173 https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45/ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-9.1.tar.xz"
+            ;;
+          macOS-ARM64)
+            base=https://ffmpeg.martin-riedl.de/download/macos/arm64/1795207104_9.1
+            files="1f66e9a690a7f1c9e60b012379f8869c11818d1797f45b21dbb2f2564ba61ae1 $base/ffmpeg.zip
+        6ef2df5f575042923a28537ab37adf936f28bf3e7b85de23a1447ed447ec1dbd $base/ffprobe.zip"
+            ;;
+          *)
+            echo "::error::No FFmpeg build is pinned for $RUNNER_OS $RUNNER_ARCH"
+            exit 1
+            ;;
+        esac
+        {
+          echo "files<<EOF"
+          echo "$files"
+          echo "EOF"
+        } >> "$GITHUB_OUTPUT"
+
+    # Keeps builds working through an outage of a download server
+    - name: Cache FFmpeg download
+      uses: actions/cache@v6
+      with:
+        path: .ffmpeg-download
+        key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/setup-ffmpeg/action.yml') }}
+
+    - name: Download and verify FFmpeg
+      shell: bash
+      env:
+        FILES: ${{ steps.build.outputs.files }}
+      run: |
+        mkdir -p .ffmpeg-download ffmpeg-extracted ffmpeg-bin
+        while read -r sha256 url; do
+          archive=".ffmpeg-download/$(basename "$url")"
+          if [ ! -f "$archive" ]; then
+            echo "Downloading $url"
+            curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$archive.part" "$url"
+            mv "$archive.part" "$archive"
+          fi
+          echo "$sha256  $archive" | shasum -a 256 -c -
+          case "$archive" in
+            *.zip) unzip -qo "$archive" -d ffmpeg-extracted ;;
+            *.tar.xz) tar -xJf "$archive" -C ffmpeg-extracted ;;
+          esac
+        done <<< "$FILES"
+
+        ext=""
+        if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
+        for name in ffmpeg ffprobe; do
+          find ffmpeg-extracted -type f -name "$name$ext" -exec mv {} ffmpeg-bin/ \;
+          chmod +x "ffmpeg-bin/$name$ext"
+          "./ffmpeg-bin/$name$ext" -version | sed -n 1p
+        done
+        rm -rf ffmpeg-extracted
+
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          cygpath -w "$PWD/ffmpeg-bin" >> "$GITHUB_PATH"
+        else
+          echo "$PWD/ffmpeg-bin" >> "$GITHUB_PATH"
+        fi
