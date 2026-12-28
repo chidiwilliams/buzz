@@ -56,6 +56,13 @@ runs:
       env:
         FILES: ${{ steps.build.outputs.files }}
       run: |
+        # Git Bash on Windows has no shasum, macOS may have no GNU sha256sum
+        if [ "$RUNNER_OS" = "macOS" ]; then
+          verify="shasum -a 256 -c -"
+        else
+          verify="sha256sum -c -"
+        fi
+
         mkdir -p .ffmpeg-download ffmpeg-extracted ffmpeg-bin
         while read -r sha256 url; do
           archive=".ffmpeg-download/$(basename "$url")"
@@ -64,7 +71,7 @@ runs:
             curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$archive.part" "$url"
             mv "$archive.part" "$archive"
           fi
-          echo "$sha256  $archive" | shasum -a 256 -c -
+          echo "$sha256  $archive" | $verify
           case "$archive" in
             *.zip) unzip -qo "$archive" -d ffmpeg-extracted ;;
             *.tar.xz) tar -xJf "$archive" -C ffmpeg-extracted ;;
