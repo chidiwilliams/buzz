@@ -314,19 +314,14 @@ class WhisperFileTranscriber(FileTranscriber):
 
         model = TransformersTranscriber(task.model_path)
 
-        # Handle language - MMS uses ISO 639-3 codes, Whisper uses ISO 639-1
+        language = task.transcription_options.language
         if model.is_mms_model:
-            language = map_language_to_mms(task.transcription_options.language or "eng")
+            language = map_language_to_mms(language or "eng")
             # MMS only supports transcription, ignore translation task
             effective_task = Task.TRANSCRIBE.value
             # MMS doesn't support word-level timestamps
             word_timestamps = False
         else:
-            language = (
-                task.transcription_options.language
-                if task.transcription_options.language is not None
-                else "en"
-            )
             effective_task = task.transcription_options.task.value
             word_timestamps = task.transcription_options.word_level_timings
 

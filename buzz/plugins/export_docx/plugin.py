@@ -78,6 +78,15 @@ class ExportDocxPlugin(BuzzPlugin):
         if not folder:
             folder = os.path.dirname(source_path) or os.getcwd()
 
+        from buzz.transcriber.transcriber import segment_separator
+
+        options = getattr(task, "transcription_options", None)
+        separator = segment_separator(
+            getattr(options, "language", None),
+            getattr(options, "task", None),
+            getattr(options, "word_level_timings", False),
+        )
+
         try:
             os.makedirs(folder, exist_ok=True)
             out_path = os.path.join(folder, f"{stem}.docx")
@@ -86,12 +95,15 @@ class ExportDocxPlugin(BuzzPlugin):
                 stem,
                 db_segments,
                 _coerce_bool(context.config.get("include_timestamps", False)),
+                separator,
             )
             context.log.info("Export to DOCX written to %s", out_path)
         except Exception as exc:
             context.log.error("Export to DOCX failed: %s", exc)
 
-    def _write_docx(self, out_path, title, segments, include_timestamps):
+    def _write_docx(
+        self, out_path, title, segments, include_timestamps, separator
+    ):
         from buzz.transcriber.docx_writer import write_plain_docx
 
         write_plain_docx(
@@ -99,6 +111,7 @@ class ExportDocxPlugin(BuzzPlugin):
             title,
             segments,
             include_timestamps,
+            separator,
         )
 
 

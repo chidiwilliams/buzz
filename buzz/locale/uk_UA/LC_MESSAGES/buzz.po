@@ -1538,6 +1538,14 @@ msgstr "Виберіть теку введення"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Не вдається додати до звʼязки ключів API-ключ OpenAI"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "не вибрано"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Стеження за текою увімкнено, але ці теки відсутні:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
