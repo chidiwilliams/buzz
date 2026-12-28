@@ -51,44 +51,54 @@ runs:
         path: .ffmpeg-download
         key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/setup-ffmpeg/action.yml') }}
 
+    # Python, as Git Bash on the Windows runners lacks tools like unzip
     - name: Download and verify FFmpeg
-      shell: bash
+      shell: python
       env:
         FILES: ${{ steps.build.outputs.files }}
       run: |
-        # Git Bash on Windows has no shasum, macOS may have no GNU sha256sum
-        if [ "$RUNNER_OS" = "macOS" ]; then
-          verify="shasum -a 256 -c -"
-        else
-          verify="sha256sum -c -"
-        fi
+        import hashlib
+        import os
+        import shutil
+        import subprocess
+        import sys
+        from pathlib import Path
 
-        mkdir -p .ffmpeg-download ffmpeg-extracted ffmpeg-bin
-        while read -r sha256 url; do
-          archive=".ffmpeg-download/$(basename "$url")"
-          if [ ! -f "$archive" ]; then
-            echo "Downloading $url"
-            curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$archive.part" "$url"
-            mv "$archive.part" "$archive"
-          fi
-          echo "$sha256  $archive" | $verify
-          case "$archive" in
-            *.zip) unzip -qo "$archive" -d ffmpeg-extracted ;;
-            *.tar.xz) tar -xJf "$archive" -C ffmpeg-extracted ;;
-          esac
-        done <<< "$FILES"
+        downloads = Path(".ffmpeg-download")
+        extracted = Path("ffmpeg-extracted")
+        bin_dir = Path("ffmpeg-bin").resolve()
+        for directory in (downloads, extracted, bin_dir):
+            directory.mkdir(exist_ok=True)
 
-        ext=""
-        if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
-        for name in ffmpeg ffprobe; do
-          find ffmpeg-extracted -type f -name "$name$ext" -exec mv {} ffmpeg-bin/ \;
-          chmod +x "ffmpeg-bin/$name$ext"
-          "./ffmpeg-bin/$name$ext" -version | sed -n 1p
-        done
-        rm -rf ffmpeg-extracted
+        for line in os.environ["FILES"].splitlines():
+            sha256, url = line.split()
+            archive = downloads / url.rsplit("/", 1)[1]
+            if not archive.exists():
+                print(f"Downloading {url}", flush=True)
+                part = archive.with_name(archive.name + ".part")
+                subprocess.run(
+                    ["curl", "-fsSL", "--retry", "5", "--retry-all-errors",
+                     "--connect-timeout", "20", "-o", str(part), url],
+                    check=True,
+                )
+                part.replace(archive)
+            actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+            if actual != sha256:
+                sys.exit(f"::error::{archive.name}: expected SHA-256 {sha256}, got {actual}")
+            print(f"{archive.name}: checksum OK", flush=True)
+            shutil.unpack_archive(archive, extracted)
 
-        if [ "$RUNNER_OS" = "Windows" ]; then
-          cygpath -w "$PWD/ffmpeg-bin" >> "$GITHUB_PATH"
-        else
-          echo "$PWD/ffmpeg-bin" >> "$GITHUB_PATH"
-        fi
+        ext = ".exe" if os.environ["RUNNER_OS"] == "Windows" else ""
+        for name in ("ffmpeg" + ext, "ffprobe" + ext):
+            source = next(path for path in extracted.rglob(name) if path.is_file())
+            binary = bin_dir / name
+            shutil.move(source, binary)
+            binary.chmod(0o755)
+            version = subprocess.run(
+                [str(binary), "-version"], check=True, capture_output=True, text=True
+            )
+            print(version.stdout.splitlines()[0], flush=True)
+        shutil.rmtree(extracted)
+
+        with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as path_file:
+            path_file.write(f"{bin_dir}\n")
