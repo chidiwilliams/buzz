@@ -4,8 +4,29 @@ from tempfile import mkdtemp
 import pytest
 from pytestqt.qtbot import QtBot
 
-from buzz.cli import parse_command_line
+from buzz.cli import _add_transcription_tasks, parse_command_line
+from buzz.transcriber.transcriber import TranscriptionOptions
 from tests.audio import test_audio_path, test_multibyte_utf8_audio_path
+
+
+def test_relative_input_survives_working_directory_change(monkeypatch, tmp_path):
+    tasks = []
+
+    class App:
+        def add_task(self, task, quit_on_complete):
+            tasks.append(task)
+
+    monkeypatch.chdir(os.path.dirname(test_audio_path))
+    url = "https://example.org/audio.mp3"
+    inputs = [os.path.basename(test_audio_path), url]
+    _add_transcription_tasks(App(), inputs, "", TranscriptionOptions(), set())
+
+    monkeypatch.chdir(tmp_path)
+    local, remote = tasks
+    assert os.path.samefile(local.file_path, test_audio_path)
+    assert local.file_transcription_options.file_paths == [local.file_path]
+    assert remote.url == url
+    assert remote.file_path is None
 
 
 class TestCLI:

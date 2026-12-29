@@ -2,6 +2,7 @@ import enum
 import sys
 import typing
 import urllib.parse
+from pathlib import Path
 
 from PyQt6.QtCore import QCommandLineParser, QCommandLineOption
 
@@ -210,6 +211,8 @@ def _add_transcription_tasks(
 ):
     for file_path in file_paths:
         path_is_url = is_url(file_path)
+        if not path_is_url:
+            file_path = str(Path(file_path).absolute())
         file_transcription_options = FileTranscriptionOptions(
             file_paths=[file_path] if not path_is_url else None,
             url=file_path if path_is_url else None,
