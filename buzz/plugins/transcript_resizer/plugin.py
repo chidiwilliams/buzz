@@ -182,7 +182,12 @@ class TranscriptResizerPlugin(BuzzPlugin):
         import stable_whisper
 
         from buzz import whisper_audio
-        from buzz.transcriber.transcriber import Segment, segment_separator
+        from buzz.transcriber.transcriber import (
+            Segment,
+            join_words,
+            segment_separator,
+            strip_segments,
+        )
 
         # Only word-level transcripts are regrouped
         separator = segment_separator(
@@ -193,18 +198,21 @@ class TranscriptResizerPlugin(BuzzPlugin):
             buzz_segments = context.transcription_service.get_transcription_segments(
                 transcription_id=transcription_id
             )
+            word_texts = join_words(
+                [segment.text for segment in buzz_segments], separator
+            )
             segments = []
             words = []
             text = ""
-            for buzz_segment in buzz_segments:
+            for buzz_segment, word_text in zip(buzz_segments, word_texts):
                 words.append(
                     {
-                        "word": buzz_segment.text + separator,
+                        "word": word_text,
                         "start": buzz_segment.start_time / 1000,
                         "end": buzz_segment.end_time / 1000,
                     }
                 )
-                text += buzz_segment.text + separator
+                text += word_text
                 if SENTENCE_END.match(buzz_segment.text):
                     segments.append({"text": text, "words": words})
                     words = []
@@ -227,7 +235,7 @@ class TranscriptResizerPlugin(BuzzPlugin):
             context.log.error("Transcript resizer regroup failed: %s", exc)
             return []
 
-        return [
+        new_segments = [
             Segment(
                 start=round(segment.start * 1000),
                 end=round(segment.end * 1000),
@@ -235,6 +243,9 @@ class TranscriptResizerPlugin(BuzzPlugin):
             )
             for segment in result.segments
         ]
+        if not separator:
+            strip_segments(new_segments, separator)
+        return new_segments
 
 
 def _coerce_bool(value) -> bool:

@@ -41,6 +41,7 @@ _LANGUAGE_KEYS = {
     WHISPER_CPP: ("result", "language"),
     FASTER_WHISPER: ("info", "language"),
     OPENAI_WHISPER: ("language",),
+    HUGGING_FACE: ("language",),
 }
 
 # Deeper nesting is turned into text, so cyclic objects can't recurse forever
@@ -213,7 +214,8 @@ def detected_language(transcription_id: TranscriptionId) -> Optional[str]:
                 value = json.load(file)
             for key in keys:
                 value = value[key]
-        except FileNotFoundError:
+        except (FileNotFoundError, KeyError):
+            # Not every Hugging Face model tells the language
             continue
         except Exception:
             logging.exception("No language in %s metadata of %s", name, transcription_id)

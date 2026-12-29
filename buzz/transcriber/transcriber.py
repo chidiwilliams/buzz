@@ -196,6 +196,23 @@ def strip_segments(segments: List[Segment], separator: str) -> None:
             previous = segment
 
 
+def join_words(texts: List[str], separator: str) -> List[str]:
+    """Add the spaces between words, for stable-ts to regroup them.
+
+    Without a separator, the words' own spaces are moved from after a word to
+    before the next one. stable-ts looks for punctuation at the end of a word,
+    so a space there would split "。" from its sentence.
+    """
+    if separator:
+        return [text + separator for text in texts]
+    words = []
+    space = ""
+    for text in texts:
+        words.append(space + text.rstrip())
+        space = " " if text[-1:].isspace() else ""
+    return words
+
+
 @dataclass()
 class TranscriptionOptions:
     language: Optional[str] = None

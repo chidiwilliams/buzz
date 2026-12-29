@@ -11,6 +11,7 @@ from buzz.transcriber.transcriber import (
     OutputFormat,
     Segment,
     Task,
+    join_words,
     segment_separator,
     strip_segments,
 )
@@ -164,6 +165,18 @@ def test_strip_segments_keeps_spaces_that_nothing_else_adds(texts, separator, ex
     strip_segments(segments, separator)
 
     assert [segment.text for segment in segments] == expected
+
+
+@pytest.mark.parametrize(
+    "texts,separator,expected",
+    [
+        (["用 ", "AI ", "学", "。 ", "OK"], "", ["用", " AI", " 学", "。", " OK"]),
+        (["Hello", "world."], " ", ["Hello ", "world. "]),
+        ([], "", []),
+    ],
+)
+def test_join_words(texts, separator, expected):
+    assert join_words(texts, separator) == expected
 
 
 def test_write_output_keeps_the_space_after_a_word(tmp_path):

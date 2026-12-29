@@ -264,6 +264,7 @@ class TestDetectedLanguage:
             (metadata_cache.WHISPER_CPP, {"result": {"language": "ja"}}),
             (metadata_cache.FASTER_WHISPER, {"info": {"language": "ja"}}),
             (metadata_cache.OPENAI_WHISPER, {"text": "", "language": "ja"}),
+            (metadata_cache.HUGGING_FACE, {"text": "", "language": "ja"}),
         ],
     )
     def test_reads_the_result_of_each_engine(self, metadata_dir, name, data):

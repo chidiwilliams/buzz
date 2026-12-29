@@ -29,7 +29,12 @@ from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
 from buzz.widgets.line_edit import LineEdit
-from buzz.transcriber.transcriber import Segment, segment_separator
+from buzz.transcriber.transcriber import (
+    Segment,
+    join_words,
+    segment_separator,
+    strip_segments,
+)
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
@@ -48,29 +53,33 @@ class TranscriptionWorker(QObject):
         self.transcription_service = transcription_service
         self.regroup_string = regroup_string
 
-    def get_transcript(self, audio, **kwargs) -> dict:
-        buzz_segments = self.transcription_service.get_transcription_segments(
-            transcription_id=self.transcription.id_as_uuid
-        )
-
+    def _separator(self) -> str:
         # Only word-level transcripts are merged
-        separator = segment_separator(
+        return segment_separator(
             self.transcription.language,
             self.transcription.task,
             True,
             self.transcription.id,
         )
 
+    def get_transcript(self, audio, **kwargs) -> dict:
+        buzz_segments = self.transcription_service.get_transcription_segments(
+            transcription_id=self.transcription.id_as_uuid
+        )
+
+        separator = self._separator()
+        word_texts = join_words([segment.text for segment in buzz_segments], separator)
+
         segments = []
         words = []
         text = ""
-        for buzz_segment in buzz_segments:
+        for buzz_segment, word_text in zip(buzz_segments, word_texts):
             words.append({
-                'word': buzz_segment.text + separator,
+                'word': word_text,
                 'start': buzz_segment.start_time / 1000,
                 'end': buzz_segment.end_time / 1000,
             })
-            text += buzz_segment.text + separator
+            text += word_text
 
             if SENTENCE_END.match(buzz_segment.text):
                 segments.append({
@@ -130,6 +139,9 @@ class TranscriptionWorker(QObject):
                     text=segment.text
                 )
             )
+        separator = self._separator()
+        if not separator:
+            strip_segments(segments, separator)
 
         self.finished.emit(segments)
 

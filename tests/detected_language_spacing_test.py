@@ -14,7 +14,10 @@ from buzz.model_loader import ModelType, TranscriptionModel, WhisperModelSize
 from buzz.plugins.base import PluginContext
 from buzz.plugins.export_docx.plugin import ExportDocxPlugin
 from buzz.plugins.reexport_after_editing.plugin import ReexportAfterEditingPlugin
-from buzz.plugins.transcript_resizer.plugin import TranscriptResizerPlugin
+from buzz.plugins.transcript_resizer.plugin import (
+    DEFAULT_PUNCTUATION,
+    TranscriptResizerPlugin,
+)
 from buzz.transcriber.file_transcriber import FileTranscriber
 from buzz.transcriber.transcriber import (
     FileTranscriptionOptions,
@@ -65,6 +68,9 @@ class FakeModelTranscriber(FileTranscriber):
         if model_type == ModelType.WHISPER_CPP:
             return self._whisper_cpp()
 
+        if model_type == ModelType.HUGGING_FACE:
+            return self._hugging_face()
+
         words = [
             SimpleNamespace(word=token, start=i / 10, end=i / 10 + 0.1)
             for i, token in enumerate(self.tokens)
@@ -80,6 +86,19 @@ class FakeModelTranscriber(FileTranscriber):
         with patch("stable_whisper.modify_model"), patch("whisper.load_model") as load_model:
             load_model.return_value.transcribe.return_value = result
             return WhisperFileTranscriber.transcribe_openai_whisper(self.transcription_task)
+
+    def _hugging_face(self):
+        model = MagicMock(is_mms_model=False)
+        model.transcribe.return_value = {
+            "text": "".join(self.tokens),
+            "language": self.detected,
+            "segments": [
+                {"start": i / 10, "end": i / 10 + 0.1, "text": token}
+                for i, token in enumerate(self.tokens)
+            ],
+        }
+        with patch("buzz.transformers_whisper.TransformersTranscriber", return_value=model):
+            return WhisperFileTranscriber.transcribe_hugging_face(self.transcription_task)
 
     def _whisper_cpp(self):
         tokens = [
@@ -214,7 +233,13 @@ def test_words_are_joined_as_the_language_is_written(transcribe, texts, transcri
 @pytest.mark.parametrize("transcript", MIXED, ids=lambda t: t[0])
 @pytest.mark.parametrize("chosen", [False, True], ids=["detected", "chosen"])
 @pytest.mark.parametrize(
-    "model_type", [ModelType.WHISPER_CPP, ModelType.FASTER_WHISPER, ModelType.WHISPER]
+    "model_type",
+    [
+        ModelType.WHISPER_CPP,
+        ModelType.FASTER_WHISPER,
+        ModelType.WHISPER,
+        ModelType.HUGGING_FACE,
+    ],
 )
 def test_spaces_in_a_language_without_them_are_kept(
     transcribe, texts, transcript, chosen, model_type
@@ -226,6 +251,50 @@ def test_spaces_in_a_language_without_them_are_kept(
     )
 
     assert made == dict.fromkeys(made, expected)
+
+
+# Detected language, tokens and the lines the resizers make of them
+LINES = [
+    ("zh", ["我用", "API", ",", " machine", " learning", ",", " 然后", "结束", "。"],
+     ["我用API,", "machine learning,", "然后结束。"]),
+    ("zh", ["你好", "。", " Thank", " you", "!", " 谢谢", "。"], ["你好。", "Thank you!", "谢谢。"]),
+    ("zh", ["这是", "OK", ".", " Next", " one", ".", " 好的", "。"], ["这是OK.", "Next one.", "好的。"]),
+    ("ja", ["昨日", " New", " York", " で", "。", " はい", "。"], ["昨日 New York で。", "はい。"]),
+    ("en", [" I", " use", " this,", " and", " that.", " Good."], ["I use this,", "and that.", "Good."]),
+]
+# The punctuation rule alone, and with the merge and length rules both use by default
+REGROUP_RULES = [f"sp={DEFAULT_PUNCTUATION}", f"mg=0.2++42+1_sp={DEFAULT_PUNCTUATION}_sl=42"]
+
+
+@pytest.mark.parametrize("language,tokens,lines", LINES)
+@pytest.mark.parametrize("rule", REGROUP_RULES, ids=["punctuation", "defaults"])
+@pytest.mark.parametrize("resizer", ["dialog", "automatic"])
+def test_resizers_keep_punctuation_on_its_line(
+    transcribe, transcription_service, monkeypatch, language, tokens, lines, rule, resizer
+):
+    task = transcribe((language, tokens, ""), model_type=ModelType.FASTER_WHISPER)
+
+    if resizer == "dialog":
+        segments = []
+        worker = TranscriptionWorker(
+            transcription_service.get_transcription(task.uid),
+            SimpleNamespace(extract_speech=False),
+            transcription_service,
+            rule,
+        )
+        worker.finished.connect(segments.extend)
+        worker.run()
+    else:
+        monkeypatch.setenv("BUZZ_MERGE_REGROUP_RULE", rule)
+        TranscriptResizerPlugin().on_complete(
+            task.uid, task, [], _context(transcription_service)
+        )
+        segments = transcription_service.get_transcription_segments(task.uid)
+
+    texts = [segment.text for segment in segments]
+    assert [text.strip() for text in texts] == lines
+    # Joining the lines still gives the engine's text
+    assert "".join(texts).strip() == "".join(tokens).strip()
 
 
 def test_translation_of_detected_language_keeps_its_spaces(transcribe, texts):

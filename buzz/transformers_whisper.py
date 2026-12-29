@@ -1,6 +1,7 @@
 import os
 import sys
 import platform
+from collections import Counter
 import numpy as np
 
 # Preload CUDA libraries before importing torch
@@ -52,6 +53,33 @@ def is_peft_model(model_id: str) -> bool:
 
 
 class PipelineWithProgress(AutomaticSpeechRecognitionPipeline):  # pragma: no cover
+    def __init__(self, *args, **kwargs):
+        # Language token of each chunk, Whisper detects them separately
+        self._language_ids = Counter()
+        super().__init__(*args, **kwargs)
+
+    def _forward(self, model_inputs, **kwargs):
+        # The pipeline's own `return_language` also puts the language token before
+        # the text tokens, but not before their timestamps, which shifts the word
+        # timings. Only take the language from here.
+        if self.type == "seq2seq_whisper":
+            kwargs["return_language"] = True
+        outputs = super()._forward(model_inputs, **kwargs)
+        language_id = outputs.pop("lang_id", None)
+        if language_id is not None:
+            self._language_ids[int(language_id)] += 1
+        return outputs
+
+    def detected_language(self):
+        """Code of the language most chunks are in, or None if unknown."""
+        if not self._language_ids:
+            return None
+        language_id = self._language_ids.most_common(1)[0][0]
+        for token, token_id in self.generation_config.lang_to_id.items():
+            if token_id == language_id:
+                return token.strip("<|>")
+        return None
+
     # Copy of transformers `AutomaticSpeechRecognitionPipeline.chunk_iter` method with custom progress output
     @staticmethod
     def chunk_iter(inputs, feature_extractor, chunk_len, stride_left, stride_right, dtype=None):
@@ -405,6 +433,7 @@ class TransformersTranscriber:
 
         return {
             "text": transcript['text'],
+            "language": language or pipe.detected_language(),
             "segments": segments,
         }
 

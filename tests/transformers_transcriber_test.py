@@ -1,5 +1,4 @@
 import os
-import platform
 import warnings
 import pytest
 
@@ -38,10 +37,6 @@ def cached_model_path(model_id: str) -> str:
 
 
 class TestTransformersTranscriber:
-    @pytest.mark.skipif(
-        platform.system() == "Darwin",
-        reason="Not supported on Darwin",
-    )
     def test_should_transcribe(self):
         model = TransformersTranscriber(cached_model_path("openai/whisper-tiny"))
         with warnings.catch_warnings():
@@ -52,10 +47,18 @@ class TestTransformersTranscriber:
 
         assert "Bienvenue dans Passrel" in result["text"]
 
-    @pytest.mark.skipif(
-        platform.system() == "Darwin",
-        reason="Not supported on Darwin",
-    )
+    def test_should_detect_language_with_word_timings(self):
+        model = TransformersTranscriber(cached_model_path("openai/whisper-tiny"))
+
+        result = model.transcribe(
+            audio=test_audio_path, language=None, task="transcribe", word_timestamps=True
+        )
+
+        assert result["language"] == "fr"
+        # Not shifted by the language token
+        assert result["segments"][0]["text"] == " Bienvenue"
+        assert result["segments"][0]["start"] < 0.3
+
     def test_should_transcribe_parakeet(self):
         model = TransformersTranscriber(cached_model_path("nvidia/parakeet-tdt-0.6b-v3"))
         assert model.is_parakeet_model is True
@@ -82,10 +85,6 @@ class TestTransformersTranscriber:
         assert result["segments"]
         assert all(segment["end"] > segment["start"] for segment in result["segments"])
 
-    @pytest.mark.skipif(
-        platform.system() == "Darwin",
-        reason="Not supported on Darwin",
-    )
     def test_should_transcribe_vibevoice(self):
         model = TransformersTranscriber(cached_model_path("microsoft/VibeVoice-ASR-HF"))
         assert model.is_vibevoice_model is True
@@ -97,10 +96,6 @@ class TestTransformersTranscriber:
         assert result["text"].strip() != ""
         assert len(result["segments"]) > 0
 
-    @pytest.mark.skipif(
-        platform.system() == "Darwin",
-        reason="Not supported on Darwin",
-    )
     def test_should_transcribe_qwen(self):
         model = TransformersTranscriber(cached_model_path("Qwen/Qwen3-ASR-1.7B-hf"))
         assert model.is_qwen_asr_model is True
@@ -114,10 +109,6 @@ class TestTransformersTranscriber:
         assert result["text"].strip() != ""
         assert len(result["segments"]) > 0
 
-    @pytest.mark.skipif(
-        platform.system() == "Darwin",
-        reason="Not supported on Darwin",
-    )
     def test_should_transcribe_fun_asr(self, monkeypatch):
         monkeypatch.setenv("BUZZ_FORCE_CPU", "true")
         model = TransformersTranscriber(cached_model_path("FunAudioLLM/Fun-ASR-Nano-2512-hf"))
