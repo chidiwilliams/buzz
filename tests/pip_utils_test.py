@@ -1,3 +1,4 @@
+import sys
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -166,6 +167,21 @@ class TestPipInstall:
         cmd = popen.call_args[0][0]
         assert cmd[-1] == "--no-deps"
         assert "foo" in cmd
+
+    def test_undecodable_output_does_not_fail_the_install(self, monkeypatch):
+        script = (
+            "import sys; sys.stdout.buffer.write(b'path \\x81\\n');"
+            "sys.stdout.flush(); print('done')"
+        )
+        # pip_install appends its own arguments, which the script ignores.
+        monkeypatch.setattr(
+            pip_utils, "get_pip_cmd", lambda: [sys.executable, "-c", script]
+        )
+        received = []
+
+        pip_utils.pip_install(["foo"], progress_callback=received.append)
+
+        assert received == ["path \ufffd", "done"]
 
     def test_non_zero_returncode_raises(self, monkeypatch):
         monkeypatch.setattr(

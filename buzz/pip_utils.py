@@ -136,6 +136,9 @@ def pip_install(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        # Output is only informational: an undecodable character, such as one in
+        # a path, must not fail the install.
+        errors="replace",
         **subprocess_hide_window_kwargs(),
     )
     try:
