@@ -1,3 +1,4 @@
+import json
 import re
 import os
 import logging
@@ -28,16 +29,14 @@ from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
 from buzz.widgets.line_edit import LineEdit
-from buzz.transcriber.transcriber import Segment
+from buzz.transcriber.transcriber import Segment, segment_separator
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
 
 
-SENTENCE_END = re.compile(r'.*[.!?。！？]')
+SENTENCE_END = re.compile(r'.*[.!?。！？।۔؟]')
 
-# Languages that don't use spaces between words
-NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
 
 class TranscriptionWorker(QObject):
     finished = pyqtSignal(list)
@@ -54,12 +53,10 @@ class TranscriptionWorker(QObject):
             transcription_id=self.transcription.id_as_uuid
         )
 
-        # Check if the language uses spaces between words
-        language = self.transcription.language or ""
-        is_non_space_language = language in NON_SPACE_LANGUAGES
-
-        # For non-space languages, don't add spaces between words
-        separator = "" if is_non_space_language else " "
+        # Only word-level transcripts are merged
+        separator = segment_separator(
+            self.transcription.language, self.transcription.task, True
+        )
 
         segments = []
         words = []
@@ -304,7 +301,8 @@ class TranscriptionResizerWidget(QWidget):
         self.split_by_punctuation = QCheckBox(_("Split by punctuation"))
         self.split_by_punctuation.setChecked(True)
         self.split_by_punctuation.setMinimumWidth(250)
-        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/,/, ", self)
+        # The danda goes before the Arabic marks, or Qt would show the field right to left
+        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, ", self)
         split_by_punctuation_layout = QHBoxLayout()
         split_by_punctuation_layout.addWidget(self.split_by_punctuation)
         split_by_punctuation_layout.addWidget(self.split_by_punctuation_input)
@@ -368,7 +366,11 @@ class TranscriptionResizerWidget(QWidget):
             transcription_id=self.transcription.id_as_uuid
         )
 
-        subs = []
+        resized_segments = []
+        last_index = 0
+
+        # Limit each subtitle to a maximum character length, splitting into
+        # multiple subtitle items if necessary.
         for segment in segments:
             subtitle = srt.Subtitle(
                 index=segment.id,
@@ -376,30 +378,28 @@ class TranscriptionResizerWidget(QWidget):
                 end=segment.end_time,
                 content=segment.text
             )
-            subs.append(subtitle)
-
-        resized_subs = []
-        last_index = 0
-
-        # Limit each subtitle to a maximum character length, splitting into
-        # multiple subtitle items if necessary.
-        for sub in subs:
             new_subs = srt_equalizer.split_subtitle(
-                sub=sub, target_chars=self.target_chars_spin_box.value(), start_from_index=last_index, method="punctuation")
+                sub=subtitle, target_chars=self.target_chars_spin_box.value(), start_from_index=last_index, method="punctuation")
             last_index = new_subs[-1].index
-            resized_subs.extend(new_subs)
 
-        segments = [
-            Segment(
-                round(sub.start),
-                round(sub.end),
-                sub.content
+            # There is no telling which part of a translation belongs to which
+            # piece, so only segments that stay whole can keep theirs
+            translation = (segment.translation or "") if len(new_subs) == 1 else ""
+
+            resized_segments.extend(
+                Segment(
+                    start=round(sub.start),
+                    end=round(sub.end),
+                    text=sub.content,
+                    translation=translation,
+                    speaker=segment.speaker or "",
+                    metadata=json.loads(segment.metadata or "[]"),
+                )
+                for sub in new_subs
+                if round(sub.start) != round(sub.end)
             )
-            for sub in resized_subs
-            if round(sub.start) != round(sub.end)
-        ]
 
-        self.save_segments(segments)
+        self.save_segments(resized_segments)
 
     def on_extend_button_clicked(self):
         try:
@@ -427,7 +427,10 @@ class TranscriptionResizerWidget(QWidget):
                 Segment(
                     start=segment.start_time,
                     end=new_end,
-                    text=segment.text
+                    text=segment.text,
+                    translation=segment.translation or "",
+                    speaker=segment.speaker or "",
+                    metadata=json.loads(segment.metadata or "[]"),
                 )
             )
 

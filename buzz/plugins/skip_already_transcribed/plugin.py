@@ -72,7 +72,13 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             return None
 
         if context.config.get("check_result_files"):
-            segments = self._find_result_file_segments(file_path, task, context)
+            stem = Path(file_path).stem
+            segments = self._find_result_file_segments(file_path, stem, task, context)
+            if segments is None and stem.endswith("_speech"):
+                # Buzz 1.4.5 and older left "_speech" out of the exported name
+                segments = self._find_result_file_segments(
+                    file_path, stem[: -len("_speech")], task, context
+                )
             if segments is not None:
                 context.log.info(
                     "Skipping transcription: found existing result file for %s",
@@ -91,13 +97,12 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
 
         return None
 
-    def _find_result_file_segments(self, file_path: str, task, context: PluginContext):
+    def _find_result_file_segments(
+        self, file_path: str, stem: str, task, context: PluginContext
+    ):
         from buzz.paths import safe_filename_component
         from buzz.transcriber.transcriber import OutputFormat
 
-        stem = Path(file_path).stem
-        if stem.endswith("_speech"):
-            stem = stem[:-7]
         # Match the name get_output_file_path writes, e.g. "what?" -> "what_"
         stem = safe_filename_component(stem)
 
@@ -113,10 +118,12 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         if task.output_directory:
             search_dirs.append(Path(task.output_directory))
 
-        for search_dir in search_dirs:
-            if not search_dir.is_dir():
-                continue
-            for fmt in OutputFormat:
+        # Text files have no timestamps, so use them only if there are no
+        # subtitles in any of the folders
+        for fmt in (OutputFormat.SRT, OutputFormat.VTT, OutputFormat.TXT):
+            for search_dir in search_dirs:
+                if not search_dir.is_dir():
+                    continue
                 for pattern in patterns:
                     for candidate in search_dir.glob(f"{pattern}.{fmt.value}"):
                         segments = self._parse_result_file(candidate, fmt, context)
@@ -153,11 +160,37 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             context.log.warning("Failed to parse result file %s: %s", path, exc)
         return None
 
+    def _split_cues(self, text: str) -> List[str]:
+        """Split subtitle text into cue blocks.
+
+        An empty line always ends a cue. A line with only whitespace can also be
+        part of the cue text, so it ends a cue only if a new cue follows: a
+        timestamp line, optionally after a cue number or identifier.
+        """
+        timestamp_line = re.compile(r"\s*[\d:.,]+ --> ")
+        lines = text.strip().split("\n")
+        blocks = [[]]
+        blank_lines = []
+        for i, line in enumerate(lines):
+            if not line.strip():
+                blank_lines.append(line)
+                continue
+            if blank_lines:
+                if "" in blank_lines or any(
+                    timestamp_line.match(header) for header in lines[i : i + 2]
+                ):
+                    blocks.append([])
+                else:
+                    blocks[-1].extend(blank_lines)
+                blank_lines = []
+            blocks[-1].append(line)
+        return ["\n".join(block) for block in blocks]
+
     def _parse_srt(self, text: str) -> List:
         from buzz.transcriber.transcriber import Segment
 
         segments = []
-        blocks = re.split(r"\n\n+", text.strip())
+        blocks = self._split_cues(text)
         for block in blocks:
             lines = block.strip().splitlines()
             if len(lines) < 3:
@@ -178,17 +211,21 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
 
         timestamp = r"(\d+:\d+:\d+\.\d+|[0-5]\d:[0-5]\d\.\d{3})"
         segments = []
-        blocks = re.split(r"\n\n+", text.strip())
+        blocks = self._split_cues(text)
         for block in blocks:
             lines = block.strip().splitlines()
-            if len(lines) < 2:
+            if len(lines) < 2 or re.match(r"NOTE(?:\s|$)", lines[0]):
                 continue
             m = re.match(rf"{timestamp} --> {timestamp}", lines[0])
+            body_start = 1
+            if not m and len(lines) >= 3:
+                m = re.match(rf"{timestamp} --> {timestamp}", lines[1])
+                body_start = 2
             if not m:
                 continue
             start = self._ts_to_ms(m.group(1))
             end = self._ts_to_ms(m.group(2))
-            body = "\n".join(lines[1:])
+            body = "\n".join(lines[body_start:])
             segments.append(Segment(start=start, end=end, text=body))
         return segments
 

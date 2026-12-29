@@ -57,7 +57,7 @@ from buzz.widgets.icon import (
 from buzz.translator import Translator
 from buzz.widgets.text_display_box import TextDisplayBox
 from buzz.widgets.toolbar import ToolBar
-from buzz.transcriber.transcriber import TranscriptionOptions
+from buzz.transcriber.transcriber import TranscriptionOptions, segment_separator
 from buzz.widgets.transcriber.advanced_settings_dialog import AdvancedSettingsDialog
 from buzz.widgets.transcription_viewer.export_transcription_menu import (
     ExportTranscriptionMenu,
@@ -141,6 +141,9 @@ class TranscriptionViewerWidget(QWidget):
         self.translation_thread = None
         self.translator = None
         self.translation_requested = False
+        self.queued_translations = 0
+        self.received_translations = 0
+        self.failed_translations = 0
         self.view_mode = ViewMode.TIMESTAMPS
 
         self._init_search_debounce()
@@ -206,6 +209,7 @@ class TranscriptionViewerWidget(QWidget):
         )
         self.translation_thread = QThread()
         self.translator.moveToThread(self.translation_thread)
+        self.translator.translation.connect(self.on_translation_received)
         self.translation_thread.started.connect(self.translator.start)
         self.translation_thread.start()
 
@@ -1191,6 +1195,13 @@ class TranscriptionViewerWidget(QWidget):
         self.speaker_filter_combo.setCurrentIndex(max(previous_index, 0))
         self.speaker_filter_combo.blockSignals(False)
 
+    def _segment_separator(self) -> str:
+        return segment_separator(
+            self.transcription.language,
+            self.transcription.task,
+            self.transcription.word_level_timings,
+        )
+
     def _render_speakers_view(self, _index=None):
         if not hasattr(self, "text_display_box"):
             return
@@ -1210,6 +1221,7 @@ class TranscriptionViewerWidget(QWidget):
         groups, speaker_order = group_speaker_segments(
             segments,
             paragraph_split_time=paragraph_split_time,
+            separator=self._segment_separator(),
         )
 
         colors = {
@@ -1304,6 +1316,12 @@ class TranscriptionViewerWidget(QWidget):
 
             combined_text = ""
             previous_end_time = None
+            # Speaker labels need the space whatever the language
+            separator = (
+                " "
+                if any(segment.speaker.strip() for segment in segments)
+                else self._segment_separator()
+            )
 
             paragraph_split_time = int(
                 os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000"))
@@ -1314,7 +1332,7 @@ class TranscriptionViewerWidget(QWidget):
                 text = segment.text.strip()
                 if segment.speaker.strip():
                     text = f"{segment.speaker.strip()}: {text}"
-                combined_text += text + " "
+                combined_text += text + separator
                 previous_end_time = segment.end_time
 
             self._set_plain_text_display(combined_text.strip())
@@ -1584,12 +1602,48 @@ class TranscriptionViewerWidget(QWidget):
 
         self.save_preferences()
 
-        segments = self.table_widget.segments()
+        # Segments without text have nothing to translate
+        segments = [
+            segment for segment in self.table_widget.segments()
+            if segment.value("text").strip()
+        ]
+        self.queued_translations += len(segments)
         logging.debug(
             f"Queueing {len(segments)} segments for translation "
             f"with model {self.transcription_options.llm_model}")
         for segment in segments:
             self.translator.enqueue(segment.value("text"), segment.value("id"))
+
+    def on_translation_received(self, translation: str, _segment_id: int):
+        self.received_translations += 1
+        # The translator reports a failed translation as an empty one
+        if not translation.strip():
+            self.failed_translations += 1
+
+        if self.received_translations < self.queued_translations:
+            return
+
+        failed, total = self.failed_translations, self.queued_translations
+        self.queued_translations = 0
+        self.received_translations = 0
+        self.failed_translations = 0
+
+        # The last results can still arrive after the window was closed
+        if failed and not self._viewer_closed_emitted:
+            self._show_failed_translations(failed, total)
+
+    def _show_failed_translations(self, failed: int, total: int):
+        message_box = QMessageBox(self)
+        message_box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        message_box.setIcon(QMessageBox.Icon.Warning)
+        message_box.setWindowTitle(_("Translation incomplete"))
+        message_box.setText(
+            _("Segments that could not be translated: {} of {}. "
+              "Their existing translations were not changed.").format(failed, total)
+        )
+        message_box.addButton(_("Ok"), QMessageBox.ButtonRole.AcceptRole)
+        # Doesn't block, so the viewer stays usable
+        message_box.open()
 
     def on_resize_button_clicked(self):
         self.transcription_resizer_dialog = TranscriptionResizerWidget(
