@@ -29,16 +29,14 @@ from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
 from buzz.widgets.line_edit import LineEdit
-from buzz.transcriber.transcriber import Segment
+from buzz.transcriber.transcriber import Segment, segment_separator
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
 
 
-SENTENCE_END = re.compile(r'.*[.!?。！？]')
+SENTENCE_END = re.compile(r'.*[.!?。！？।۔؟]')
 
-# Languages that don't use spaces between words
-NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
 
 class TranscriptionWorker(QObject):
     finished = pyqtSignal(list)
@@ -55,12 +53,10 @@ class TranscriptionWorker(QObject):
             transcription_id=self.transcription.id_as_uuid
         )
 
-        # Check if the language uses spaces between words
-        language = self.transcription.language or ""
-        is_non_space_language = language in NON_SPACE_LANGUAGES
-
-        # For non-space languages, don't add spaces between words
-        separator = "" if is_non_space_language else " "
+        # Only word-level transcripts are merged
+        separator = segment_separator(
+            self.transcription.language, self.transcription.task, True
+        )
 
         segments = []
         words = []
@@ -305,7 +301,8 @@ class TranscriptionResizerWidget(QWidget):
         self.split_by_punctuation = QCheckBox(_("Split by punctuation"))
         self.split_by_punctuation.setChecked(True)
         self.split_by_punctuation.setMinimumWidth(250)
-        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/,/, ", self)
+        # The danda goes before the Arabic marks, or Qt would show the field right to left
+        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, ", self)
         split_by_punctuation_layout = QHBoxLayout()
         split_by_punctuation_layout.addWidget(self.split_by_punctuation)
         split_by_punctuation_layout.addWidget(self.split_by_punctuation_input)

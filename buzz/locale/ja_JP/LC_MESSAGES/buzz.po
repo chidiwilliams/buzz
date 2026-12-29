@@ -1277,6 +1277,16 @@ msgid "No segments for this speaker."
 msgstr "この話者のセグメントはありません。"
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "翻訳が完了していません"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr "翻訳できなかったセグメント: {} / {}。既存の翻訳は変更されていません。"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "APIキーが必要"
 
@@ -1521,6 +1531,14 @@ msgstr "入力フォルダを選択"
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "OpenAI API キーをkeyringに保存できません"
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "未選択"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "フォルダ監視が有効になっていますが、次のフォルダが見つかりません:"
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
