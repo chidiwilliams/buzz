@@ -2,8 +2,9 @@ import enum
 import sys
 import typing
 import urllib.parse
+from pathlib import Path
 
-from PyQt6.QtCore import QCommandLineParser, QCommandLineOption
+from PyQt6.QtCore import QCommandLineParser, QCommandLineOption, QUrl
 
 from buzz.model_loader import (
     ModelType,
@@ -56,6 +57,13 @@ def parse_command_line(app: Application):
 def is_url(path: str) -> bool:
     parsed = urllib.parse.urlparse(path)
     return all([parsed.scheme, parsed.netloc])
+
+def _absolute_local_path(path: str) -> str:
+    """Paths are saved with the transcription, so they have to stay valid when
+    Buzz is next started from another working directory."""
+    if urllib.parse.urlparse(path).scheme == "file":
+        path = QUrl(path).toLocalFile()
+    return str(Path(path).absolute())
 
 def _add_command_options(parser: QCommandLineParser):
     task_option = QCommandLineOption(
@@ -208,8 +216,13 @@ def _add_transcription_tasks(
     speaker_count: typing.Optional[int] = None,
     speaker_diarizer: str = DEFAULT_DIARIZER,
 ):
+    if output_directory != "":
+        output_directory = _absolute_local_path(output_directory)
+
     for file_path in file_paths:
         path_is_url = is_url(file_path)
+        if not path_is_url:
+            file_path = _absolute_local_path(file_path)
         file_transcription_options = FileTranscriptionOptions(
             file_paths=[file_path] if not path_is_url else None,
             url=file_path if path_is_url else None,
