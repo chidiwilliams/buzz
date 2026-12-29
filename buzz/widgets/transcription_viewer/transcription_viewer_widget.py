@@ -859,8 +859,7 @@ class TranscriptionViewerWidget(QWidget):
         self.search_text = text.strip()
         if self.search_text:
             # Debounce search to avoid UI jumping while typing
-            if len(self.search_text) >= 2:
-                self.search_debounce_timer.start(300)  # 300ms delay
+            self.search_debounce_timer.start(300)
             self.search_frame.show()
         else:
             self.search_debounce_timer.stop()
