@@ -10,6 +10,7 @@ from pytestqt.qtbot import QtBot
 
 from buzz.db.entity.transcription import Transcription
 from buzz.db.entity.transcription_segment import TranscriptionSegment
+from buzz.locale import _
 from buzz.model_loader import ModelType, WhisperModelSize
 from buzz.settings.settings import Settings
 from buzz.transcriber.transcriber import Task
@@ -253,6 +254,12 @@ class TestTranscriptionViewerTranslation:
         qtbot.wait_until(lambda: widget.queued_translations == 0, timeout=10 * 1000)
 
     @staticmethod
+    def failure_message(failed: int, total: int) -> str:
+        """The message in the UI language of the machine running the tests"""
+        return _("Segments that could not be translated: {} of {}. "
+                 "Their existing translations were not changed.").format(failed, total)
+
+    @staticmethod
     def saved_translations(transcription, transcription_service):
         return [
             segment.translation
@@ -287,7 +294,7 @@ class TestTranscriptionViewerTranslation:
         assert self.saved_translations(
             transcription, transcription_service) == ["Pirmais", "Otrais"]
         [message_box] = widget.findChildren(QMessageBox)
-        assert "2 of 2" in message_box.text()
+        assert message_box.text() == self.failure_message(2, 2)
 
         message_box.close()
         widget.close()
@@ -308,7 +315,7 @@ class TestTranscriptionViewerTranslation:
         assert self.saved_translations(
             transcription, transcription_service) == ["Jauns", "Otrais"]
         [message_box] = widget.findChildren(QMessageBox)
-        assert "1 of 2" in message_box.text()
+        assert message_box.text() == self.failure_message(1, 2)
 
         message_box.close()
         widget.close()
