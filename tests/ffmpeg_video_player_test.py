@@ -90,6 +90,29 @@ class TestProbeVideo:
 
         assert (info["width"], info["height"]) == dimensions
 
+    @pytest.mark.parametrize(
+        "sar, rotation, expected",
+        [
+            ("16:15", 0, (720, 540)),
+            ("16:15", 90, (540, 720)),
+            ("8:9", 0, (640, 576)),
+            ("0:1", 0, (720, 576)),
+            ("1:0", 0, (720, 576)),
+            ("N/A", 0, (720, 576)),
+        ],
+    )
+    def test_display_size_uses_sample_aspect_ratio(self, sar, rotation, expected):
+        stream = {
+            "codec_type": "video", "width": 720, "height": 576,
+            "sample_aspect_ratio": sar, "side_data_list": [{"rotation": rotation}],
+        }
+        probed = subprocess.CompletedProcess([], 0, stdout=json.dumps({"streams": [stream]}))
+
+        with patch("buzz.ffmpeg_video_player.subprocess.run", return_value=probed):
+            info = probe_video("anamorphic.mp4")
+
+        assert (info["width"], info["height"]) == expected
+
     def test_audio_duration(self):
         info = probe_video(test_audio_path)
         assert info["audio_duration_s"] == pytest.approx(info["duration_ms"] / 1000, abs=0.01)
