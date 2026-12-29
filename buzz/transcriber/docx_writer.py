@@ -1,5 +1,6 @@
 """Dependency-free Microsoft Word writers used by Buzz exports."""
 
+import os
 import re
 import zipfile
 from xml.sax.saxutils import escape
@@ -61,12 +62,18 @@ def write_plain_docx(
                 _paragraph_xml([(stamp + " ", True, None), (text, False, None)])
             )
     else:
+        try:
+            paragraph_split_time = int(
+                os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", PARAGRAPH_SPLIT_TIME)
+            )
+        except ValueError:
+            paragraph_split_time = PARAGRAPH_SPLIT_TIME
         current = []
         previous_end = None
         for segment in segments:
             if (
                 previous_end is not None
-                and segment.start_time - previous_end >= PARAGRAPH_SPLIT_TIME
+                and segment.start_time - previous_end >= paragraph_split_time
                 and current
             ):
                 paragraphs.append(
