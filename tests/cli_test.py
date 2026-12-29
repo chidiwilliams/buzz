@@ -2,6 +2,7 @@ import os
 from tempfile import mkdtemp
 
 import pytest
+from PyQt6.QtCore import QUrl
 from pytestqt.qtbot import QtBot
 
 from buzz.cli import _add_transcription_tasks, parse_command_line
@@ -9,24 +10,54 @@ from buzz.transcriber.transcriber import TranscriptionOptions
 from tests.audio import test_audio_path, test_multibyte_utf8_audio_path
 
 
-def test_relative_input_survives_working_directory_change(monkeypatch, tmp_path):
+def add_tasks(inputs, output_directory=""):
     tasks = []
 
     class App:
         def add_task(self, task, quit_on_complete):
             tasks.append(task)
 
+    _add_transcription_tasks(
+        App(), inputs, "", TranscriptionOptions(), set(), output_directory
+    )
+    return tasks
+
+
+def test_relative_input_survives_working_directory_change(monkeypatch, tmp_path):
     monkeypatch.chdir(os.path.dirname(test_audio_path))
     url = "https://example.org/audio.mp3"
     inputs = [os.path.basename(test_audio_path), url]
-    _add_transcription_tasks(App(), inputs, "", TranscriptionOptions(), set())
+    local, remote = add_tasks(inputs)
 
     monkeypatch.chdir(tmp_path)
-    local, remote = tasks
     assert os.path.samefile(local.file_path, test_audio_path)
     assert local.file_transcription_options.file_paths == [local.file_path]
     assert remote.url == url
     assert remote.file_path is None
+
+
+def test_file_url_input_is_stored_as_local_path(tmp_path):
+    audio_path = tmp_path / "my audio ā.mp3"
+    audio_path.touch()
+    file_url = bytes(QUrl.fromLocalFile(str(audio_path)).toEncoded()).decode()
+    assert "%20" in file_url
+
+    [task] = add_tasks([file_url])
+
+    assert os.path.samefile(task.file_path, audio_path)
+    assert task.file_transcription_options.file_paths == [task.file_path]
+    assert task.url is None
+
+
+def test_relative_output_directory_is_stored_as_absolute(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+
+    [task] = add_tasks([test_audio_path], "subtitles")
+    assert task.output_directory == os.path.join(os.getcwd(), "subtitles")
+
+    # No folder given means exporting next to the source file
+    [task] = add_tasks([test_audio_path])
+    assert task.output_directory is None
 
 
 class TestCLI:
