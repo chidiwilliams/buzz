@@ -893,18 +893,14 @@ class TranscriptionViewerWidget(QWidget):
 
             text = normalize("NFC", segment.value("text")).lower()
             speaker = normalize("NFC", segment.value("speaker") or "").lower()
-            if search_text_lower in text or search_text_lower in speaker:
+            translation = segment.value("translation") if self.has_translations else ""
+            # Navigation selects a whole row, even when multiple columns match.
+            if (
+                search_text_lower in text
+                or search_text_lower in speaker
+                or search_text_lower in normalize("NFC", translation or "").lower()
+            ):
                 self.search_results.append(("table", i, segment))
-
-        # Also search in translations if available
-        if self.has_translations:
-            for i, segment in enumerate(segments):
-                if len(self.search_results) >= max_results:
-                    break
-
-                translation = normalize("NFC", segment.value("translation")).lower()
-                if search_text_lower in translation:
-                    self.search_results.append(("table", i, segment))
 
     def search_in_text(self):
         """Search in the text display box"""

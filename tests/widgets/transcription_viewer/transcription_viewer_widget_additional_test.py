@@ -584,6 +584,48 @@ class TestTranscriptionViewerWidgetAdditional:
 
         widget.close()
 
+    def test_table_search_visits_each_matching_row_once_in_order(
+        self, qtbot, transcription, transcription_service, transcription_segment_dao, shortcuts
+    ):
+        rows = transcription_segment_dao.get_segments(transcription.id_as_uuid)
+        transcription_segment_dao.update_segment_translation(rows[0].id, "Second")
+        transcription_segment_dao.update_segment_translation(rows[1].id, "SECOND")
+        transcription_segment_dao.update_segment_speaker(rows[2].id, "Second")
+
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.search_text = "second"
+        widget.perform_search()
+
+        # Translation only, both text and translation, then speaker only.
+        assert [row for _, row, _ in widget.search_results] == [0, 1, 2]
+        assert widget.table_widget.currentIndex().row() == 0
+        widget.search_next()
+        assert widget.table_widget.currentIndex().row() == 1
+        widget.search_previous()
+        widget.search_previous()
+        assert widget.table_widget.currentIndex().row() == 2
+        widget.close()
+
+    def test_table_search_limit_includes_early_translation_matches(
+        self, qtbot, transcription, transcription_service, transcription_segment_dao, shortcuts
+    ):
+        first = transcription_segment_dao.get_segments(transcription.id_as_uuid)[0]
+        transcription_segment_dao.update_segment_translation(first.id, "Paris")
+        for i in range(100):
+            start = 1500 + i * 500
+            transcription_segment_dao.insert(
+                TranscriptionSegment(start, start + 500, "Paris", "", str(transcription.id))
+            )
+
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.search_text = "Paris"
+        widget.perform_search()
+
+        assert [row for _, row, _ in widget.search_results] == [0, *range(3, 102)]
+        widget.close()
+
     @pytest.mark.parametrize("field", ["text", "speaker", "translation"])
     def test_search_hangul_in_table(
         self, qtbot, transcription, transcription_service, shortcuts, field,
