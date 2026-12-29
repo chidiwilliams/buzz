@@ -18,6 +18,8 @@ _ = plugin_gettext(__file__)
 
 logger = logging.getLogger(__name__)
 
+_CUE_ARROW = r"[ \t]+-->[ \t]+"
+
 
 class SkipAlreadyTranscribedPlugin(BuzzPlugin):
     metadata = PluginMetadata(
@@ -167,7 +169,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         part of the cue text, so it ends a cue only if a new cue follows: a
         timestamp line, optionally after a cue number or identifier.
         """
-        timestamp_line = re.compile(r"\s*[\d:.,]+ --> ")
+        timestamp_line = re.compile(rf"\s*[\d:.,]+{_CUE_ARROW}")
         lines = text.strip().split("\n")
         blocks = [[]]
         blank_lines = []
@@ -196,7 +198,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             if len(lines) < 3:
                 continue
             m = re.match(
-                r"(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)", lines[1]
+                rf"(\d+:\d+:\d+,\d+){_CUE_ARROW}(\d+:\d+:\d+,\d+)", lines[1]
             )
             if not m:
                 continue
@@ -210,16 +212,17 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         from buzz.transcriber.transcriber import Segment
 
         timestamp = r"(\d+:\d+:\d+\.\d+|[0-5]\d:[0-5]\d\.\d{3})"
+        timing = re.compile(rf"{timestamp}{_CUE_ARROW}{timestamp}")
         segments = []
         blocks = self._split_cues(text)
         for block in blocks:
             lines = block.strip().splitlines()
             if len(lines) < 2 or re.match(r"NOTE(?:\s|$)", lines[0]):
                 continue
-            m = re.match(rf"{timestamp} --> {timestamp}", lines[0])
+            m = timing.match(lines[0])
             body_start = 1
             if not m and len(lines) >= 3:
-                m = re.match(rf"{timestamp} --> {timestamp}", lines[1])
+                m = timing.match(lines[1])
                 body_start = 2
             if not m:
                 continue
