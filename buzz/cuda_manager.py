@@ -471,6 +471,9 @@ def _run_command(cmd, progress_callback=None, error_message="Command failed"):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        # Output is only shown to the user: an undecodable character, such as
+        # one in a path, must not fail the install.
+        errors="replace",
         **_subprocess_hide_window_kwargs(),
     )
     for line in process.stdout:
