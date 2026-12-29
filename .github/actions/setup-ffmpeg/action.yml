@@ -46,7 +46,7 @@ runs:
 
     # Keeps builds working through an outage of a download server
     - name: Cache FFmpeg download
-      uses: actions/cache@v6
+      uses: actions/cache@v6.1.0
       with:
         path: .ffmpeg-download
         key: ffmpeg-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/actions/setup-ffmpeg/action.yml') }}

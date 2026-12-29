@@ -27,13 +27,13 @@ jobs:
           - os: windows-latest
           - os: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
 
@@ -65,19 +65,19 @@ jobs:
 
       - name: Load cached venv
         id: cached-uv-dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: .venv
           key: venv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock') }}
 
       - name: Set up FFmpeg
-        uses: ./.github/actions/setup-ffmpeg
+        uses: $/.github/actions/setup-ffmpeg
 
       - name: Test ffmpeg
         run: ffmpeg -i ./testdata/audio-long.mp3 ./testdata/audio-long.wav
 
       - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v3
+        uses: microsoft/setup-msbuild@v3.0.0
         if: runner.os == 'Windows'
 
       - name: Install apt dependencies
@@ -110,7 +110,7 @@ jobs:
           PYTHONFAULTHANDLER: "1"
 
       - name: Upload coverage reports to Codecov with GitHub Action
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@v7.2.0
         with:
           flags: ${{ runner.os }}
           token: ${{ secrets.CODECOV_TOKEN }}
@@ -130,13 +130,13 @@ jobs:
           - os: windows-latest
           - os: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
 
@@ -171,13 +171,13 @@ jobs:
 
       - name: Load cached venv
         id: cached-uv-dependencies
-        uses: actions/cache@v6
+        uses: actions/cache@v6.1.0
         with:
           path: .venv
           key: venv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/uv.lock') }}
 
       - name: Install Inno Setup on Windows
-        uses: crazy-max/ghaction-chocolatey@v4
+        uses: crazy-max/ghaction-chocolatey@v4.2.0
         with:
           args: install innosetup --yes
         if: runner.os == 'Windows'
@@ -208,7 +208,7 @@ jobs:
           df -h
 
       - name: Set up FFmpeg
-        uses: ./.github/actions/setup-ffmpeg
+        uses: $/.github/actions/setup-ffmpeg
 
       - name: Install MSVC for Windows
         run: |
@@ -218,10 +218,10 @@ jobs:
         shell: bash
 
       - name: Add msbuild to PATH
-        uses: microsoft/setup-msbuild@v3
+        uses: microsoft/setup-msbuild@v3.0.0
         if: runner.os == 'Windows'
 
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@v1.353.0
         with:
           ruby-version: "3.0"
           bundler-cache: true
@@ -292,7 +292,7 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         shell: bash
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: Buzz-${{ runner.os }}-${{ runner.arch }}
           path: |
@@ -313,7 +313,7 @@ jobs:
         os: [ubuntu-24.04, windows-latest, macos-latest]
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
           persist-credentials: false
@@ -351,7 +351,7 @@ jobs:
         run: uv build --wheel
         shell: bash
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: buzz-wheel-${{ runner.os }}-${{ runner.arch }}
           path: ./dist/*.whl
@@ -366,13 +366,13 @@ jobs:
       id-token: write
     if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           pattern: buzz-wheel-*
           path: dist
           merge-multiple: true
 
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           verbose: true
           password: ${{ secrets.PYPI_TOKEN }}
@@ -395,12 +395,12 @@ jobs:
     permissions:
       contents: write # creates the GitHub release and uploads the installers
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
           persist-credentials: false
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: Buzz-${{ runner.os }}-${{ runner.arch }}
 
@@ -412,7 +412,7 @@ jobs:
           done
 
       - name: Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v2.6.2
         with:
           files: |
             Buzz*-unix.tar.gz

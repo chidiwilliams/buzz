@@ -93,7 +93,7 @@ jobs:
           df -h
           echo "=== Memory ==="
           free -h
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           submodules: recursive
           persist-credentials: false
@@ -135,7 +135,7 @@ jobs:
       - run: |
           cd $HOME
           xvfb-run buzz --version
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: snap
           path: ${{ steps.snapcraft.outputs.snap }}
@@ -145,10 +145,10 @@ jobs:
     needs: [ build ]
     if: github.ref == 'refs/heads/main'
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: snap
-      - uses: snapcore/action-publish@v1
+      - uses: snapcore/action-publish@v1.2.0
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
         with:
@@ -160,10 +160,10 @@ jobs:
     needs: [ build ]
     if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: snap
-      - uses: snapcore/action-publish@v1
+      - uses: snapcore/action-publish@v1.2.0
         env:
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_TOKEN }}
         with:

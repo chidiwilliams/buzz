@@ -40,6 +40,14 @@ Linux versions get also pushed to the snap. To install latest development versio
 
 
 
+## CI workflows
+
+`.github/workflows/actions.lock` records the exact commit of every GitHub Action the workflows use. After you add or change a `uses:` line, regenerate it with the [actions-lock extension](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies) of the GitHub CLI and commit the result, otherwise the workflow can fail:
+```
+gh extension install github/gh-actions-lock
+gh actions-lock
+```
+
 ## Running Buzz locally
 
 ### Linux (Ubuntu)
