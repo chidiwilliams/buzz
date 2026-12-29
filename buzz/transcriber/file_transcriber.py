@@ -18,6 +18,9 @@ from buzz.transcriber.transcriber import (
     get_output_file_path,
     Segment,
     OutputFormat,
+    segment_separator,
+    strip_segment_text,
+    strip_segments,
 )
 
 app_env = os.environ.copy()
@@ -96,8 +99,14 @@ class FileTranscriber(QObject):
             self.error.emit(str(exc))
             return
 
-        for segment in segments:
-            segment.text = segment.text.strip()
+        options = self.transcription_task.transcription_options
+        separator = segment_separator(
+            options.language,
+            options.task,
+            options.word_level_timings,
+            self.transcription_task.uid,
+        )
+        strip_segments(segments, separator)
 
         if self.transcription_task.identify_speakers:
             segments = self._identify_speakers(segments)
@@ -112,11 +121,17 @@ class FileTranscriber(QObject):
 
         self.completed.emit(segments)
 
+        # After speech extraction file_path is the temporary "_speech.mp3", but
+        # the exports are named after the original file.
+        source_path = (
+            self.transcription_task.original_file_path
+            or self.transcription_task.file_path
+        )
         for (
             output_format
         ) in self.transcription_task.file_transcription_options.output_formats:
             default_path = get_output_file_path(
-                file_path=self.transcription_task.file_path,
+                file_path=source_path,
                 output_format=output_format,
                 language=self.transcription_task.transcription_options.language,
                 output_directory=self.transcription_task.output_directory,
@@ -133,7 +148,10 @@ class FileTranscriber(QObject):
                     # The folder given to the CLI may not exist yet
                     os.makedirs(self.transcription_task.output_directory, exist_ok=True)
                 write_output(
-                    path=default_path, segments=segments, output_format=output_format
+                    path=default_path,
+                    segments=segments,
+                    output_format=output_format,
+                    separator=separator,
                 )
             except Exception:
                 logging.exception("Failed to export transcription to %s", default_path)
@@ -173,6 +191,9 @@ class FileTranscriber(QObject):
             "progress_hooks": [self.on_download_progress],
             "outtmpl": download_template,
             "logger": logging.getLogger(),
+            # A link copied from an open playlist names the playlist as well
+            # (watch?v=...&list=...). Take the linked video, not the whole list.
+            "noplaylist": True,
         }
 
         if cookiefile:
@@ -263,6 +284,10 @@ class FileTranscriber(QObject):
         if not source_path or not os.path.exists(source_path):
             return
 
+        # If this fails the transcript can't be written either, so keep the source file.
+        if self.transcription_task.output_directory:
+            os.makedirs(self.transcription_task.output_directory, exist_ok=True)
+
         if self.transcription_task.delete_source_file:
             os.remove(source_path)
             return
@@ -329,8 +354,10 @@ def write_output(
     path: str,
     segments: List[Segment],
     output_format: OutputFormat,
-    segment_key: str = 'text'
+    segment_key: str = 'text',
+    separator: str = " ",
 ):
+    """Write segments to a file. ``separator`` joins the segments of a TXT file."""
     logging.debug(
         "Writing transcription output, path = %s, output format = %s, number of segments = %s",
         path,
@@ -340,7 +367,11 @@ def write_output(
 
     with open(path, "w", encoding="utf-8") as file:
         def segment_content(segment):
-            content = getattr(segment, segment_key).strip()
+            content = getattr(segment, segment_key)
+            if output_format == OutputFormat.TXT:
+                content = strip_segment_text(content, separator)
+            else:
+                content = content.strip()
             speaker = getattr(segment, "speaker", "").strip()
             if speaker:
                 content = f"{speaker}: {content}"
@@ -354,13 +385,16 @@ def write_output(
         if output_format == OutputFormat.TXT:
             combined_text = ""
             previous_end_time = None
+            # Speaker labels need the space whatever the language
+            if any(getattr(segment, "speaker", "").strip() for segment in segments):
+                separator = " "
 
             paragraph_split_time = int(os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000"))
             
             for segment in segments:
                 if previous_end_time is not None and (segment.start - previous_end_time) >= paragraph_split_time:
                     combined_text += "\n\n"
-                combined_text += segment_content(segment) + " "
+                combined_text += segment_content(segment) + separator
                 previous_end_time = segment.end
 
             file.write(combined_text)

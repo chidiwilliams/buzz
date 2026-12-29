@@ -1,6 +1,6 @@
 from typing import Optional
 
-from PyQt6.QtCore import Qt, QRegularExpression
+from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtWidgets import QDialog, QWidget, QDialogButtonBox, QMessageBox, QFormLayout
 
 from buzz.locale import _
@@ -9,9 +9,6 @@ from buzz.widgets.line_edit import LineEdit
 
 class ImportURLDialog(QDialog):
     url: Optional[str] = None
-    url_regex = QRegularExpression(
-        "^((http|https)://)[-a-zA-Z0-9@:%._\\+~#?&//=]{2,256}\\.[a-z]{2,6}\\b([-a-zA-Z0-9@:%._\\+~#?&//=]*)$"
-    )
 
     def __init__(self, parent: Optional[QWidget] = None):
         super().__init__(parent=parent, flags=Qt.WindowType.Window)
@@ -36,13 +33,19 @@ class ImportURLDialog(QDialog):
         self.setLayout(self.layout)
 
     def accept(self):
-        if self.url_regex.match(self.line_edit.text()).hasMatch():
-            self.url = self.line_edit.text()
+        url = self.line_edit.text().strip()
+        if self.is_valid_url(url):
+            self.url = url
             super().accept()
         else:
             QMessageBox.critical(
                 self, _("Invalid URL"), _("The URL you entered is invalid.")
             )
+
+    @staticmethod
+    def is_valid_url(text: str) -> bool:
+        url = QUrl(text)
+        return url.isValid() and url.scheme() in ("http", "https") and url.host() != ""
 
     @classmethod
     def prompt(cls, parent: Optional[QWidget] = None) -> Optional[str]:

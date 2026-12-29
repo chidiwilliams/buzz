@@ -88,7 +88,8 @@ class Translator(QObject):
 
         if completion and completion.choices and completion.choices[0].message:
             logging.debug(f"Received translation response: {completion}")
-            return completion.choices[0].message.content, transcript_id
+            # The content is None when the model refuses or the reply is filtered
+            return completion.choices[0].message.content or "", transcript_id
         else:
             logging.error(f"Translation error! Server response: {completion}")
             # Translation error
@@ -123,7 +124,8 @@ class Translator(QObject):
             completion = None
             logging.error(f"Batch translation error! Server response: {e}")
 
-        if not (completion and completion.choices and completion.choices[0].message):
+        # The content is None when the model refuses or the reply is filtered
+        if not (completion and completion.choices and completion.choices[0].message and completion.choices[0].message.content):
             logging.error(f"Batch translation error! Server response: {completion}")
             # Translation error
             return [("", tid) for _, tid in items]

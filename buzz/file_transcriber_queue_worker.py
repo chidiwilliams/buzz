@@ -448,9 +448,25 @@ class FileTranscriberQueueWorker(QObject):
     def _cleanup_previous_transcriber(self):
         if self.current.transcriber is not None:
             self.current.transcriber.stop()
+            self._wait_for_transcriber_thread()
             self.current.transcriber = None
         self.current.transcriber_thread = None
         self.current.downloading = False
+
+    def _wait_for_transcriber_thread(self):
+        """Let the previous transcriber's thread exit before starting another.
+
+        The transcriber is deleted in its own thread. If that overlaps with
+        setting up the next one, the two threads can take the GIL and Qt's
+        internal connection locks in opposite order and deadlock the app.
+        """
+        thread = self.current.transcriber_thread
+        if thread is None:
+            return
+        try:
+            thread.wait()
+        except RuntimeError:  # already deleted
+            pass
 
     def _get_next_task(self) -> bool:
         while True:
@@ -762,6 +778,7 @@ class FileTranscriberQueueWorker(QObject):
                 # waiting: release the queue now and let the thread wind down.
                 # Its late signals are ignored because the task is no longer
                 # current.
+                self.current.transcriber_thread = None
                 self._on_task_finished(task, activity_token)
                 return
 

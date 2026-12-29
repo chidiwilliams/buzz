@@ -116,7 +116,10 @@ class RecordingTranscriber(QObject):
                         )
                         samples = self.queue[:cut]
                         if self.transcriber_mode == RecordingTranscriberMode.APPEND_AND_CORRECT:
-                            self.queue = self.queue[cut - keep_samples:]
+                            # Keep at most half of the cut part, so an early cut neither drops
+                            # queued audio nor transcribes almost the same audio again
+                            overlap = min(keep_samples, cut // 2)
+                            self.queue = self.queue[cut - overlap:]
                         else:
                             self.queue = self.queue[cut:]
                         self.mutex.release()
@@ -354,11 +357,8 @@ class RecordingTranscriber(QObject):
             )
             effective_task = Task.TRANSCRIBE.value
         else:
-            language = (
-                self.transcription_options.language
-                if self.transcription_options.language is not None
-                else "en"
-            )
+            # None lets the model detect the language
+            language = self.transcription_options.language or None
             effective_task = self.transcription_options.task.value
 
         return model.transcribe(

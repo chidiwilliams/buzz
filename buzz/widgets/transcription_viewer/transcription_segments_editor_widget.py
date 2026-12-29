@@ -534,6 +534,10 @@ class TranscriptionSegmentsEditorWidget(QTableView):
         self.setColumnWidth(Column.TRANSLATION.value, text_column_width)
 
     def update_translation(self, translation: str, segment_id: Optional[int] = None):
+        # A failed translation arrives empty, keep what the segment already has
+        if not translation.strip():
+            return
+
         self.has_translations = True
         self.resizeEvent(None)
 
@@ -700,7 +704,9 @@ class TranscriptionSegmentsEditorWidget(QTableView):
         if 0 <= row_index < self.model().rowCount():
             # Only set focus if we're actually moving to a different row to avoid audio crackling
             if self._last_highlighted_row != row_index:
-                self.setFocus()
+                # Do not take the keyboard from a text field, e.g. the search box
+                if not isinstance(QApplication.focusWidget(), QLineEdit):
+                    self.setFocus()
                 self._last_highlighted_row = row_index
             
             # Select the row

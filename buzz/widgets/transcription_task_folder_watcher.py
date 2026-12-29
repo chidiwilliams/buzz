@@ -60,7 +60,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
         self.preferences = preferences
         if len(self.directories()) > 0:
             self.removePaths(self.directories())
-        if preferences.enabled and preferences.input_directory:
+        if preferences.is_active:
             # Add the input directory and all subdirectories to the watcher
             for dirpath, dirnames, _ in os.walk(preferences.input_directory):
                 # Skip hidden directories
@@ -75,7 +75,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
         input_directory = self.preferences.input_directory
         tasks = {task.file_path: task for task in self.tasks.values()}
 
-        if not self.preferences.enabled or not self.preferences.input_directory:
+        if not self.preferences.is_active:
             return
 
         for dirpath, dirnames, filenames in os.walk(input_directory):
@@ -137,7 +137,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
             self.settle_timer.start()
 
     def check_pending_files(self):
-        if not self.preferences.enabled or not self.preferences.input_directory:
+        if not self.preferences.is_active:
             self.discard_pending_files()
             return
 
@@ -204,8 +204,13 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
                 self.preferences.output_directory, relative_path
             )
 
-        # Create output directory if it doesn't exist
-        os.makedirs(output_directory, exist_ok=True)
+        # Create output directory if it doesn't exist. This is tried again after the
+        # transcription, so a drive that is not connected right now is no reason to
+        # fail: an exception here would close the app.
+        try:
+            os.makedirs(output_directory, exist_ok=True)
+        except OSError as exc:
+            logging.warning("Failed to create output directory: %s", exc)
 
         return FileTranscriptionTask(
             file_path=file_path,

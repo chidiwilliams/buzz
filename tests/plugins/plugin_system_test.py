@@ -462,6 +462,60 @@ def test_transcript_resizer_regroups_with_word_timings(tmp_path, monkeypatch):
     assert captured["segs"][0].end == 2000  # 2.0s * 100
 
 
+@pytest.mark.parametrize(
+    "language,sentences",
+    [
+        ("ur", ["موسم اچھا ہے۔", "آپ کہاں ہیں؟", "گھر پر۔"]),
+        ("ar", ["أين أنت؟", "أنا في البيت."]),
+        ("hi", ["मौसम अच्छा है।", "मैं घर पर हूँ।"]),
+    ],
+)
+@pytest.mark.parametrize(
+    "config,pause", [({}, 0), ({"split_by_punctuation": False}, 1000)]
+)
+def test_transcript_resizer_ends_sentences_at_urdu_arabic_and_hindi_marks(
+    tmp_path, monkeypatch, language, sentences, config, pause
+):
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.plugins.base import PluginContext
+    from types import SimpleNamespace
+    import logging
+    import numpy as np
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+
+    words = []
+    time = 0
+    for sentence in sentences:
+        for word in sentence.split():
+            words.append(SimpleNamespace(text=word, start_time=time, end_time=time + 300))
+            time += 300
+        time += pause
+
+    captured = {}
+    service = SimpleNamespace(
+        get_transcription_segments=lambda transcription_id: words,
+        replace_transcription_segments=lambda tid, segs: captured.update(segs=segs),
+    )
+    task = SimpleNamespace(
+        transcription_options=SimpleNamespace(word_level_timings=True, language=language),
+        file_path=str(audio),
+        original_file_path=str(audio),
+    )
+
+    import buzz.whisper_audio as wa
+    monkeypatch.setattr(wa, "load_audio", lambda path: np.zeros(16000, dtype=np.float32))
+
+    ctx = PluginContext(
+        config=config, transcription_service=service, settings=None,
+        logger=logging.getLogger("test"),
+    )
+    resizer.TranscriptResizerPlugin().on_complete("tid", task, [], ctx)
+
+    assert [segment.text.strip() for segment in captured["segs"]] == sentences
+
+
 def test_transcript_resizer_keeps_millisecond_timestamps(tmp_path, monkeypatch):
     from buzz.plugins.transcript_resizer import plugin as resizer
     from buzz.plugins.base import PluginContext
@@ -514,6 +568,113 @@ def test_transcript_resizer_keeps_millisecond_timestamps(tmp_path, monkeypatch):
     assert captured["segs"][0].end == 4020
 
 
+def test_transcript_resizer_joins_cantonese_words_without_spaces(tmp_path, monkeypatch):
+    import logging
+    import sys
+    import types
+
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.plugins.base import PluginContext
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+
+    class _DBSeg:
+        def __init__(self, text, start, end):
+            self.text = text
+            self.start_time = start
+            self.end_time = end
+
+    class _Service:
+        def get_transcription_segments(self, transcription_id):
+            # Word-level timings give one segment per character for Cantonese
+            return [_DBSeg("今", 0, 100), _DBSeg("日", 100, 200), _DBSeg("好。", 200, 300)]
+
+        def replace_transcription_segments(self, tid, segs):
+            pass
+
+    class _Options:
+        word_level_timings = True
+        language = "yue"
+
+    class _Task:
+        transcription_options = _Options()
+        file_path = str(audio)
+        original_file_path = str(audio)
+
+    import buzz.whisper_audio as wa
+    monkeypatch.setattr(wa, "load_audio", lambda path: b"audio")
+
+    transcripts = []
+
+    def transcribe_any(func, **kw):
+        transcripts.append(func(kw.get("audio")))
+        return types.SimpleNamespace(segments=[])
+
+    monkeypatch.setitem(
+        sys.modules, "stable_whisper", types.SimpleNamespace(transcribe_any=transcribe_any)
+    )
+
+    ctx = PluginContext(
+        config={}, transcription_service=_Service(), settings=None,
+        logger=logging.getLogger("test"),
+    )
+    resizer.TranscriptResizerPlugin().on_complete("tid", _Task(), [], ctx)
+
+    segment = transcripts[0]["segments"][0]
+    assert segment["text"] == "今日好。"
+    assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
+
+
+@pytest.mark.parametrize("language", ["yue", "zh"])
+def test_transcript_resizer_keeps_spaces_in_translations(tmp_path, monkeypatch, language):
+    import logging
+    import sys
+    import types
+
+    import buzz.whisper_audio as wa
+    from buzz.plugins.base import PluginContext
+    from buzz.plugins.transcript_resizer import plugin as resizer
+    from buzz.transcriber.transcriber import Task, TranscriptionOptions
+
+    audio = tmp_path / "a.wav"
+    audio.write_bytes(b"")
+    segments = [
+        types.SimpleNamespace(text=text, start_time=i * 100, end_time=i * 100 + 100)
+        for i, text in enumerate(["It", "is", "good."])
+    ]
+    transcripts = []
+
+    def transcribe_any(func, **kwargs):
+        transcripts.append(func(None))
+        return types.SimpleNamespace(segments=[])
+
+    monkeypatch.setattr(wa, "load_audio", lambda path: b"audio")
+    monkeypatch.setitem(
+        sys.modules, "stable_whisper", types.SimpleNamespace(transcribe_any=transcribe_any)
+    )
+    ctx = PluginContext(
+        config={},
+        transcription_service=types.SimpleNamespace(
+            get_transcription_segments=lambda transcription_id: segments
+        ),
+        settings=None,
+        logger=logging.getLogger("test"),
+    )
+    task = types.SimpleNamespace(
+        file_path=str(audio),
+        original_file_path=str(audio),
+        # Language of the audio, the text is in English
+        transcription_options=TranscriptionOptions(
+            language=language, task=Task.TRANSLATE, word_level_timings=True
+        ),
+    )
+
+    resizer.TranscriptResizerPlugin().on_complete("tid", task, [], ctx)
+
+    assert transcripts[0]["segments"][0]["text"] == "It is good. "
+
+
 def test_export_docx_loads():
     from buzz.plugins.loader import load_plugin_from_dir
 
@@ -561,6 +722,40 @@ def test_export_docx_writes_file(tmp_path):
 
     assert "myaudio" in document  # heading uses the file stem
     assert "Hello world." in document
+
+
+def test_export_docx_joins_cantonese_words_without_spaces(tmp_path):
+    import logging
+    import types
+    import zipfile
+
+    from buzz.plugins.base import PluginContext
+    from buzz.plugins.export_docx import plugin as ed
+    from buzz.transcriber.transcriber import TranscriptionOptions
+
+    segments = [
+        types.SimpleNamespace(text=text, start_time=i * 100, end_time=i * 100 + 100)
+        for i, text in enumerate("今日好")
+    ]
+    ctx = PluginContext(
+        config={"output_folder": str(tmp_path)},
+        transcription_service=types.SimpleNamespace(
+            get_transcription_segments=lambda transcription_id: segments
+        ),
+        settings=None,
+        logger=logging.getLogger("test"),
+    )
+    task = types.SimpleNamespace(
+        file_path="/tmp/a.wav",
+        original_file_path="/tmp/a.wav",
+        transcription_options=TranscriptionOptions(
+            language="yue", word_level_timings=True
+        ),
+    )
+    ed.ExportDocxPlugin().on_complete("tid", task, [], ctx)
+
+    with zipfile.ZipFile(tmp_path / "a.docx") as docx:
+        assert "今日好" in docx.read("word/document.xml").decode("utf-8")
 
 
 def test_plugins_dialog_builds_and_wraps(qtbot):
@@ -1173,6 +1368,153 @@ def test_sat_keeps_millisecond_timestamps_from_result_files(tmp_path):
     assert (vtt_result[0].start, vtt_result[0].end) == (1001, 4020)
 
 
+@pytest.mark.parametrize(
+    "extension, content",
+    [
+        (".srt", "1\n00:00:01,000 --> 00:00:03,000\nFrom subtitles.\n"),
+        (".vtt", "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nFrom subtitles.\n"),
+    ],
+)
+@pytest.mark.parametrize("subtitles_in_output_directory", [False, True])
+def test_sat_prefers_subtitles_over_text_file(
+    tmp_path, extension, content, subtitles_in_output_directory
+):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".txt").write_text("From text file.", encoding="utf-8")
+    output_directory = tmp_path / "output"
+    output_directory.mkdir()
+    subtitles_dir = output_directory if subtitles_in_output_directory else tmp_path
+    (subtitles_dir / f"talk{extension}").write_text(content, encoding="utf-8")
+
+    task = _SatTask(str(audio), output_directory=str(output_directory))
+    result = _sat_plugin().check_skip(task, _sat_context())
+    assert result == [Segment(1000, 3000, "From subtitles.")]
+
+
+def test_sat_uses_text_file_when_subtitles_have_no_cues(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".srt").write_text("", encoding="utf-8")
+    audio.with_suffix(".txt").write_text("From text file.", encoding="utf-8")
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [Segment(0, 0, "From text file.")]
+
+
+def test_sat_splits_cues_separated_by_blank_lines_with_spaces(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".srt").write_text(
+        "1\n00:00:01,000 --> 00:00:03,500\nFirst line.\n \t\n"
+        "2\n00:00:04,000 --> 00:00:06,000\nSecond line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3500, "First line."),
+        Segment(4000, 6000, "Second line."),
+    ]
+
+
+def test_sat_splits_vtt_cues_separated_by_blank_lines_with_spaces(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".vtt").write_text(
+        "WEBVTT\n \n"
+        "00:00:01.000 --> 00:00:03.000\nFirst line.\n \t\n"
+        "cue-2\n00:00:03.500 --> 00:00:05.000\nSecond line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First line."),
+        Segment(3500, 5000, "Second line."),
+    ]
+
+
+@pytest.mark.parametrize(
+    "extension, content",
+    [
+        (
+            ".srt",
+            "1\n00:00:01,000 --> 00:00:03,000\nFirst line.\n \t\nStill first.\n\n"
+            "2\n00:00:03,500 --> 00:00:05,000\nSecond line.\n",
+        ),
+        (
+            ".vtt",
+            "WEBVTT\n\n"
+            "00:00:01.000 --> 00:00:03.000\nFirst line.\n \t\nStill first.\n\n"
+            "00:00:03.500 --> 00:00:05.000\nSecond line.\n",
+        ),
+    ],
+)
+def test_sat_keeps_cue_text_after_line_with_only_spaces(tmp_path, extension, content):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(extension).write_text(content, encoding="utf-8")
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First line.\n \t\nStill first."),
+        Segment(3500, 5000, "Second line."),
+    ]
+
+
+@pytest.mark.parametrize(
+    "extension, content",
+    [
+        (
+            ".vtt",
+            "WEBVTT\n\n"
+            "00:01.000 --> 00:03.000\nFirst.\n\n"
+            "cue-2\n00:03.500\t-->  00:05.000 align:start\nSecond.\n \t\n"
+            "00:05.500  -->\t00:07.000\nThird.\n",
+        ),
+        (
+            ".srt",
+            "1\n00:00:01,000 --> 00:00:03,000\nFirst.\n\n"
+            "2\n00:00:03,500\t-->  00:00:05,000\nSecond.\n \t\n"
+            "3\n00:00:05,500  -->\t00:00:07,000\nThird.\n",
+        ),
+    ],
+)
+def test_sat_reads_tabs_and_spaces_around_cue_arrow(tmp_path, extension, content):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(extension).write_text(content, encoding="utf-8")
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First."),
+        Segment(3500, 5000, "Second."),
+        Segment(5500, 7000, "Third."),
+    ]
+
+
+def test_sat_reads_vtt_cues_with_identifiers(tmp_path):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(".vtt").write_text(
+        "WEBVTT\n\n"
+        "NOTE Example comment\n00:00:00.000 --> 00:09:00.000\n"
+        "Do not parse this as a cue identifier.\n\n"
+        "cue-1\n00:00:01.000 --> 00:00:03.000\nFirst line.\n\n"
+        "2\n00:00:03.500 --> 00:00:05.000 align:start\nSecond line.\n\n"
+        "00:00:05.500 --> 00:00:07.000\nThird line.\n",
+        encoding="utf-8",
+    )
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First line."),
+        Segment(3500, 5000, "Second line."),
+        Segment(5500, 7000, "Third line."),
+    ]
+
+
 def test_sat_skips_on_srt_file_with_brackets_in_name(tmp_path):
     plugin = _sat_plugin()
     audio = tmp_path / "Interview [Part 1].mp3"
@@ -1357,6 +1699,20 @@ def test_sat_strips_speech_suffix(tmp_path):
     result = plugin.check_skip(_SatTask(file_path=str(audio)), ctx)
     assert result is not None
     assert result[0].text == "From file."
+
+
+def test_sat_prefers_result_file_with_speech_suffix(tmp_path):
+    """The result of "talk.mp3" must not be taken for the one of "talk_speech.mp3"."""
+    (tmp_path / "talk.txt").write_text("Whole talk.", encoding="utf-8")
+    (tmp_path / "talk_speech.srt").write_text(
+        "1\n00:00:01,000 --> 00:00:03,500\nOnly the speech.\n\n", encoding="utf-8"
+    )
+
+    ctx = _sat_context(config={"check_result_files": True, "check_database": False})
+    task = _SatTask(file_path=str(tmp_path / "talk_speech.mp3"))
+    result = _sat_plugin().check_skip(task, ctx)
+    assert result is not None
+    assert result[0].text == "Only the speech."
 
 
 def test_sat_run_check_skip_integration(qtbot, isolated_plugins, transcription_service, plugin_settings, tmp_path):

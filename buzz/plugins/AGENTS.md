@@ -256,6 +256,9 @@ def after_transcription(self, task, segments, context):
 - `load_metadata(id, name)` returns the parsed JSON, or `None` if there is no
   such file. `list_metadata(id)` returns the names a transcription has.
   `metadata_path(id, name)` gives the file path.
+- `detected_language(id)` returns the language code the engine detected, or `None`
+  if the engine did not save one. Whisper.cpp, Faster Whisper, Whisper and Hugging
+  Face Whisper models do.
 - `save_metadata(id, name, data)` lets a plugin keep its own data next to Buzz's.
   Use a name prefixed with your plugin id (`my_plugin_scores`), so it never
   clashes with the names below. Names may contain letters, digits, `_`, `-`
@@ -280,7 +283,7 @@ def after_transcription(self, task, segments, context):
 | `whisper_cpp` (`WHISPER_CPP`) | Whisper.cpp | The `--output-json-full` output of `whisper-cli`, byte for byte: `result.language`, `params`, and `transcription[]` with `offsets` (ms), `text` and `tokens[]` (`text`, `id`, `p` probability, `t_dtw`, `offsets`). See the note below. |
 | `faster_whisper` (`FASTER_WHISPER`) | Faster Whisper | `{"info": {...}, "segments": [...]}`. `info` has `language`, `language_probability`, `duration`, `duration_after_vad`, `all_language_probs`, `transcription_options`, `vad_options`. Each segment has `id`, `seek`, `start`, `end` (s), `text`, `tokens`, `avg_logprob`, `compression_ratio`, `no_speech_prob`, `temperature`, and `words[]` (`start`, `end`, `word`, `probability`) when word-level timings are on. |
 | `openai_whisper` (`OPENAI_WHISPER`) | Whisper | The result of `model.transcribe()`: `text`, `language`, `segments[]` with `id`, `seek`, `start`, `end` (s), `text`, `tokens`, `temperature`, `avg_logprob`, `compression_ratio`, `no_speech_prob`. With word-level timings it is stable-ts's `WhisperResult.to_dict()`, whose segments also have `words[]` with `probability`. |
-| `hugging_face` (`HUGGING_FACE`) | Hugging Face | The result of Buzz's `TransformersTranscriber.transcribe()`: `text` and `segments[]` with `start`, `end` (s), `text`. Few models return more than that. |
+| `hugging_face` (`HUGGING_FACE`) | Hugging Face | The result of Buzz's `TransformersTranscriber.transcribe()`: `text` and `segments[]` with `start`, `end` (s), `text`. Whisper models also have `language`, the chosen or detected code. Few models return more than that. |
 | `openai_api` (`OPENAI_API`) | OpenAI API (and compatible servers) | `{"model": ..., "responses": [{"offset_ms": ..., "response": {...}}]}`, one response per uploaded chunk (files over 25 MB are split). `offset_ms` is where the chunk starts in the file. A `verbose_json` response has `language`, `duration`, `segments[]` with `avg_logprob`, `compression_ratio`, `no_speech_prob`, `tokens`, and `words[]`; `gpt-4o` models return only `text`. |
 | `speaker_identification` (`SPEAKER_IDENTIFICATION`) | Speaker identification | See below. |
 
@@ -431,6 +434,8 @@ Built by Buzz from the user's choices:
   recording it is the previous chunk's text.
 - `word_level_timings` — only `True` if `supports_word_level_timings` and the
   user asked for them; return one `Segment` per word then.
+  Chinese, Japanese, Thai and other languages without spaces are joined as they
+  come: put a space in a word's `text` only where the transcript has one.
 - `options` — values of the engine's `options()`, keyed by `ConfigField.key`
   and converted to the field's type. Always contains every option of the model
   (missing values fall back to the remembered value, then the default).

@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from buzz.transcriber.transcriber import strip_segment_text
+
 
 SPEAKER_COLORS = (
     "#1976D2",
@@ -28,6 +30,7 @@ class SpeakerGroup:
 def group_speaker_segments(
     segments,
     paragraph_split_time: int = 2000,
+    separator: str = " ",
 ) -> tuple[list[SpeakerGroup], list[str]]:
     """Group adjacent segments exactly as the Speakers view displays them."""
     groups: list[SpeakerGroup] = []
@@ -35,20 +38,20 @@ def group_speaker_segments(
 
     for segment in segments:
         speaker = (segment.speaker or "").strip()
-        text = (segment.text or "").strip()
+        text = strip_segment_text(segment.text or "", separator)
         if speaker and speaker not in speaker_order:
             speaker_order.append(speaker)
 
         if groups and groups[-1].speaker == speaker:
             if text:
                 if groups[-1].text:
-                    separator = (
+                    joiner = (
                         "\n"
                         if segment.start_time - groups[-1].end_time
                         >= paragraph_split_time
-                        else " "
+                        else separator
                     )
-                    groups[-1].text += separator + text
+                    groups[-1].text += joiner + text
                 else:
                     groups[-1].text = text
             groups[-1].end_time = segment.end_time
