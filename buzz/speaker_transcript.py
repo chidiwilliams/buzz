@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from buzz.transcriber.transcriber import strip_segment_text
+
 
 SPEAKER_COLORS = (
     "#1976D2",
@@ -36,7 +38,7 @@ def group_speaker_segments(
 
     for segment in segments:
         speaker = (segment.speaker or "").strip()
-        text = (segment.text or "").strip()
+        text = strip_segment_text(segment.text or "", separator)
         if speaker and speaker not in speaker_order:
             speaker_order.append(speaker)
 

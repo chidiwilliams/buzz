@@ -19,6 +19,8 @@ from buzz.transcriber.transcriber import (
     Segment,
     OutputFormat,
     segment_separator,
+    strip_segment_text,
+    strip_segments,
 )
 
 app_env = os.environ.copy()
@@ -97,8 +99,14 @@ class FileTranscriber(QObject):
             self.error.emit(str(exc))
             return
 
-        for segment in segments:
-            segment.text = segment.text.strip()
+        options = self.transcription_task.transcription_options
+        separator = segment_separator(
+            options.language,
+            options.task,
+            options.word_level_timings,
+            self.transcription_task.uid,
+        )
+        strip_segments(segments, separator)
 
         if self.transcription_task.identify_speakers:
             segments = self._identify_speakers(segments)
@@ -139,14 +147,11 @@ class FileTranscriber(QObject):
                 if self.transcription_task.output_directory:
                     # The folder given to the CLI may not exist yet
                     os.makedirs(self.transcription_task.output_directory, exist_ok=True)
-                options = self.transcription_task.transcription_options
                 write_output(
                     path=default_path,
                     segments=segments,
                     output_format=output_format,
-                    separator=segment_separator(
-                        options.language, options.task, options.word_level_timings
-                    ),
+                    separator=separator,
                 )
             except Exception:
                 logging.exception("Failed to export transcription to %s", default_path)
@@ -362,7 +367,11 @@ def write_output(
 
     with open(path, "w", encoding="utf-8") as file:
         def segment_content(segment):
-            content = getattr(segment, segment_key).strip()
+            content = getattr(segment, segment_key)
+            if output_format == OutputFormat.TXT:
+                content = strip_segment_text(content, separator)
+            else:
+                content = content.strip()
             speaker = getattr(segment, "speaker", "").strip()
             if speaker:
                 content = f"{speaker}: {content}"

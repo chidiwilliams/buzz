@@ -127,6 +127,7 @@ class ExportTranscriptionMenu(QMenu):
             self.transcription.language,
             self.transcription.task,
             self.transcription.word_level_timings,
+            self.transcription.id,
         )
 
     def _refresh_speaker_docx_action(self):

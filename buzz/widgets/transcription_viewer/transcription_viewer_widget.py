@@ -57,7 +57,11 @@ from buzz.widgets.icon import (
 from buzz.translator import Translator
 from buzz.widgets.text_display_box import TextDisplayBox
 from buzz.widgets.toolbar import ToolBar
-from buzz.transcriber.transcriber import TranscriptionOptions, segment_separator
+from buzz.transcriber.transcriber import (
+    TranscriptionOptions,
+    segment_separator,
+    strip_segment_text,
+)
 from buzz.widgets.transcriber.advanced_settings_dialog import AdvancedSettingsDialog
 from buzz.widgets.transcription_viewer.export_transcription_menu import (
     ExportTranscriptionMenu,
@@ -1195,6 +1199,7 @@ class TranscriptionViewerWidget(QWidget):
             self.transcription.language,
             self.transcription.task,
             self.transcription.word_level_timings,
+            self.transcription.id,
         )
 
     def _render_speakers_view(self, _index=None):
@@ -1324,7 +1329,7 @@ class TranscriptionViewerWidget(QWidget):
             for segment in segments:
                 if previous_end_time is not None and (segment.start_time - previous_end_time) >= paragraph_split_time:
                     combined_text += "\n\n"
-                text = segment.text.strip()
+                text = strip_segment_text(segment.text, separator)
                 if segment.speaker.strip():
                     text = f"{segment.speaker.strip()}: {text}"
                 combined_text += text + separator
