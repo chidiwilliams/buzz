@@ -256,6 +256,8 @@ def after_transcription(self, task, segments, context):
 - `load_metadata(id, name)` returns the parsed JSON, or `None` if there is no
   such file. `list_metadata(id)` returns the names a transcription has.
   `metadata_path(id, name)` gives the file path.
+- `detected_language(id)` returns the language code the engine detected, or `None`
+  if neither Whisper.cpp, Faster Whisper nor Whisper ran.
 - `save_metadata(id, name, data)` lets a plugin keep its own data next to Buzz's.
   Use a name prefixed with your plugin id (`my_plugin_scores`), so it never
   clashes with the names below. Names may contain letters, digits, `_`, `-`
@@ -431,6 +433,8 @@ Built by Buzz from the user's choices:
   recording it is the previous chunk's text.
 - `word_level_timings` — only `True` if `supports_word_level_timings` and the
   user asked for them; return one `Segment` per word then.
+  Chinese, Japanese, Thai and other languages without spaces are joined as they
+  come: put a space in a word's `text` only where the transcript has one.
 - `options` — values of the engine's `options()`, keyed by `ConfigField.key`
   and converted to the field's type. Always contains every option of the model
   (missing values fall back to the remembered value, then the default).

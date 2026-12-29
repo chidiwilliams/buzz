@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple, Set
 
 from dataclasses_json import dataclass_json, config, Exclude
 
+from buzz import metadata_cache
 from buzz.locale import _
 from buzz.model_loader import TranscriptionModel
 from buzz.paths import safe_filename_component
@@ -150,19 +151,49 @@ def segment_separator(
     language: Optional[str],
     task: "Task | str | None",
     word_level_timings: "bool | int | None",
+    transcription_id: "uuid.UUID | str | None" = None,
 ) -> str:
     """Return what to put between segments when joining them into running text.
 
     Nothing for word-level segments of a language written without spaces. Whole
     sentences keep the space, as do translations, which are in English.
+    ``strip_segment_text`` keeps the spaces such a language does have.
+
+    Without a language, the one the engine detected for ``transcription_id`` is
+    used.
     """
-    if (
-        word_level_timings
-        and language in NON_SPACE_LANGUAGES
-        and task not in (Task.TRANSLATE, Task.TRANSLATE.value)
-    ):
-        return ""
-    return " "
+    if not word_level_timings or task in (Task.TRANSLATE, Task.TRANSLATE.value):
+        return " "
+    if not language and transcription_id is not None:
+        language = metadata_cache.detected_language(transcription_id)
+    return "" if language in NON_SPACE_LANGUAGES else " "
+
+
+def strip_segment_text(text: str, separator: str) -> str:
+    """Strip a segment's text before joining it with ``segment_separator``.
+
+    Without a separator, a space after the text is the engine's own, for example
+    between English words in Chinese speech, and stays.
+    """
+    stripped = text.strip()
+    if stripped and not separator and text[-1].isspace():
+        return stripped + " "
+    return stripped
+
+
+def strip_segments(segments: List[Segment], separator: str) -> None:
+    """Strip the text of new segments.
+
+    Engines put a word's space before it. Without a separator, it is kept after
+    the previous word, where it doesn't indent the text.
+    """
+    previous = None
+    for segment in segments:
+        if previous and not separator and segment.text[:1].isspace():
+            previous.text = previous.text.rstrip() + " "
+        segment.text = strip_segment_text(segment.text, separator)
+        if segment.text:
+            previous = segment
 
 
 @dataclass()

@@ -399,7 +399,7 @@ class TransformersTranscriber:
                 segments.append({
                     "start": 0 if start is None else start,
                     "end": 0 if end is None else end,
-                    "text": text.strip(),
+                    "text": text if word_timestamps else text.strip(),
                     "translation": ""
                 })
 

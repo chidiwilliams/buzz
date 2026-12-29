@@ -93,6 +93,7 @@ class ReexportAfterEditingPlugin(BuzzPlugin):
             transcription.language,
             transcription.task,
             transcription.word_level_timings,
+            transcription.id,
         )
 
         template = (context.config.get("file_name") or "").strip() or DEFAULT_FILE_NAME

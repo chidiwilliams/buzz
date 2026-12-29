@@ -36,6 +36,13 @@ HUGGING_FACE = "hugging_face"
 OPENAI_API = "openai_api"
 SPEAKER_IDENTIFICATION = "speaker_identification"
 
+# Where the engines save the language they detected
+_LANGUAGE_KEYS = {
+    WHISPER_CPP: ("result", "language"),
+    FASTER_WHISPER: ("info", "language"),
+    OPENAI_WHISPER: ("language",),
+}
+
 # Deeper nesting is turned into text, so cyclic objects can't recurse forever
 MAX_DEPTH = 32
 
@@ -191,6 +198,29 @@ def load_metadata(transcription_id: TranscriptionId, name: str) -> Optional[Any]
             return json.loads(file.read().decode("utf-8"))
     except FileNotFoundError:
         return None
+
+
+def detected_language(transcription_id: TranscriptionId) -> Optional[str]:
+    """The language code the engine detected, or ``None`` if unknown.
+
+    Only the engines in ``_LANGUAGE_KEYS`` save it.
+    """
+    for name, keys in _LANGUAGE_KEYS.items():
+        try:
+            # whisper-cli can split a character across tokens, so its file is
+            # not always valid UTF-8. Language codes are ASCII.
+            with open(metadata_path(transcription_id, name), encoding="latin-1") as file:
+                value = json.load(file)
+            for key in keys:
+                value = value[key]
+        except FileNotFoundError:
+            continue
+        except Exception:
+            logging.exception("No language in %s metadata of %s", name, transcription_id)
+            continue
+        if value:
+            return value
+    return None
 
 
 def list_metadata(transcription_id: TranscriptionId) -> List[str]:

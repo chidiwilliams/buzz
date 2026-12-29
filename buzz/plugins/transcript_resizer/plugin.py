@@ -185,7 +185,9 @@ class TranscriptResizerPlugin(BuzzPlugin):
         from buzz.transcriber.transcriber import Segment, segment_separator
 
         # Only word-level transcripts are regrouped
-        separator = segment_separator(language, transcription_task, True)
+        separator = segment_separator(
+            language, transcription_task, True, transcription_id
+        )
 
         def get_transcript(audio, **kwargs) -> dict:
             buzz_segments = context.transcription_service.get_transcription_segments(

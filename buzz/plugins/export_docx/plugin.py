@@ -85,6 +85,7 @@ class ExportDocxPlugin(BuzzPlugin):
             getattr(options, "language", None),
             getattr(options, "task", None),
             getattr(options, "word_level_timings", False),
+            transcription_id,
         )
 
         try:

@@ -55,7 +55,10 @@ class TranscriptionWorker(QObject):
 
         # Only word-level transcripts are merged
         separator = segment_separator(
-            self.transcription.language, self.transcription.task, True
+            self.transcription.language,
+            self.transcription.task,
+            True,
+            self.transcription.id,
         )
 
         segments = []

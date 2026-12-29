@@ -255,3 +255,52 @@ class TestListDeleteCopy:
         metadata_cache.copy_metadata(uuid4(), target_id)
 
         assert not os.path.exists(metadata_cache.metadata_dir(target_id))
+
+
+class TestDetectedLanguage:
+    @pytest.mark.parametrize(
+        "name,data",
+        [
+            (metadata_cache.WHISPER_CPP, {"result": {"language": "ja"}}),
+            (metadata_cache.FASTER_WHISPER, {"info": {"language": "ja"}}),
+            (metadata_cache.OPENAI_WHISPER, {"text": "", "language": "ja"}),
+        ],
+    )
+    def test_reads_the_result_of_each_engine(self, metadata_dir, name, data):
+        transcription_id = uuid4()
+        metadata_cache.save_metadata(transcription_id, name, data)
+
+        assert metadata_cache.detected_language(transcription_id) == "ja"
+
+    def test_reads_whisper_cpp_files_that_are_not_valid_utf_8(self, metadata_dir, tmp_path):
+        # whisper-cli splits a character across tokens
+        source = tmp_path / "audio.wav.json"
+        source.write_bytes(
+            b'{"result": {"language": "zh"}, "transcription": [{"tokens": '
+            b'[{"text": "\xe9\xb7"}, {"text": "\x97"}]}]}'
+        )
+        transcription_id = uuid4()
+        metadata_cache.save_metadata_file(
+            transcription_id, metadata_cache.WHISPER_CPP, str(source)
+        )
+
+        assert metadata_cache.detected_language(transcription_id) == "zh"
+
+    @pytest.mark.parametrize("content", ["{", "[]", "{}", '{"result": {"language": null}}'])
+    def test_unknown_when_the_file_has_no_language(self, metadata_dir, content):
+        transcription_id = uuid4()
+        os.makedirs(metadata_cache.metadata_dir(transcription_id))
+        path = metadata_cache.metadata_path(transcription_id, metadata_cache.WHISPER_CPP)
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(content)
+
+        assert metadata_cache.detected_language(transcription_id) is None
+
+    def test_unknown_for_other_engines_and_without_metadata(self, metadata_dir):
+        transcription_id = uuid4()
+        assert metadata_cache.detected_language(transcription_id) is None
+
+        metadata_cache.save_metadata(
+            transcription_id, metadata_cache.HUGGING_FACE, {"text": "", "segments": []}
+        )
+        assert metadata_cache.detected_language(transcription_id) is None
