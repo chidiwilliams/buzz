@@ -116,7 +116,10 @@ class RecordingTranscriber(QObject):
                         )
                         samples = self.queue[:cut]
                         if self.transcriber_mode == RecordingTranscriberMode.APPEND_AND_CORRECT:
-                            self.queue = self.queue[cut - keep_samples:]
+                            # A short step can cut before keep_samples; keep half then,
+                            # a negative index would drop the rest of the queue
+                            overlap = keep_samples if cut > keep_samples else cut // 2
+                            self.queue = self.queue[cut - overlap:]
                         else:
                             self.queue = self.queue[cut:]
                         self.mutex.release()
