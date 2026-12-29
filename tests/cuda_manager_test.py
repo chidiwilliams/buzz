@@ -23,6 +23,7 @@ from buzz.cuda_manager import (
     get_python_version,
     _get_base_python,
     _interpreter_version_matches,
+    _run_command,
     _run_install,
     _subprocess_hide_window_kwargs,
     _venv_python,
@@ -449,6 +450,19 @@ class TestCreateCudaEnv:
                 with patch("subprocess.run", return_value=failure):
                     with pytest.raises(RuntimeError, match="Could not create the environment"):
                         _create_cuda_env(env_dir)
+
+
+class TestRunCommand:
+    def test_undecodable_output_does_not_fail_the_command(self):
+        script = (
+            "import sys; sys.stdout.buffer.write(b'path \\x81\\n');"
+            "sys.stdout.flush(); print('done')"
+        )
+        lines = []
+
+        _run_command([sys.executable, "-c", script], progress_callback=lines.append)
+
+        assert lines == ["path \ufffd", "done"]
 
 
 class TestRunInstall:

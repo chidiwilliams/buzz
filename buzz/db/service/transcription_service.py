@@ -99,7 +99,7 @@ class TranscriptionService:
                     start_time=segment.start,
                     end_time=segment.end,
                     text=segment.text,
-                    translation='',
+                    translation=segment.translation,
                     transcription_id=str(id),
                     speaker=segment.speaker,
                     metadata=json.dumps(segment.metadata, ensure_ascii=False),
