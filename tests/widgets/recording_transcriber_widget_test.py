@@ -196,6 +196,101 @@ class TestRecordingTranscriberWidget:
             widget.close()
 
 
+class TestMergeTextNoOverlap:
+    @pytest.mark.parametrize(
+        "text1, text2, expected",
+        [
+            # No overlap
+            ("some pauses.", "this.", "some pauses. this."),
+            ("this.", "and then", "this. and then"),
+            ("garbage.", "beach.", "garbage. beach."),
+            ("you", "You", "you You"),
+            ("Labdien.", "ļoti labi", "Labdien. ļoti labi"),
+            ("안녕하세요", "반갑습니다", "안녕하세요 반갑습니다"),
+            # Overlap is not repeated
+            ("Hello big world.", "big world. Goodbye.", "Hello big world. Goodbye."),
+            ("Hello beautiful b", "beautiful butterfly", "Hello beautiful butterfly"),
+            ("thank you", "you too", "thank you too"),
+            # Letters that match by coincidence are not an overlap
+            ("a long pause", "every time", "a long pause every time"),
+            ("look at this", "is it", "look at this is it"),
+            ("I saw a", "apple", "I saw a apple"),
+            # Space is not doubled, added at the ends or put before punctuation
+            ("Hello ", "world", "Hello world"),
+            ("Hello", " world", "Hello world"),
+            ("Hello", ", world", "Hello, world"),
+            ("", "Hello", "Hello"),
+            ("Hello", "", "Hello"),
+            # Scripts that do not use spaces
+            ("你好。", "今天天气很好", "你好。今天天气很好"),
+            ("今天天气", "天气很好", "今天天气很好"),
+            ("こんにちは", "ありがとう", "こんにちはありがとう"),
+            ("สวัสดี", "ขอบคุณ", "สวัสดีขอบคุณ"),
+        ],
+    )
+    def test_merge(self, text1, text2, expected):
+        assert RecordingTranscriberWidget.merge_text_no_overlap(text1, text2) == expected
+
+
+class TestAppendAndCorrectSpacing:
+    # Pauses in a recording make whisper hallucinate chunks that do not overlap with others
+    CHUNKS = [
+        " There will be some pauses.\n",
+        " this.\n",
+        " and then I will have a larger pause\n",
+        " have a larger pause that will produce\n",
+        " use some random hallucinated garbage.\n",
+        " beach.\n",
+        " you\n",
+        " You\n",
+        " so let's see\n",
+    ]
+    MERGED = (
+        "There will be some pauses. this. and then I will have a larger pause that will produce "
+        "use some random hallucinated garbage. beach. you You so let's see"
+    )
+
+    @pytest.mark.timeout(60)
+    def test_transcript_keeps_spaces_around_hallucinations(self, qtbot, tmp_path):
+        with _widget_ctx(qtbot) as widget:
+            widget.transcriber_mode = RecordingTranscriberMode.APPEND_AND_CORRECT
+            widget.hide_unconfirmed = False
+            widget.export_enabled = True
+            widget.export_file_type = "txt"
+            widget.transcript_export_file = str(tmp_path / "transcript.txt")
+
+            for chunk in self.CHUNKS:
+                widget.on_next_transcription(chunk)
+
+            assert widget.transcription_text_box.toPlainText() == self.MERGED
+            assert (tmp_path / "transcript.txt").read_text(encoding="utf-8") == self.MERGED
+
+    @pytest.mark.timeout(60)
+    def test_spaces_kept_when_hiding_unconfirmed(self, qtbot):
+        with _widget_ctx(qtbot) as widget:
+            widget.transcriber_mode = RecordingTranscriberMode.APPEND_AND_CORRECT
+            widget.hide_unconfirmed = True
+
+            for chunk in self.CHUNKS:
+                widget.on_next_transcription(chunk)
+
+            # The last chunk is not confirmed by an overlap
+            assert widget.transcription_text_box.toPlainText() == self.MERGED.removesuffix(
+                " so let's see"
+            )
+
+    @pytest.mark.timeout(60)
+    def test_translation_keeps_spaces(self, qtbot):
+        with _widget_ctx(qtbot) as widget:
+            widget.transcriber_mode = RecordingTranscriberMode.APPEND_AND_CORRECT
+            widget.hide_unconfirmed = False
+
+            for text in ["Habrá algunas pausas.", "esto.", "y luego"]:
+                widget.on_next_translation(text)
+
+            assert widget.translation_text_box.toPlainText() == "Habrá algunas pausas. esto. y luego"
+
+
 class TestRecordingTranscriberWidgetLineSeparator:
     @pytest.mark.timeout(60)
     def test_line_separator_loaded_from_settings(self, qtbot: QtBot):

@@ -18,12 +18,14 @@ def make_transcriber(
     mode_index=0,
     silence_threshold=0.0,
     language=None,
+    transcription_step=3.5,
 ) -> RecordingTranscriber:
     options = TranscriptionOptions(
         language=language,
         task=Task.TRANSCRIBE,
         model=TranscriptionModel(model_type=model_type, whisper_model_size=WhisperModelSize.TINY),
         silence_threshold=silence_threshold,
+        transcription_step=transcription_step,
     )
     mock_sounddevice = MagicMock()
 
@@ -506,3 +508,35 @@ class TestStartLocalWhisperServer:
 
         assert t.openai_client is None
         assert t.process is None
+
+
+class TestAppendAndCorrectOverlap:
+    @pytest.mark.parametrize("transcription_step", [2.0, 2.5, 2.9, 3.5])
+    def test_early_pause_does_not_lose_audio(self, transcription_step):
+        mode_index = list(RecordingTranscriberMode).index(RecordingTranscriberMode.APPEND_AND_CORRECT)
+        t = make_transcriber(mode_index=mode_index, transcription_step=transcription_step)
+
+        # Speech with one pause, at the start of the region searched for silence.
+        # With a short step this is less than the 1.5 seconds of overlap.
+        rng = np.random.default_rng(0)
+        audio = rng.uniform(0.1, 0.5, t.max_queue_size).astype(np.float32)
+        pause = t.n_batch_samples - int(1.4 * t.sample_rate)
+        audio[pause:pause + 1600] /= 1000
+        t.queue = audio
+
+        batches = []
+
+        def transcribe(samples, model, initial_prompt):
+            batches.append(samples)
+            if t.queue.size < t.n_batch_samples or len(batches) == 50:
+                t.is_running = False
+            return {"text": ""}
+
+        with patch.object(t, "_load_model", return_value=MagicMock()), \
+             patch.object(t, "_transcribe", side_effect=transcribe):
+            t.start()
+
+        # Everything was either transcribed or is still waiting in the queue
+        handled = np.concatenate([*batches, t.queue])
+        assert len(batches) < 50
+        assert np.isin(audio, handled).all()

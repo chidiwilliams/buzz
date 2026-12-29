@@ -3,7 +3,7 @@ import subprocess
 import unittest.mock
 import uuid
 from pathlib import Path
-from PyQt6.QtCore import QCoreApplication, QThread
+from PyQt6.QtCore import QCoreApplication, QThread, pyqtSlot
 from buzz.file_transcriber_queue_worker import (
     FileTranscriberQueueWorker,
     _probe_audio,
@@ -440,6 +440,41 @@ class TestFileTranscriberQueueWorkerRun:
         ]
         extract.assert_not_called()
         start.assert_not_called()
+
+    def test_download_thread_exits_before_transcription_starts(
+        self, simple_worker, mocker, qtbot
+    ):
+        """Overlapping the two threads can deadlock on the GIL and Qt's locks."""
+
+        class SlowToExitTranscriber(FileTranscriber):
+            @pyqtSlot()
+            def download(self):
+                self.completed.emit([])
+                time.sleep(0.3)
+
+        mocker.patch(
+            "buzz.file_transcriber_queue_worker.FileTranscriber", SlowToExitTranscriber
+        )
+        thread_was_running = []
+
+        def start_transcription():
+            thread_was_running.append(thread.isRunning())
+            simple_worker._on_task_finished()
+
+        mocker.patch.object(
+            simple_worker, "_start_transcription", side_effect=start_transcription
+        )
+        task = self._make_task()
+        task.source = FileTranscriptionTask.Source.URL_IMPORT
+        simple_worker.trigger_run.disconnect(simple_worker.run)
+        simple_worker.tasks_queue.put(task)
+
+        simple_worker.run()
+        thread = simple_worker.current.transcriber_thread
+        qtbot.waitUntil(lambda: bool(thread_was_running))
+
+        assert thread_was_running == [False]
+        qtbot.waitUntil(lambda: not simple_worker.is_running)
 
     def test_url_canceled_during_download_does_not_start_transcription(
         self, simple_worker, mocker
