@@ -1463,6 +1463,37 @@ def test_sat_keeps_cue_text_after_line_with_only_spaces(tmp_path, extension, con
     ]
 
 
+@pytest.mark.parametrize(
+    "extension, content",
+    [
+        (
+            ".vtt",
+            "WEBVTT\n\n"
+            "00:01.000 --> 00:03.000\nFirst.\n\n"
+            "cue-2\n00:03.500\t-->  00:05.000 align:start\nSecond.\n \t\n"
+            "00:05.500  -->\t00:07.000\nThird.\n",
+        ),
+        (
+            ".srt",
+            "1\n00:00:01,000 --> 00:00:03,000\nFirst.\n\n"
+            "2\n00:00:03,500\t-->  00:00:05,000\nSecond.\n \t\n"
+            "3\n00:00:05,500  -->\t00:00:07,000\nThird.\n",
+        ),
+    ],
+)
+def test_sat_reads_tabs_and_spaces_around_cue_arrow(tmp_path, extension, content):
+    audio = tmp_path / "talk.mp3"
+    audio.touch()
+    audio.with_suffix(extension).write_text(content, encoding="utf-8")
+
+    result = _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context())
+    assert result == [
+        Segment(1000, 3000, "First."),
+        Segment(3500, 5000, "Second."),
+        Segment(5500, 7000, "Third."),
+    ]
+
+
 def test_sat_reads_vtt_cues_with_identifiers(tmp_path):
     audio = tmp_path / "talk.mp3"
     audio.touch()
