@@ -1298,6 +1298,26 @@ class TestTranscriptionViewerWidgetAdditional:
 
         widget.close()
 
+    def test_search_shortened_to_one_character(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts
+    ):
+        widget = TranscriptionViewerWidget(
+            transcription, transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.view_mode = ViewMode.TEXT
+        widget.text_display_box.setPlainText("산맥과 산")
+
+        widget.search_input.setText("산맥")
+        qtbot.waitUntil(lambda: not widget.search_debounce_timer.isActive())
+        assert widget.text_display_box.textCursor().selectedText() == "산맥"
+
+        widget.search_input.backspace()
+        qtbot.waitUntil(lambda: not widget.search_debounce_timer.isActive())
+        assert len(widget.search_results) == 2
+        assert widget.text_display_box.textCursor().selectedText() == "산"
+        widget.close()
+
     def test_on_search_text_changed_empty_clears(self, qtbot: QtBot, transcription, transcription_service, shortcuts):
         """Clearing the input stops the timer and resets search state."""
         widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
