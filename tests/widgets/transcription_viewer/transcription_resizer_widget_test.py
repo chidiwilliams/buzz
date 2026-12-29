@@ -170,6 +170,9 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
         "This is a fairly long sentence that should be split into "
         "several smaller subtitle entries when resized."
     )
+    anna_metadata = '[{"confidence": "0.21"}]'
+    ben_metadata = '[{"review_reason": "Iespējams atkārtojums"}, {"confidence": "0.35"}]'
+    zanis_metadata = '[{"review_reason": "可能重复"}]'
 
     @pytest.fixture()
     def transcription(
@@ -188,8 +191,9 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
             )
         )
         for start, end, text, translation, speaker, metadata in (
-            (0, 1000, "Hello.", "Hallo.", "Anna", '[{"confidence": "0.21"}]'),
-            (2000, 7000, self.long_text, "Ein langer Satz.", "Ben", "[]"),
+            (0, 1000, "Hello.", "Hallo.", "Anna", self.anna_metadata),
+            (2000, 7000, self.long_text, "Ein längerer Satz.", "Ben", self.ben_metadata),
+            (8000, 13000, self.long_text, "一个长句子。", "Žanis", self.zanis_metadata),
         ):
             transcription_segment_dao.insert(
                 TranscriptionSegment(
@@ -233,11 +237,12 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
             (s.start_time, s.end_time, s.text, s.translation, s.speaker, s.metadata)
             for s in segments
         ] == [
-            (0, 1200, "Hello.", "Hallo.", "Anna", '[{"confidence": "0.21"}]'),
-            (2000, 7200, self.long_text, "Ein langer Satz.", "Ben", "[]"),
+            (0, 1200, "Hello.", "Hallo.", "Anna", self.anna_metadata),
+            (2000, 7200, self.long_text, "Ein längerer Satz.", "Ben", self.ben_metadata),
+            (8000, 13200, self.long_text, "一个长句子。", "Žanis", self.zanis_metadata),
         ]
 
-    def test_resize_keeps_speaker_of_split_segments(self, saved_segments):
+    def test_resize_keeps_speaker_and_metadata_of_split_segments(self, saved_segments):
         segments = saved_segments(lambda widget: widget.on_resize_button_clicked())
 
         whole, *pieces = segments
@@ -245,9 +250,34 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
             "Hello.",
             "Hallo.",
             "Anna",
-            '[{"confidence": "0.21"}]',
+            self.anna_metadata,
         )
-        assert len(pieces) > 1
-        assert {piece.speaker for piece in pieces} == {"Ben"}
+        for start, end, speaker, metadata in (
+            (2000, 7000, "Ben", self.ben_metadata),
+            (8000, 13000, "Žanis", self.zanis_metadata),
+        ):
+            own_pieces = [p for p in pieces if start <= p.start_time < end]
+            assert len(own_pieces) > 1
+            assert {(p.speaker, p.metadata) for p in own_pieces} == {(speaker, metadata)}
         # The translation of the whole segment fits none of its pieces
         assert {piece.translation for piece in pieces} == {""}
+
+    @pytest.mark.parametrize("button", ["extend_button", "resize_button"])
+    def test_segment_without_details_is_saved_with_empty_ones(
+        self, saved_segments, transcription, transcription_segment_dao, button
+    ):
+        transcription_segment_dao.insert(
+            TranscriptionSegment(
+                14000, 15000, "Bye.", None, transcription.id, speaker=None, metadata=None
+            )
+        )
+
+        segments = saved_segments(lambda widget: getattr(widget, button).click())
+
+        last = segments[-1]
+        assert (last.text, last.translation, last.speaker, last.metadata) == (
+            "Bye.",
+            "",
+            "",
+            "[]",
+        )
