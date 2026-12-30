@@ -240,17 +240,18 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                 "prompt": self.transcription_task.transcription_options.initial_prompt,
             }
 
-            if self.word_level_timings:
-                options["timestamp_granularities"] = ["word"]
+            if self.transcription_task.transcription_options.task == Task.TRANSCRIBE:
+                # The translations endpoint has no such option and gives
+                # segment timings only
+                if self.word_level_timings:
+                    options["timestamp_granularities"] = ["word"]
 
-            transcript = (
-                self.openai_client.audio.transcriptions.create(
+                transcript = self.openai_client.audio.transcriptions.create(
                     **options,
                     language=self.transcription_task.transcription_options.language,
                 )
-                if self.transcription_task.transcription_options.task == Task.TRANSCRIBE
-                else self.openai_client.audio.translations.create(**options)
-            )
+            else:
+                transcript = self.openai_client.audio.translations.create(**options)
             self.api_responses.append({"offset_ms": offset_ms, "response": transcript})
 
             segments = getattr(transcript, "segments", None)
