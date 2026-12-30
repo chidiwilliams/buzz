@@ -47,6 +47,8 @@ from typing import (
     TYPE_CHECKING,
 )
 
+from buzz.paths import safe_filename_component
+
 if TYPE_CHECKING:
     import numpy as np
 
@@ -140,6 +142,42 @@ def import_plugin_module(plugin_file: str, name: str) -> ModuleType:
         sys.modules.pop(module_name, None)
         raise
     return module
+
+
+def export_title_and_stem(task: "FileTranscriptionTask") -> Tuple[str, str]:
+    """Return the title of a task's media and the file name, without extension,
+    for a file a plugin writes about it."""
+    title = getattr(task, "display_name", None)
+    if title:
+        # URL downloads are all saved as "audio.wav", only the title tells them
+        # apart. Broken characters (lone surrogates) can't be in a file name.
+        stem = safe_filename_component(title).encode("utf-8", "ignore")
+        return title, stem.decode("utf-8") or "transcript"
+
+    # With "Extract speech", file_path is the temporary "_speech.mp3" and
+    # original_file_path the real source.
+    source_path = (
+        getattr(task, "original_file_path", None) or task.file_path or "transcript"
+    )
+    stem = os.path.splitext(os.path.basename(source_path))[0] or "transcript"
+    return stem, stem
+
+
+def export_file_path(task: "FileTranscriptionTask", folder: str, extension: str) -> str:
+    """Return the path in ``folder`` for a file a plugin writes about a task.
+
+    ``extension`` includes the dot, e.g. ".docx". If another file already has the
+    title of a URL import, the media id is added: "Title [id].docx". Files about
+    local media replace the earlier file.
+    """
+    _title, stem = export_title_and_stem(task)
+    path = os.path.join(folder, f"{stem}{extension}")
+
+    media_id = getattr(task, "media_id", None)
+    if getattr(task, "display_name", None) and media_id and os.path.exists(path):
+        media_id = safe_filename_component(media_id, max_bytes=40)
+        path = os.path.join(folder, f"{stem} [{media_id}]{extension}")
+    return path
 
 
 class ConfigFieldType(enum.Enum):

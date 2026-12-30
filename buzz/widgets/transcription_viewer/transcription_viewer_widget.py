@@ -1,4 +1,3 @@
-import os
 import logging
 import platform
 import re
@@ -59,6 +58,7 @@ from buzz.widgets.text_display_box import TextDisplayBox
 from buzz.widgets.toolbar import ToolBar
 from buzz.transcriber.transcriber import (
     TranscriptionOptions,
+    get_paragraph_split_time,
     segment_separator,
     strip_segment_text,
 )
@@ -1215,12 +1215,9 @@ class TranscriptionViewerWidget(QWidget):
             else None
         )
 
-        paragraph_split_time = int(
-            os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000")
-        )
         groups, speaker_order = group_speaker_segments(
             segments,
-            paragraph_split_time=paragraph_split_time,
+            paragraph_split_time=get_paragraph_split_time(),
             separator=self._segment_separator(),
         )
 
@@ -1323,8 +1320,7 @@ class TranscriptionViewerWidget(QWidget):
                 else self._segment_separator()
             )
 
-            paragraph_split_time = int(
-                os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000"))
+            paragraph_split_time = get_paragraph_split_time()
 
             for segment in segments:
                 if previous_end_time is not None and (segment.start_time - previous_end_time) >= paragraph_split_time:

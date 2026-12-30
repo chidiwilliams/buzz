@@ -664,6 +664,57 @@ class TestFileTranscriberQueueWorkerRun:
             unittest.mock.call(False),
         ]
 
+    def _restart(self, simple_worker, task):
+        """Cancel a task and queue it again, as Restart Transcription does."""
+        simple_worker.cancel_task(task.uid)
+        restarted_task = self._make_task()
+        restarted_task.uid = task.uid
+        simple_worker.add_task(restarted_task)
+        return restarted_task
+
+    def test_task_restarted_while_queued_runs_once(self, simple_worker):
+        busy_spy = unittest.mock.Mock()
+        simple_worker.queue_busy_changed.connect(busy_spy)
+        simple_worker.trigger_run.disconnect(simple_worker.run)
+        task = self._make_task()
+        simple_worker.add_task(task)
+        restarted_task = self._restart(simple_worker, task)
+        simple_worker.tasks_queue.put(None)
+
+        assert simple_worker._get_next_task()
+        assert simple_worker.current.task is restarted_task
+        simple_worker._on_task_finished()
+
+        assert not simple_worker._get_next_task()
+        assert busy_spy.call_args_list == [
+            unittest.mock.call(True),
+            unittest.mock.call(False),
+        ]
+
+    def test_restart_does_not_resume_run_canceled_during_plugin_hooks(
+        self, simple_worker, mocker
+    ):
+        simple_worker.trigger_run.disconnect(simple_worker.run)
+        create_transcriber = mocker.patch.object(simple_worker, "_create_transcriber")
+        mocker.patch.object(simple_worker, "_setup_transcriber_thread")
+        task = self._make_task()
+        restarted_tasks = []
+
+        def run_plugins():
+            if not restarted_tasks:
+                restarted_tasks.append(self._restart(simple_worker, task))
+            return True
+
+        mocker.patch.object(simple_worker, "_run_plugins", side_effect=run_plugins)
+        simple_worker.add_task(task)
+
+        simple_worker.run()
+        create_transcriber.assert_not_called()
+
+        simple_worker.run()
+        create_transcriber.assert_called_once_with()
+        assert simple_worker.current.task is restarted_tasks[0]
+
     def test_run_stops_on_sentinel(self, simple_worker, qapp):
         completed_spy = unittest.mock.Mock()
         simple_worker.completed.connect(completed_spy)
