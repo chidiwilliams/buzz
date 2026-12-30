@@ -41,6 +41,24 @@ def test_url_output_path_uses_safe_display_name(tmp_path):
     assert pathlib.Path(output_path).name == "中文 _ test_#.srt"
 
 
+def test_output_path_of_a_long_title_can_be_written(tmp_path):
+    output_path = get_output_file_path(
+        file_path=str(tmp_path / "audio.wav"),
+        task=Task.TRANSCRIBE,
+        language="ja",
+        model=TranscriptionModel(),
+        output_format=OutputFormat.TXT,
+        # The default template
+        export_file_name_template="{{ input_file_name }} ({{ task }}d on {{ date_time }})",
+        # 100 characters, YouTube's limit, are 300 bytes here. Linux allows 255.
+        display_name="\u8a71" * 100,
+    )
+
+    write_output(output_path, [Segment(0, 1, "text")], OutputFormat.TXT)
+
+    assert pathlib.Path(output_path).name.startswith("\u8a71" * 66 + " (transcribed on ")
+
+
 @pytest.mark.parametrize(
     "output_format,output_text",
     [

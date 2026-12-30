@@ -302,6 +302,7 @@ class FileTranscriptionTask:
     merge_speaker_sentences: bool = True
     url: Optional[str] = None
     display_name: Optional[str] = None
+    media_id: Optional[str] = None  # The site's id of URL media, e.g. a YouTube video id
     fraction_downloaded: float = 0.0
 
     def __post_init__(self):
