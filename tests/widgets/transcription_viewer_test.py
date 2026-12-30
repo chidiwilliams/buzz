@@ -320,6 +320,42 @@ class TestTranscriptionViewerWidget:
         assert [segment.text for segment in segments] == ["Bien", "venue dans"]
         assert transcription_dao.find_by_id(transcription.id).status == "completed"
 
+    @pytest.mark.parametrize("create_new", [True, False], ids=["new transcript", "in place"])
+    def test_failed_merge_does_not_stay_in_progress(
+            self, qtbot, transcription, transcription_service, transcription_dao, create_new
+    ):
+        transcription.word_level_timings = 1
+        updated_ids = []
+        widget = TranscriptionResizerWidget(
+            transcription=transcription,
+            transcription_service=transcription_service,
+        )
+        # Block the toggled signal, it would persist the choice to the user's settings
+        with QSignalBlocker(widget.create_new_transcript_checkbox):
+            widget.create_new_transcript_checkbox.setChecked(create_new)
+        qtbot.add_widget(widget)
+        widget.transcriptions_updated.connect(updated_ids.append)
+
+        with patch(
+                'buzz.widgets.transcription_viewer.transcription_resizer_widget.whisper_audio.load_audio',
+                side_effect=RuntimeError("No such file")
+        ):
+            widget.on_merge_button_clicked()
+            with qtbot.wait_signal(widget.thread.finished, timeout=10_000):
+                pass
+
+        old_segments = transcription_service.get_transcription_segments(transcription.id_as_uuid)
+        assert [segment.text for segment in old_segments] == ["Bien", "venue dans"]
+        assert transcription_dao.find_by_id(transcription.id).status == "completed"
+        if create_new:
+            copy = transcription_dao.find_by_id(str(widget.new_transcript_id))
+            assert copy.status == "failed"
+            assert copy.error_message == "No such file"
+            # Once when the copy appears and once when it fails
+            assert updated_ids == [widget.new_transcript_id] * 2
+        else:
+            assert updated_ids == []
+
     def test_on_merge_button_clicked(self, qtbot: QtBot, transcription, transcription_service):
         # Prerequisite: Merge button is only enabled if word_level_timings is True
         transcription.word_level_timings = True
