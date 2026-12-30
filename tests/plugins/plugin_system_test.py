@@ -1372,6 +1372,22 @@ def test_sat_skips_on_vtt_file(tmp_path):
     assert result[1].start == 3000
 
 
+def test_sat_reads_timing_arrow_as_vtt_cue_text(tmp_path):
+    audio = tmp_path / "lecture.wav"
+    audio.touch()
+    audio.with_suffix(".vtt").write_text(
+        "WEBVTT\n\n"
+        "00:00:00.000 --> 00:00:01.000\nA --&gt; B; literal --&amp;gt;\n\n"
+        "00:00:02.000 --> 00:00:03.000\nDone\n",
+        encoding="utf-8",
+    )
+
+    assert _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context()) == [
+        Segment(0, 1000, "A --> B; literal --&gt;"),
+        Segment(2000, 3000, "Done"),
+    ]
+
+
 def test_sat_reads_vtt_timestamps_without_hours(tmp_path):
     audio = tmp_path / "talk.wav"
     audio.touch()
