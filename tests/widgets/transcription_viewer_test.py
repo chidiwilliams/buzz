@@ -1,5 +1,9 @@
+import gc
 import sys
+import threading
+import time
 import uuid
+import weakref
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -355,6 +359,83 @@ class TestTranscriptionViewerWidget:
             assert updated_ids == [widget.new_transcript_id] * 2
         else:
             assert updated_ids == []
+
+    def test_running_merge_outlives_its_viewer(
+            self, qtbot, transcription, transcription_service, transcription_dao
+    ):
+        transcription.word_level_timings = 1
+        widget = TranscriptionResizerWidget(
+            transcription=transcription,
+            transcription_service=transcription_service,
+        )
+        # Block the toggled signal, it would persist the choice to the user's settings
+        with QSignalBlocker(widget.create_new_transcript_checkbox):
+            widget.create_new_transcript_checkbox.setChecked(True)
+
+        release = threading.Event()
+        try:
+            with patch.object(
+                    TranscriptionWorker, "merge",
+                    lambda worker: release.wait(10) and [Segment(0, 100, "merged")]
+            ):
+                widget.on_merge_button_clicked()
+                new_id = widget.new_transcript_id
+                assert widget in TranscriptionResizerWidget._running_merges
+
+                # Closing or replacing the viewer drops its reference to the dialog
+                widget_ref = weakref.ref(widget)
+                del widget
+                gc.collect()
+                assert widget_ref() is not None
+
+                release.set()
+                qtbot.wait_until(
+                    lambda: not TranscriptionResizerWidget._running_merges, timeout=10_000
+                )
+        finally:
+            release.set()
+
+        assert transcription_dao.find_by_id(str(new_id)).status == "completed"
+        segments = transcription_service.get_transcription_segments(new_id)
+        assert [segment.text for segment in segments] == ["merged"]
+
+    @pytest.mark.parametrize("fails", [False, True], ids=["completes", "fails"])
+    def test_quitting_abandons_running_merges(
+            self, qtbot, transcription, transcription_service, transcription_dao, fails
+    ):
+        transcription.word_level_timings = 1
+        widget = TranscriptionResizerWidget(
+            transcription=transcription,
+            transcription_service=transcription_service,
+        )
+        # Block the toggled signal, it would persist the choice to the user's settings
+        with QSignalBlocker(widget.create_new_transcript_checkbox):
+            widget.create_new_transcript_checkbox.setChecked(False)
+        qtbot.add_widget(widget)
+
+        started = threading.Event()
+
+        def merge(worker):
+            started.set()
+            time.sleep(0.3)
+            if fails:
+                raise RuntimeError("No such file")
+            return [Segment(0, 100, "merged")]
+
+        with patch.object(TranscriptionWorker, "merge", merge), \
+                patch.object(transcription_service, "replace_transcription_segments") as replace:
+            widget.on_merge_button_clicked()
+            assert started.wait(10)
+
+            TranscriptionResizerWidget.stop_running_merges()
+
+            assert widget.thread.isFinished()
+            assert not TranscriptionResizerWidget._running_merges
+            # Deliver the result the worker sent meanwhile
+            qtbot.wait(50)
+            replace.assert_not_called()
+
+        assert transcription_dao.find_by_id(transcription.id).status == "completed"
 
     def test_on_merge_button_clicked(self, qtbot: QtBot, transcription, transcription_service):
         # Prerequisite: Merge button is only enabled if word_level_timings is True

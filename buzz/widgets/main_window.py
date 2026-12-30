@@ -58,6 +58,9 @@ from buzz.widgets.transcription_task_folder_watcher import (
 from buzz.widgets.transcription_tasks_table_widget import (
     TranscriptionTasksTableWidget,
 )
+from buzz.widgets.transcription_viewer.transcription_resizer_widget import (
+    TranscriptionResizerWidget,
+)
 from buzz.widgets.transcription_viewer.transcription_viewer_widget import (
     TranscriptionViewerWidget,
 )
@@ -739,6 +742,8 @@ class MainWindow(QMainWindow):
             viewer.close()
             sip.delete(viewer)
         self.transcription_viewer_widget = None
+
+        TranscriptionResizerWidget.stop_running_merges()
 
         try:
             from buzz.widgets.application import Application
