@@ -207,6 +207,8 @@ class FileTranscriber(QObject):
             title = info.get("title")
             if title:
                 self.transcription_task.display_name = title
+            media_id = info.get("id")
+            self.transcription_task.media_id = str(media_id) if media_id else None
         except Exception as exc:
             if self._download_canceled.is_set():
                 self.error.emit(DOWNLOAD_CANCELED_MESSAGE)

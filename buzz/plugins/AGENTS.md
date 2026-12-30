@@ -197,10 +197,28 @@ Passed to every hook. Fields:
 
 - `task` is a `FileTranscriptionTask` (see `buzz/transcriber/transcriber.py`):
   `file_path`, `original_file_path`, `uid`, `transcription_options`, etc.
+  For URL imports `display_name` is the media title and `media_id` the site's id
+  of it, e.g. a YouTube video id (since 1.4.6). Both are `None` for local files.
 - `transcription` (`on_viewer_closed`) is a `Transcription` database record
   (see `buzz/db/entity/transcription.py`).
 - `segments` is a `list[Segment]`; `Segment(start, end, text, translation="")`
   with `start`/`end` in **milliseconds**.
+
+### Naming the files a plugin writes
+
+Don't name files after `task.file_path`: every URL import is downloaded as
+`audio.wav`, so the second import would overwrite the file of the first one, and
+with "Extract speech" it is the temporary `_speech.mp3`. Use the helpers in
+`buzz.plugins.base` (**since Buzz 1.4.6**):
+
+- `export_file_path(task, folder, ".docx")` — the path to write to. URL imports
+  are named after their title, made safe for file systems and shortened. If that
+  file already exists, the media id is added: `Title [id].docx`. Local files keep
+  their own name and replace the earlier file.
+- `export_title_and_stem(task)` — the title to show, e.g. as a heading, and the
+  file name without extension.
+
+The bundled `export_docx` plugin uses both.
 
 ### Segment metadata
 

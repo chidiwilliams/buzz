@@ -241,3 +241,13 @@ def test_reexports_cantonese_words_without_spaces(tmp_path):
     )
 
     assert (tmp_path / "out.txt").read_text(encoding="utf-8") == "今日好"
+
+
+def test_long_title_keeps_the_end_of_the_template(tmp_path):
+    transcription = _transcription(tmp_path, name="\u8a71" * 100, language="ja")
+
+    file_name = reexport.output_file_name(
+        transcription, "{{ input_file_name }} (edited, {{ language }})"
+    )
+
+    assert file_name == "\u8a71" * 66 + " (edited, ja)"

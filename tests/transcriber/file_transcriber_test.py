@@ -156,6 +156,7 @@ def test_url_download_uses_reported_path_instead_of_title(
             downloaded_file = tmp_path / "actual-yt-dlp-output.m4a"
             downloaded_file.write_bytes(b"downloaded audio")
             return {
+                "id": "dQw4w9WgXcQ",
                 "title": title,
                 "requested_downloads": [{"filepath": str(downloaded_file)}],
             }
@@ -184,6 +185,7 @@ def test_url_download_uses_reported_path_instead_of_title(
     assert Path(transcriber.transcription_task.file_path).is_file()
     assert Path(transcriber.transcription_task.file_path).name == "audio.wav"
     assert transcriber.transcription_task.display_name == title
+    assert transcriber.transcription_task.media_id == "dQw4w9WgXcQ"
     assert title not in " ".join(calls["ffmpeg"])
 
 

@@ -21,6 +21,7 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    export_file_path,
     export_title_and_stem,
     plugin_gettext,
 )
@@ -73,7 +74,7 @@ class ExportDocxPlugin(BuzzPlugin):
             or task.file_path
             or "transcript"
         )
-        title, stem = export_title_and_stem(task)
+        title, _stem = export_title_and_stem(task)
 
         folder = (context.config.get("output_folder") or "").strip()
         if not folder:
@@ -91,7 +92,7 @@ class ExportDocxPlugin(BuzzPlugin):
 
         try:
             os.makedirs(folder, exist_ok=True)
-            out_path = os.path.join(folder, f"{stem}.docx")
+            out_path = export_file_path(task, folder, ".docx")
             self._write_docx(
                 out_path,
                 title,

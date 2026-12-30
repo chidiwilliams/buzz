@@ -1791,3 +1791,47 @@ def test_sat_run_check_skip_integration(qtbot, isolated_plugins, transcription_s
 
     manager.remove("skip_already_transcribed")
 
+
+
+class TestExportFilePath:
+    @staticmethod
+    def _path(folder, extension=".docx", **kwargs):
+        import types
+
+        from buzz.plugins.base import export_file_path
+
+        values = {
+            "file_path": "/tmp/download/audio.wav",
+            "original_file_path": None,
+            **kwargs,
+        }
+        return export_file_path(types.SimpleNamespace(**values), str(folder), extension)
+
+    def test_adds_media_id_when_title_is_taken(self, tmp_path):
+        first = self._path(tmp_path, display_name="Live", media_id="abc")
+        assert first == str(tmp_path / "Live.docx")
+        (tmp_path / "Live.docx").touch()
+
+        second = self._path(tmp_path, display_name="Live", media_id="x/y")
+        assert second == str(tmp_path / "Live [x_y].docx")
+
+    def test_long_title_and_id_fit_in_a_file_name(self, tmp_path):
+        title = "\u8a71" * 100
+        (tmp_path / f"{'\u8a71' * 66}.summary.txt").touch()
+
+        path = self._path(
+            tmp_path, ".summary.txt", display_name=title, media_id="i" * 100
+        )
+
+        assert path.endswith(f" [{'i' * 40}].summary.txt")
+        with open(path, "w"):
+            pass
+
+    def test_keeps_title_without_media_id(self, tmp_path):
+        (tmp_path / "Live.docx").touch()
+        assert self._path(tmp_path, display_name="Live") == str(tmp_path / "Live.docx")
+
+    def test_local_files_replace_the_earlier_file(self, tmp_path):
+        (tmp_path / "talk.docx").touch()
+        path = self._path(tmp_path, file_path="/media/talk.mp3", media_id=None)
+        assert path == str(tmp_path / "talk.docx")

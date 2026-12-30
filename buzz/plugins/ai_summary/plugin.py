@@ -19,7 +19,7 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
-    export_title_and_stem,
+    export_file_path,
     plugin_gettext,
 )
 
@@ -156,12 +156,11 @@ class AISummaryPlugin(BuzzPlugin):
     def _write_file(self, cfg, task, summary, context):
         try:
             source_path = task.original_file_path or task.file_path or "transcript"
-            _title, stem = export_title_and_stem(task)
             folder = (cfg.get("output_folder") or "").strip()
             if not folder:
                 folder = os.path.dirname(source_path) or os.getcwd()
             os.makedirs(folder, exist_ok=True)
-            out_path = os.path.join(folder, f"{stem}.summary.txt")
+            out_path = export_file_path(task, folder, ".summary.txt")
             with open(out_path, "w", encoding="utf-8") as f:
                 f.write(summary)
             context.log.info("AI Summary written to %s", out_path)

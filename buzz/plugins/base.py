@@ -150,9 +150,9 @@ def export_title_and_stem(task: "FileTranscriptionTask") -> Tuple[str, str]:
     title = getattr(task, "display_name", None)
     if title:
         # URL downloads are all saved as "audio.wav", only the title tells them
-        # apart. File systems allow 255 bytes for a name, extension included.
-        stem = safe_filename_component(title).encode("utf-8", "ignore")[:200]
-        return title, stem.decode("utf-8", "ignore") or "transcript"
+        # apart. Broken characters (lone surrogates) can't be in a file name.
+        stem = safe_filename_component(title).encode("utf-8", "ignore")
+        return title, stem.decode("utf-8") or "transcript"
 
     # With "Extract speech", file_path is the temporary "_speech.mp3" and
     # original_file_path the real source.
@@ -161,6 +161,23 @@ def export_title_and_stem(task: "FileTranscriptionTask") -> Tuple[str, str]:
     )
     stem = os.path.splitext(os.path.basename(source_path))[0] or "transcript"
     return stem, stem
+
+
+def export_file_path(task: "FileTranscriptionTask", folder: str, extension: str) -> str:
+    """Return the path in ``folder`` for a file a plugin writes about a task.
+
+    ``extension`` includes the dot, e.g. ".docx". If another file already has the
+    title of a URL import, the media id is added: "Title [id].docx". Files about
+    local media replace the earlier file.
+    """
+    _title, stem = export_title_and_stem(task)
+    path = os.path.join(folder, f"{stem}{extension}")
+
+    media_id = getattr(task, "media_id", None)
+    if getattr(task, "display_name", None) and media_id and os.path.exists(path):
+        media_id = safe_filename_component(media_id, max_bytes=40)
+        path = os.path.join(folder, f"{stem} [{media_id}]{extension}")
+    return path
 
 
 class ConfigFieldType(enum.Enum):
