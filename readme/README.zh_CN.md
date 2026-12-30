@@ -43,6 +43,8 @@
 
 从 [SourceForge](https://sourceforge.net/projects/buzz-captions/files/) 下载 `.dmg` 文件。
 
+> **Intel 芯片 Mac：** Buzz 现在需要 Apple 芯片。最后一个支持 Intel Mac 的版本是 **1.4.5**。
+
 ### Windows
 
 从 [SourceForge](https://sourceforge.net/projects/buzz-captions/files/) 下载安装文件。
@@ -51,7 +53,7 @@
 
 ### Linux
 
-Buzz 可通过 [Flatpak](https://flathub.org/apps/io.github.chidiwilliams.Buzz) 或 [Snap](https://snapcraft.io/buzz) 安装。
+Buzz 可通过 [Flatpak](https://flathub.org/apps/io.github.chidiwilliams.Buzz)、[Snap](https://snapcraft.io/buzz) 或 [AppImage](https://sourceforge.net/projects/buzz-captions/files/) 安装。
 
 安装 Flatpak：
 ```shell
@@ -93,6 +95,10 @@ pip3 install nvidia-cublas-cu12==12.9.1.4 nvidia-cuda-cupti-cu12==12.9.79 nvidia
 ### 最新开发版本
 
 有关如何获取具有最新功能和错误修复的最新开发版本，请查阅 [FAQ](https://chidiwilliams.github.io/buzz/docs/faq#9-where-can-i-get-latest-development-version)。
+
+### Nvidia CUDA GPU 加速
+
+如果你使用的是 Buzz `1.4.6`（正式发布后）或更高版本，并且配有 Nvidia GPU，请前往 `帮助 -> 关于 Buzz` 安装 CUDA 加速。
 
 ### 支持 Buzz
 
