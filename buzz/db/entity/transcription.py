@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from buzz.db.entity.entity import Entity
 from buzz.model_loader import ModelType
-from buzz.paths import safe_filename_component
+from buzz.paths import fit_filename_component, safe_filename_component
 from buzz.settings.settings import Settings
 from buzz.transcriber.transcriber import OutputFormat, Task, FileTranscriptionTask
 
@@ -73,6 +73,7 @@ class Transcription(Entity):
             .replace("{{ date_time }}", date_time_now)
             + f".{output_format.value}"
         )
+        output_file_name = fit_filename_component(output_file_name)
 
         output_directory = output_directory or os.path.dirname(self.file)
         return os.path.join(output_directory, output_file_name)
