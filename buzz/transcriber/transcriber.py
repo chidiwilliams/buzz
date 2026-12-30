@@ -1,6 +1,7 @@
 import copy
 import datetime
 import enum
+import logging
 import os
 import uuid
 from dataclasses import dataclass, field
@@ -167,6 +168,25 @@ def segment_separator(
     if not language and transcription_id is not None:
         language = metadata_cache.detected_language(transcription_id)
     return "" if language in NON_SPACE_LANGUAGES else " "
+
+
+DEFAULT_PARAGRAPH_SPLIT_TIME = 2000
+
+
+def get_paragraph_split_time() -> int:
+    """Return the silence, in milliseconds, that starts a new paragraph."""
+    value = os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME")
+    if value is None:
+        return DEFAULT_PARAGRAPH_SPLIT_TIME
+    try:
+        return int(value)
+    except ValueError:
+        logging.warning(
+            "Invalid BUZZ_PARAGRAPH_SPLIT_TIME %r, using %s",
+            value,
+            DEFAULT_PARAGRAPH_SPLIT_TIME,
+        )
+        return DEFAULT_PARAGRAPH_SPLIT_TIME
 
 
 def strip_segment_text(text: str, separator: str) -> str:
