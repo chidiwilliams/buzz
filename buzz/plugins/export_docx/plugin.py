@@ -21,6 +21,8 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    export_file_path,
+    export_title_and_stem,
     plugin_gettext,
 )
 
@@ -66,13 +68,13 @@ class ExportDocxPlugin(BuzzPlugin):
 
         # Prefer the original source path. When "Extract speech" is enabled,
         # task.file_path points at the temporary "_speech.mp3"; original_file_path
-        # holds the real source, so the file name and heading match it.
+        # holds the real source, so the file is saved next to it.
         source_path = (
             getattr(task, "original_file_path", None)
             or task.file_path
             or "transcript"
         )
-        stem = os.path.splitext(os.path.basename(source_path))[0] or "transcript"
+        title, _stem = export_title_and_stem(task)
 
         folder = (context.config.get("output_folder") or "").strip()
         if not folder:
@@ -90,10 +92,10 @@ class ExportDocxPlugin(BuzzPlugin):
 
         try:
             os.makedirs(folder, exist_ok=True)
-            out_path = os.path.join(folder, f"{stem}.docx")
+            out_path = export_file_path(task, folder, ".docx")
             self._write_docx(
                 out_path,
-                stem,
+                title,
                 db_segments,
                 _coerce_bool(context.config.get("include_timestamps", False)),
                 separator,

@@ -244,6 +244,61 @@ class TestVideoPlayer:
         assert widget.scrubber.maximum() == 5000
         assert widget.duration_ms == 5000
 
+    def test_unknown_duration_is_taken_from_decoded_audio(self, qtbot: QtBot):
+        """E.g. a streamed MKV, whose duration neither ffprobe nor Qt knows."""
+        widget = VideoPlayer(test_audio_path)
+        qtbot.add_widget(widget)
+        qtbot.wait_until(lambda: not widget._loading_audio, timeout=30_000)
+        widget.duration_ms = 0
+        widget.scrubber.setRange(0, 0)
+
+        widget._on_audio_loaded(MagicMock(duration_ms=5000))
+
+        assert widget.duration_ms == 5000
+        assert widget.scrubber.maximum() == 5000
+        assert widget.time_label.text().endswith(QTime(0, 0).addMSecs(5000).toString())
+
+    def test_decoded_audio_does_not_replace_known_duration(self, qtbot: QtBot):
+        """The audio track can be shorter than the video."""
+        widget = VideoPlayer(test_audio_path)
+        qtbot.add_widget(widget)
+        qtbot.wait_until(lambda: not widget._loading_audio, timeout=30_000)
+        widget.on_duration_changed(9000)
+
+        widget._on_audio_loaded(MagicMock(duration_ms=5000))
+
+        assert widget.duration_ms == 9000
+        assert widget.scrubber.maximum() == 9000
+
+    def test_unknown_duration_from_qt_keeps_known_one(self, qtbot: QtBot):
+        widget = VideoPlayer(test_audio_path)
+        qtbot.add_widget(widget)
+
+        widget.on_duration_changed(5000)
+        widget.on_duration_changed(0)
+
+        assert widget.duration_ms == 5000
+        assert widget.scrubber.maximum() == 5000
+
+    def test_shows_time_when_duration_is_unknown(self, qtbot: QtBot):
+        with patch("buzz.widgets.video_player.FfmpegVideoPlayer.duration_ms", 0):
+            widget = VideoPlayer(test_audio_path)
+            qtbot.add_widget(widget)
+
+        assert widget.time_label.text() == "00:00:00 / 00:00:00"
+
+    def test_clicking_scrubber_without_duration_does_not_restart(self, qtbot: QtBot):
+        widget = VideoPlayer(test_audio_path)
+        qtbot.add_widget(widget)
+        widget.scrubber.setRange(0, 0)
+
+        with patch.object(widget, "set_position") as set_position:
+            widget.on_slider_pressed()
+            widget.on_slider_released()
+
+        set_position.assert_not_called()
+        assert widget.is_slider_dragging is False
+
     def test_should_toggle_playback(self, qtbot: QtBot):
         widget = VideoPlayer(test_audio_path)
         qtbot.add_widget(widget)

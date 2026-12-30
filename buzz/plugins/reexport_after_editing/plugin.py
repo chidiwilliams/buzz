@@ -171,7 +171,9 @@ def output_file_name(transcription, template: str) -> str:
         input_file_name = input_file_name[: -len("_speech")]
 
     file_name = (
-        template.replace("{{ input_file_name }}", input_file_name)
+        template.replace(
+            "{{ input_file_name }}", safe_filename_component(input_file_name)
+        )
         .replace("{{ task }}", transcription.task or "")
         .replace("{{ language }}", transcription.language or "")
         .replace("{{ model_type }}", transcription.model_type or "")
@@ -181,4 +183,6 @@ def output_file_name(transcription, template: str) -> str:
             datetime.datetime.now().strftime("%d-%b-%Y %H-%M-%S"),
         )
     )
-    return safe_filename_component(file_name)
+    # The title is already shortened, like in the first export. Shortening the whole
+    # name to the same length would cut off the end of the template.
+    return safe_filename_component(file_name, max_bytes=250)

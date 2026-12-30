@@ -57,3 +57,36 @@ def test_summary_file_is_named_after_source_with_extract_speech(tmp_path, monkey
 
     assert sorted(p.name for p in tmp_path.iterdir()) == ["interview.summary.txt"]
     assert (tmp_path / "interview.summary.txt").read_text(encoding="utf-8") == "A short summary."
+
+
+def test_summary_files_of_url_imports_are_named_after_their_title(tmp_path, monkeypatch):
+    monkeypatch.setattr(openai, "OpenAI", _FakeClient)
+
+    context = PluginContext(
+        config={
+            "api_key": "key",
+            "save_to_notes": False,
+            "save_to_file": True,
+            "output_folder": str(tmp_path),
+        },
+        transcription_service=None,
+        settings=None,
+        logger=logging.getLogger("test"),
+    )
+
+    for title in ("First talk", "What's next?"):
+
+        class _Task:
+            # Every URL download is saved as "audio.wav" in a folder of its own
+            file_path = "/tmp/download/audio.wav"
+            original_file_path = None
+            display_name = title
+
+        ai_summary.AISummaryPlugin().on_complete(
+            "tid", _Task(), [Segment(0, 1, "hello world")], context
+        )
+
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "First talk.summary.txt",
+        "What's next_.summary.txt",
+    ]

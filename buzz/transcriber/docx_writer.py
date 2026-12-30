@@ -6,9 +6,10 @@ from xml.sax.saxutils import escape
 
 from buzz.speaker_transcript import SPEAKER_COLORS, group_speaker_segments
 from buzz.transcriber.file_transcriber import to_timestamp
-from buzz.transcriber.transcriber import strip_segment_text
-
-PARAGRAPH_SPLIT_TIME = 2000
+from buzz.transcriber.transcriber import (
+    get_paragraph_split_time,
+    strip_segment_text,
+)
 
 _CONTENT_TYPES_XML = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -61,12 +62,13 @@ def write_plain_docx(
                 _paragraph_xml([(stamp + " ", True, None), (text, False, None)])
             )
     else:
+        paragraph_split_time = get_paragraph_split_time()
         current = []
         previous_end = None
         for segment in segments:
             if (
                 previous_end is not None
-                and segment.start_time - previous_end >= PARAGRAPH_SPLIT_TIME
+                and segment.start_time - previous_end >= paragraph_split_time
                 and current
             ):
                 paragraphs.append(
@@ -96,7 +98,7 @@ def write_speaker_docx(
     paragraphs = [_heading_xml(title)]
     groups, speaker_order = group_speaker_segments(
         segments,
-        paragraph_split_time=PARAGRAPH_SPLIT_TIME,
+        paragraph_split_time=get_paragraph_split_time(),
         separator=separator,
     )
     colors = {

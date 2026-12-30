@@ -11,6 +11,7 @@ from buzz.transcriber.transcriber import (
     OutputFormat,
     Segment,
     Task,
+    get_paragraph_split_time,
     join_words,
     segment_separator,
     strip_segments,
@@ -38,6 +39,24 @@ def test_url_output_path_uses_safe_display_name(tmp_path):
 
     assert title == "中文 | test?."
     assert pathlib.Path(output_path).name == "中文 _ test_#.srt"
+
+
+def test_output_path_of_a_long_title_can_be_written(tmp_path):
+    output_path = get_output_file_path(
+        file_path=str(tmp_path / "audio.wav"),
+        task=Task.TRANSCRIBE,
+        language="ja",
+        model=TranscriptionModel(),
+        output_format=OutputFormat.TXT,
+        # The default template
+        export_file_name_template="{{ input_file_name }} ({{ task }}d on {{ date_time }})",
+        # 100 characters, YouTube's limit, are 300 bytes here. Linux allows 255.
+        display_name="\u8a71" * 100,
+    )
+
+    write_output(output_path, [Segment(0, 1, "text")], OutputFormat.TXT)
+
+    assert pathlib.Path(output_path).name.startswith("\u8a71" * 66 + " (transcribed on ")
 
 
 @pytest.mark.parametrize(
@@ -177,6 +196,29 @@ def test_strip_segments_keeps_spaces_that_nothing_else_adds(texts, separator, ex
 )
 def test_join_words(texts, separator, expected):
     assert join_words(texts, separator) == expected
+
+
+@pytest.mark.parametrize(
+    "value,expected",
+    [(None, 2000), ("5000", 5000), ("", 2000), ("abc", 2000), ("2.5", 2000)],
+)
+def test_get_paragraph_split_time(monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("BUZZ_PARAGRAPH_SPLIT_TIME", raising=False)
+    else:
+        monkeypatch.setenv("BUZZ_PARAGRAPH_SPLIT_TIME", value)
+
+    assert get_paragraph_split_time() == expected
+
+
+def test_write_output_ignores_invalid_paragraph_split_time(tmp_path, monkeypatch):
+    monkeypatch.setenv("BUZZ_PARAGRAPH_SPLIT_TIME", "abc")
+    path = tmp_path / "out.txt"
+    segments = [Segment(0, 1000, "First"), Segment(3000, 4000, "Second")]
+
+    write_output(str(path), segments, OutputFormat.TXT)
+
+    assert path.read_text(encoding="utf-8") == "First \n\nSecond "
 
 
 def test_write_output_keeps_the_space_after_a_word(tmp_path):
