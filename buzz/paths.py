@@ -75,3 +75,37 @@ def safe_filename_component(name: str, fallback: str = "transcript") -> str:
         sanitized = f"_{sanitized}"
 
     return sanitized
+
+
+# Common filesystems (ext4, APFS, NTFS) allow at most 255 bytes in one
+# filename component, however many characters that is.
+MAX_FILENAME_COMPONENT_BYTES = 255
+
+
+def fit_filename_component(
+    name: str, max_bytes: int = MAX_FILENAME_COMPONENT_BYTES
+) -> str:
+    """Shorten a filename to fit ``max_bytes`` UTF-8 bytes, keeping its extension.
+
+    An export name built from a long title can exceed the limit even when the
+    source file fits: 80 CJK characters are 240 bytes, before the export
+    template adds its suffix. Cutting by bytes, not characters, and never
+    inside a multi-byte character keeps the name creatable everywhere.
+    """
+    stem, extension = os.path.splitext(name)
+    stem_budget = max_bytes - len(extension.encode("utf-8"))
+    if stem_budget < 1:
+        return name.encode("utf-8")[:max_bytes].decode("utf-8", errors="ignore")
+
+    if len(stem.encode("utf-8")) > stem_budget:
+        stem = stem.encode("utf-8")[:stem_budget].decode("utf-8", errors="ignore")
+        # Windows drops trailing dots and spaces from a component.
+        stem = stem.rstrip(" .") or "transcript"
+
+    windows_stem = stem.split(".", 1)[0].rstrip(" .").upper()
+    if windows_stem in WINDOWS_RESERVED_FILENAMES:
+        stem = f"_{stem}"
+        if len(stem.encode("utf-8")) > stem_budget:
+            stem = stem.encode("utf-8")[:stem_budget].decode("utf-8", errors="ignore")
+
+    return f"{stem}{extension}"
