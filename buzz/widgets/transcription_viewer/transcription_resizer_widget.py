@@ -45,6 +45,7 @@ SENTENCE_END = re.compile(r'.*[.!?。！？।۔؟]')
 
 class TranscriptionWorker(QObject):
     finished = pyqtSignal(list)
+    failed = pyqtSignal(str)
 
     def __init__(self, transcription, transcription_options, transcription_service, regroup_string: str):
         super().__init__()
@@ -102,6 +103,16 @@ class TranscriptionWorker(QObject):
         }
 
     def run(self):
+        try:
+            segments = self.merge()
+        except Exception as e:
+            logging.error(f"Error in TranscriptionWorker: {e}")
+            self.failed.emit(str(e))
+            return
+
+        self.finished.emit(segments)
+
+    def merge(self) -> list:
         transcription_file = self.transcription.file
         transcription_file_exists = os.path.exists(transcription_file)
 
@@ -114,21 +125,17 @@ class TranscriptionWorker(QObject):
 
         import stable_whisper  # imports torch, so keep it out of app startup
 
-        try:
-            result = stable_whisper.transcribe_any(
-                self.get_transcript,
-                audio = whisper_audio.load_audio(transcription_file),
-                input_sr=whisper_audio.SAMPLE_RATE,
-                # vad=transcription_file_exists,
-                # suppress_silence=transcription_file_exists,
-                vad=False,
-                suppress_silence=False,
-                regroup=self.regroup_string,
-                check_sorted=False,
-            )
-        except Exception as e:
-            logging.error(f"Error in TranscriptionWorker: {e}")
-            return
+        result = stable_whisper.transcribe_any(
+            self.get_transcript,
+            audio = whisper_audio.load_audio(transcription_file),
+            input_sr=whisper_audio.SAMPLE_RATE,
+            # vad=transcription_file_exists,
+            # suppress_silence=transcription_file_exists,
+            vad=False,
+            suppress_silence=False,
+            regroup=self.regroup_string,
+            check_sorted=False,
+        )
 
         segments = []
         for segment in result.segments:
@@ -143,7 +150,7 @@ class TranscriptionWorker(QObject):
         if not separator:
             strip_segments(segments, separator)
 
-        self.finished.emit(segments)
+        return segments
 
 
 class TranscriptionResizerWidget(QWidget):
@@ -153,6 +160,10 @@ class TranscriptionResizerWidget(QWidget):
     transcriptions_updated = pyqtSignal(UUID)
     transcription: Transcription
     settings = Settings()
+    # Dialogs with a merge in progress. The viewer that opened a dialog may be
+    # closed or replaced meanwhile, and without another reference the dialog
+    # would be freed with its thread still running, which aborts the app.
+    _running_merges: set["TranscriptionResizerWidget"] = set()
 
     def __init__(
         self,
@@ -170,6 +181,9 @@ class TranscriptionResizerWidget(QWidget):
         self.new_transcript_id = None
         self.thread = None
         self.worker = None
+        # Set when the app quits, as the database may be closed by the time
+        # the result of a merge arrives
+        self.merge_abandoned = False
 
         self.setMinimumWidth(600)
         self.setMinimumHeight(300)
@@ -496,10 +510,41 @@ class TranscriptionResizerWidget(QWidget):
         self.worker.finished.connect(self.worker.deleteLater)
         self.thread.finished.connect(self.thread.deleteLater)
         self.worker.finished.connect(self.on_transcription_completed)
+        self.worker.failed.connect(self.thread.quit)
+        self.worker.failed.connect(self.worker.deleteLater)
+        self.worker.failed.connect(self.on_transcription_failed)
+        self.thread.finished.connect(self._on_merge_thread_finished)
 
+        self._running_merges.add(self)
         self.thread.start()
 
+    def _on_merge_thread_finished(self):
+        self._running_merges.discard(self)
+
+    @classmethod
+    def stop_running_merges(cls):
+        """Abandon the merges in progress, for when the app quits.
+
+        Their new transcripts are marked as canceled on the next start, and
+        merges in place keep the old segments."""
+        merges = list(cls._running_merges)
+        for merge in merges:
+            merge.merge_abandoned = True
+            merge.thread.quit()
+
+        for merge in merges:
+            if not merge.thread.wait(10_000):
+                logging.warning("Merge thread did not finish within 10s timeout, terminating")
+                merge.thread.terminate()
+                if not merge.thread.wait(2_000):
+                    logging.error("Merge thread could not be terminated")
+                    continue
+            cls._running_merges.discard(merge)
+
     def on_transcription_completed(self, segments):
+        if self.merge_abandoned:
+            return
+
         if self.new_transcript_id is not None:
             creates_new_transcript = self.create_new_transcript_checkbox.isChecked()
             try:
@@ -514,6 +559,20 @@ class TranscriptionResizerWidget(QWidget):
                 if creates_new_transcript:
                     self.transcription_service.update_transcription_as_failed(self.new_transcript_id, str(e))
 
+            self._emit_transcriptions_updated(self.new_transcript_id)
+
+        self.close()
+
+    def on_transcription_failed(self, error: str):
+        if self.merge_abandoned:
+            return
+
+        # An in-place merge has changed nothing yet, so only the new copy,
+        # shown as in progress while merging, needs an update
+        if self.new_transcript_id != self.transcription.id_as_uuid:
+            self.transcription_service.update_transcription_as_failed(
+                self.new_transcript_id, error
+            )
             self._emit_transcriptions_updated(self.new_transcript_id)
 
         self.close()
