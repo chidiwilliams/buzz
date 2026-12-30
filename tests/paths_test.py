@@ -4,7 +4,11 @@ from unittest.mock import patch
 
 import pytest
 
-from buzz.paths import resolve_document_portal_path, safe_filename_component
+from buzz.paths import (
+    fit_filename_component,
+    resolve_document_portal_path,
+    safe_filename_component,
+)
 
 
 @pytest.mark.parametrize(
@@ -20,6 +24,35 @@ from buzz.paths import resolve_document_portal_path, safe_filename_component
 )
 def test_safe_filename_component(name, expected):
     assert safe_filename_component(name) == expected
+
+
+def test_fit_filename_component_keeps_names_that_fit():
+    assert fit_filename_component("audio (transcribed).srt") == (
+        "audio (transcribed).srt"
+    )
+    assert fit_filename_component("CON.srt") == "_CON.srt"
+
+
+def test_fit_filename_component_shortens_long_cjk_export_names():
+    # 80 CJK characters fit as a source name (240 bytes), but the default
+    # export template suffix pushes the export name past 255 bytes.
+    name = "中" * 80 + " (transcribed on 29-Dec-2026 10-37-23).srt"
+    assert len(name.encode("utf-8")) > 255
+
+    fitted = fit_filename_component(name)
+
+    assert len(fitted.encode("utf-8")) <= 255
+    assert fitted.endswith(".srt")
+    assert fitted.startswith("中" * 80)
+
+
+def test_fit_filename_component_cuts_on_character_boundaries():
+    fitted = fit_filename_component("🚀" * 100 + ".vtt")
+
+    assert len(fitted.encode("utf-8")) <= 255
+    assert fitted.endswith(".vtt")
+    # 62 whole rockets (248 bytes) plus the extension; no split character.
+    assert fitted == "🚀" * 62 + ".vtt"
 
 
 def test_resolve_document_portal_path_returns_regular_path_unchanged():
