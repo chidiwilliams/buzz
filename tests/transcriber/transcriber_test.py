@@ -118,6 +118,30 @@ def test_write_output_keeps_multiline_subtitles_together(
     assert path.read_text(encoding="utf-8") == expected
 
 
+@pytest.mark.parametrize(
+    "fmt, payload",
+    [
+        (OutputFormat.VTT, "A --&gt; B; literal --&amp;gt;"),
+        (OutputFormat.SRT, "A --> B; literal --&gt;"),
+        (OutputFormat.TXT, "A --> B; literal --&gt;"),
+    ],
+)
+def test_write_output_keeps_timing_arrows_in_caption_text(tmp_path, fmt, payload):
+    path = tmp_path / f"lecture.{fmt.value}"
+    segments = [
+        Segment(0, 1000, "A --> B; literal --&gt;", speaker="Alex"),
+        Segment(2000, 3000, "Done"),
+    ]
+
+    write_output(str(path), segments, fmt)
+
+    result = path.read_text(encoding="utf-8")
+    assert f"Alex: {payload}" in result
+    assert "Done" in result
+    if fmt == OutputFormat.VTT:
+        assert result.count(" --> ") == 2  # only the timing lines
+
+
 @pytest.mark.parametrize("language", ["zh", "yue", "ja", "th", "lo", "km", "my"])
 def test_segment_separator_is_empty_for_words_of_non_space_languages(language):
     assert segment_separator(language, Task.TRANSCRIBE, True) == ""
