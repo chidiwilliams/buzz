@@ -1,6 +1,7 @@
 import copy
 import datetime
 import enum
+import logging
 import os
 import uuid
 from dataclasses import dataclass, field
@@ -169,6 +170,25 @@ def segment_separator(
     return "" if language in NON_SPACE_LANGUAGES else " "
 
 
+DEFAULT_PARAGRAPH_SPLIT_TIME = 2000
+
+
+def get_paragraph_split_time() -> int:
+    """Return the silence, in milliseconds, that starts a new paragraph."""
+    value = os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME")
+    if value is None:
+        return DEFAULT_PARAGRAPH_SPLIT_TIME
+    try:
+        return int(value)
+    except ValueError:
+        logging.warning(
+            "Invalid BUZZ_PARAGRAPH_SPLIT_TIME %r, using %s",
+            value,
+            DEFAULT_PARAGRAPH_SPLIT_TIME,
+        )
+        return DEFAULT_PARAGRAPH_SPLIT_TIME
+
+
 def strip_segment_text(text: str, separator: str) -> str:
     """Strip a segment's text before joining it with ``segment_separator``.
 
@@ -282,6 +302,7 @@ class FileTranscriptionTask:
     merge_speaker_sentences: bool = True
     url: Optional[str] = None
     display_name: Optional[str] = None
+    media_id: Optional[str] = None  # The site's id of URL media, e.g. a YouTube video id
     fraction_downloaded: float = 0.0
 
     def __post_init__(self):

@@ -62,9 +62,24 @@ def file_path_as_title(file_path: str):
     return os.path.basename(file_path)
 
 
-def safe_filename_component(name: str, fallback: str = "transcript") -> str:
+# File systems allow 255 bytes for a file name. This leaves room for what is added
+# to the name, e.g. the date in the export file name and the extension.
+MAX_FILENAME_COMPONENT_BYTES = 200
+
+
+def safe_filename_component(
+    name: str,
+    fallback: str = "transcript",
+    max_bytes: int = MAX_FILENAME_COMPONENT_BYTES,
+) -> str:
     """Make metadata safe to use as one portable filename component."""
     sanitized = WINDOWS_INVALID_FILENAME_CHARS.sub("_", name)
+
+    encoded = sanitized.encode("utf-8", "surrogatepass")
+    if len(encoded) > max_bytes:
+        # "ignore" drops a character that was cut in half
+        sanitized = encoded[:max_bytes].decode("utf-8", "ignore").rstrip(" .")
+
     sanitized = re.sub(r"[ .]$", "#", sanitized)
 
     if not sanitized:

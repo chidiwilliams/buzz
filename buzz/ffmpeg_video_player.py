@@ -9,7 +9,12 @@ from typing import Optional
 
 import numpy as np
 
-from buzz.ffmpeg_utils import audio_stream_duration, find_ffmpeg, find_ffprobe
+from buzz.ffmpeg_utils import (
+    audio_stream_duration,
+    find_ffmpeg,
+    find_ffprobe,
+    parse_duration_seconds,
+)
 from buzz.pip_utils import subprocess_hide_window_kwargs
 
 
@@ -28,7 +33,7 @@ def probe_video(file_path: str) -> dict:
     )
     info = json.loads(result.stdout)
 
-    duration_s = float(info.get("format", {}).get("duration", 0) or 0)
+    duration_s = parse_duration_seconds((info.get("format") or {}).get("duration")) or 0
     width = height = 0
     fps = 25.0
     video_stream_index = None
@@ -78,7 +83,7 @@ def probe_video(file_path: str) -> dict:
             except Exception:
                 fps = 25.0
             if not duration_s:
-                duration_s = float(stream.get("duration", 0) or 0)
+                duration_s = parse_duration_seconds(stream.get("duration")) or 0
             break
 
     return {

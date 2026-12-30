@@ -117,6 +117,33 @@ class TestProbeVideo:
         info = probe_video(test_audio_path)
         assert info["audio_duration_s"] == pytest.approx(info["duration_ms"] / 1000, abs=0.01)
 
+    @pytest.mark.parametrize("bad", ["N/A", "nan", "inf", "-1"])
+    def test_invalid_container_duration_uses_selected_video_duration(self, bad):
+        data = {
+            "format": {"duration": bad},
+            "streams": [
+                {"codec_type": "video", "duration": "12"},
+                {"codec_type": "video", "duration": "2.5", "disposition": {"default": 1}},
+            ],
+        }
+        probed = subprocess.CompletedProcess([], 0, stdout=json.dumps(data))
+
+        with patch("buzz.ffmpeg_video_player.subprocess.run", return_value=probed):
+            info = probe_video("concert.mp4")
+
+        assert info["duration_ms"] == 2500
+        assert info["video_stream_index"] == 1
+
+    def test_unknown_stream_duration_keeps_video(self):
+        data = {"streams": [{"codec_type": "video", "duration": "N/A"}]}
+        probed = subprocess.CompletedProcess([], 0, stdout=json.dumps(data))
+
+        with patch("buzz.ffmpeg_video_player.subprocess.run", return_value=probed):
+            info = probe_video("concert.mp4")
+
+        assert info["has_video"]
+        assert info["duration_ms"] == 0
+
     def test_malformed_audio_duration_tag_keeps_the_video(self):
         """A DURATION tag ffmpeg's muxers would not write does not fail the probe."""
         streams = {
