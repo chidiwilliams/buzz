@@ -724,6 +724,51 @@ def test_export_docx_writes_file(tmp_path):
     assert "Hello world." in document
 
 
+@pytest.mark.parametrize(
+    "titles, file_names",
+    [
+        (
+            ["First talk", "Q&A: what's next?"],
+            ["First talk.docx", "Q&A_ what's next_.docx"],
+        ),
+        # 100 characters, YouTube's limit, are 300 bytes here. Linux allows 255.
+        (["\u8a71" * 100], ["\u8a71" * 66 + ".docx"]),
+    ],
+)
+def test_export_docx_names_url_imports_after_their_title(tmp_path, titles, file_names):
+    import logging
+    import types
+    import zipfile
+    from xml.sax.saxutils import escape
+
+    from buzz.plugins.base import PluginContext
+    from buzz.plugins.export_docx import plugin as ed
+
+    segment = types.SimpleNamespace(text="Hello.", start_time=0, end_time=100)
+    ctx = PluginContext(
+        config={"output_folder": str(tmp_path)},
+        transcription_service=types.SimpleNamespace(
+            get_transcription_segments=lambda transcription_id: [segment]
+        ),
+        settings=None,
+        logger=logging.getLogger("test"),
+    )
+    for title in titles:
+        # Every URL download is saved as "audio.wav" in a folder of its own
+        task = types.SimpleNamespace(
+            file_path="/tmp/download/audio.wav",
+            original_file_path=None,
+            display_name=title,
+        )
+        ed.ExportDocxPlugin().on_complete("tid", task, [], ctx)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == file_names
+    for title, file_name in zip(titles, file_names):
+        with zipfile.ZipFile(tmp_path / file_name) as docx:
+            document = docx.read("word/document.xml").decode("utf-8")
+        assert f">{escape(title)}<" in document
+
+
 def test_export_docx_joins_cantonese_words_without_spaces(tmp_path):
     import logging
     import types

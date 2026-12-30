@@ -19,6 +19,7 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    export_title_and_stem,
     plugin_gettext,
 )
 
@@ -155,7 +156,7 @@ class AISummaryPlugin(BuzzPlugin):
     def _write_file(self, cfg, task, summary, context):
         try:
             source_path = task.original_file_path or task.file_path or "transcript"
-            stem = os.path.splitext(os.path.basename(source_path))[0]
+            _title, stem = export_title_and_stem(task)
             folder = (cfg.get("output_folder") or "").strip()
             if not folder:
                 folder = os.path.dirname(source_path) or os.getcwd()
