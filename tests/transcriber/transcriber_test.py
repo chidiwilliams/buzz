@@ -41,6 +41,22 @@ def test_url_output_path_uses_safe_display_name(tmp_path):
     assert pathlib.Path(output_path).name == "中文 _ test_#.srt"
 
 
+def test_output_path_fits_filename_limit_for_long_cjk_title(tmp_path):
+    output_path = get_output_file_path(
+        file_path=str(tmp_path / "audio.wav"),
+        task=Task.TRANSCRIBE,
+        language=None,
+        model=TranscriptionModel(),
+        output_format=OutputFormat.SRT,
+        export_file_name_template="{{ input_file_name }} ({{ task }}d on {{ date_time }})",
+        display_name="中" * 80,
+    )
+
+    name = pathlib.Path(output_path).name
+    assert len(name.encode("utf-8")) <= 255
+    assert name.endswith(".srt")
+
+
 @pytest.mark.parametrize(
     "output_format,output_text",
     [
