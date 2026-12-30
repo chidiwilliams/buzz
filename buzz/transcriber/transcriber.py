@@ -13,7 +13,7 @@ from dataclasses_json import dataclass_json, config, Exclude
 from buzz import metadata_cache
 from buzz.locale import _
 from buzz.model_loader import TranscriptionModel
-from buzz.paths import safe_filename_component
+from buzz.paths import fit_filename_component, safe_filename_component
 from buzz.settings.settings import Settings
 
 DEFAULT_WHISPER_TEMPERATURE = (0.0, 0.2, 0.4, 0.6, 0.8, 1.0)
@@ -380,6 +380,7 @@ def get_output_file_path(
         .replace("{{ date_time }}", date_time_now)
         + f".{output_format.value}"
     )
+    output_file_name = fit_filename_component(output_file_name)
 
     output_directory = output_directory or os.path.dirname(file_path)
     return os.path.join(output_directory, output_file_name)
