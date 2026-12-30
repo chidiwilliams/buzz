@@ -18,6 +18,7 @@ from buzz.transcriber.transcriber import (
     get_output_file_path,
     Segment,
     OutputFormat,
+    get_paragraph_split_time,
     segment_separator,
     strip_segment_text,
     strip_segments,
@@ -389,7 +390,7 @@ def write_output(
             if any(getattr(segment, "speaker", "").strip() for segment in segments):
                 separator = " "
 
-            paragraph_split_time = int(os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000"))
+            paragraph_split_time = get_paragraph_split_time()
             
             for segment in segments:
                 if previous_end_time is not None and (segment.start - previous_end_time) >= paragraph_split_time:

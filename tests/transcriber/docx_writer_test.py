@@ -59,3 +59,27 @@ def test_plain_docx_uses_configured_paragraph_split_time(tmp_path, monkeypatch):
         document = ElementTree.fromstring(docx.read("word/document.xml"))
     paragraphs = ["".join(p.itertext()) for p in document.findall(".//{*}p")]
     assert paragraphs == ["Title", "First Second", "Third"]
+
+
+@pytest.mark.parametrize("include_timestamps", [False, True])
+def test_speaker_docx_uses_configured_paragraph_split_time(
+    tmp_path, monkeypatch, include_timestamps
+):
+    monkeypatch.setenv("BUZZ_PARAGRAPH_SPLIT_TIME", "5000")
+    path = tmp_path / "transcript.docx"
+    segments = [
+        SimpleNamespace(text="First", speaker="A", start_time=0, end_time=1000),
+        SimpleNamespace(text="Second", speaker="A", start_time=3200, end_time=4000),
+        SimpleNamespace(text="Third", speaker="A", start_time=9000, end_time=10000),
+    ]
+
+    write_speaker_docx(
+        str(path), "Title", segments, include_timestamps=include_timestamps
+    )
+
+    with zipfile.ZipFile(path) as docx:
+        document = ElementTree.fromstring(docx.read("word/document.xml"))
+    # Gaps within a speaker's turn are line breaks inside one Word paragraph
+    turn = document.findall(".//{*}p")[-1]
+    assert [text.text for text in turn.findall(".//{*}t")] == ["First Second", "Third"]
+    assert len(turn.findall(".//{*}br")) == 1
