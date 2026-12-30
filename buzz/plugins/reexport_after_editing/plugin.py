@@ -155,7 +155,7 @@ def to_segments(db_segments) -> List:
 
 def output_file_name(transcription, template: str) -> str:
     """Fill in the file name template, like Buzz's export file name."""
-    from buzz.paths import safe_filename_component
+    from buzz.paths import fit_filename_component, safe_filename_component
     from buzz.transcriber.transcriber import FileTranscriptionTask
 
     input_file_name = transcription.name or os.path.splitext(
@@ -181,4 +181,5 @@ def output_file_name(transcription, template: str) -> str:
             datetime.datetime.now().strftime("%d-%b-%Y %H-%M-%S"),
         )
     )
-    return safe_filename_component(file_name)
+    # The caller appends the extension, e.g. ".srt".
+    return fit_filename_component(safe_filename_component(file_name), max_bytes=251)
