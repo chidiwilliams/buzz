@@ -7,6 +7,7 @@ import pytest
 from pytestqt.qtbot import QtBot
 from PyQt6.QtCore import QObject, Qt, QThread, pyqtSignal
 from PyQt6.QtMultimedia import QMediaPlayer
+from PyQt6.QtWidgets import QApplication
 from unittest.mock import MagicMock, patch
 
 from buzz.locale import _
@@ -582,6 +583,48 @@ class TestTranscriptionViewerWidgetAdditional:
         # Should find match in first segment
         assert len(widget.search_results) > 0
 
+        widget.close()
+
+    def test_table_search_visits_each_matching_row_once_in_order(
+        self, qtbot, transcription, transcription_service, transcription_segment_dao, shortcuts
+    ):
+        rows = transcription_segment_dao.get_segments(transcription.id_as_uuid)
+        transcription_segment_dao.update_segment_translation(rows[0].id, "Second")
+        transcription_segment_dao.update_segment_translation(rows[1].id, "SECOND")
+        transcription_segment_dao.update_segment_speaker(rows[2].id, "Second")
+
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.search_text = "second"
+        widget.perform_search()
+
+        # Translation only, both text and translation, then speaker only.
+        assert [row for _, row, _ in widget.search_results] == [0, 1, 2]
+        assert widget.table_widget.currentIndex().row() == 0
+        widget.search_next()
+        assert widget.table_widget.currentIndex().row() == 1
+        widget.search_previous()
+        widget.search_previous()
+        assert widget.table_widget.currentIndex().row() == 2
+        widget.close()
+
+    def test_table_search_limit_includes_early_translation_matches(
+        self, qtbot, transcription, transcription_service, transcription_segment_dao, shortcuts
+    ):
+        first = transcription_segment_dao.get_segments(transcription.id_as_uuid)[0]
+        transcription_segment_dao.update_segment_translation(first.id, "Paris")
+        for i in range(100):
+            start = 1500 + i * 500
+            transcription_segment_dao.insert(
+                TranscriptionSegment(start, start + 500, "Paris", "", str(transcription.id))
+            )
+
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.search_text = "Paris"
+        widget.perform_search()
+
+        assert [row for _, row, _ in widget.search_results] == [0, *range(3, 102)]
         widget.close()
 
     @pytest.mark.parametrize("field", ["text", "speaker", "translation"])
@@ -1316,6 +1359,34 @@ class TestTranscriptionViewerWidgetAdditional:
         qtbot.waitUntil(lambda: not widget.search_debounce_timer.isActive())
         assert len(widget.search_results) == 2
         assert widget.text_display_box.textCursor().selectedText() == "산"
+        widget.close()
+
+    def test_search_in_timestamps_keeps_focus_in_search_box(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts
+    ):
+        """Highlighting a match must not take the keyboard while the user types."""
+        widget = TranscriptionViewerWidget(
+            transcription, transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.show()
+        widget.activateWindow()
+        widget.show_search_bar()
+        widget.search_input.setFocus()
+        qtbot.waitUntil(widget.search_input.hasFocus)
+
+        qtbot.keyClicks(widget.search_input, "se")
+        qtbot.waitUntil(lambda: len(widget.search_results) == 3)
+        assert widget.table_widget.currentIndex().row() == 0
+        assert widget.search_input.hasFocus()
+
+        # Type into whatever has the focus, as a real keyboard does
+        qtbot.keyClicks(QApplication.focusWidget(), "cond")
+        qtbot.waitUntil(lambda: len(widget.search_results) == 1)
+        assert widget.search_input.text() == "second"
+        assert widget.table_widget.currentIndex().row() == 1
+        assert widget.search_input.hasFocus()
+
         widget.close()
 
     def test_on_search_text_changed_empty_clears(self, qtbot: QtBot, transcription, transcription_service, shortcuts):

@@ -6,6 +6,7 @@ from xml.sax.saxutils import escape
 
 from buzz.speaker_transcript import SPEAKER_COLORS, group_speaker_segments
 from buzz.transcriber.file_transcriber import to_timestamp
+from buzz.transcriber.transcriber import strip_segment_text
 
 PARAGRAPH_SPLIT_TIME = 2000
 
@@ -72,7 +73,7 @@ def write_plain_docx(
                     _paragraph_xml([(separator.join(current), False, None)])
                 )
                 current = []
-            text = (segment.text or "").strip()
+            text = strip_segment_text(segment.text or "", separator)
             if text:
                 current.append(text)
             previous_end = segment.end_time

@@ -481,7 +481,7 @@ class WhisperFileTranscriber(FileTranscriber):
                 Segment(
                     start=round(word.start * 1000),
                     end=round(word.end * 1000),
-                    text=word.word.strip(),
+                    text=word.word,
                     translation=""
                 )
                 for segment in result.segments

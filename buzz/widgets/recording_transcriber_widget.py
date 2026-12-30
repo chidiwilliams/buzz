@@ -59,6 +59,20 @@ from buzz.widgets.icon import NewWindowIcon, FullscreenIcon, ColorBackgroundIcon
 REAL_CHARS_REGEX = re.compile(r'\w')
 NO_SPACE_BETWEEN_SENTENCES = re.compile(r'([.!?。！？])([A-Z])')
 
+# Shorter overlaps between chunks may be a coincidence, e.g. "pause" and "every" share an "e".
+# Matches the shortest overlap find_common_part will report.
+MIN_RELIABLE_OVERLAP = 5
+
+# Scripts written without spaces between words: Thai, Lao, Myanmar, Khmer, and Chinese and
+# Japanese with their punctuation and full width forms. Korean is not here as it uses spaces.
+UNSPACED_SCRIPT_REGEX = re.compile(
+    r'[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u3000-\u30FF\u31F0-\u31FF'
+    r'\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFF9F\U00020000-\U0003FFFF]'
+)
+
+# Punctuation that attaches to the word before it
+CLOSING_PUNCTUATION = ".,!?:;%)]}…"
+
 
 class RecordingTranscriberWidget(QWidget):
     current_status: "RecordingStatus"
@@ -922,16 +936,47 @@ class RecordingTranscriberWidget(QWidget):
 
         common_part = text1[end_index - max_len:end_index]
 
-        return common_part if len(common_part) >= 5 else ""
+        return common_part if len(common_part) >= MIN_RELIABLE_OVERLAP else ""
+
+    @staticmethod
+    def is_word_boundary(before: str, after: str) -> bool:
+        """Whether a word can end with the text before and a new one start with the text after."""
+        if not before or not after:
+            return True
+        if UNSPACED_SCRIPT_REGEX.match(before[-1]) or UNSPACED_SCRIPT_REGEX.match(after[0]):
+            return True
+        return not (before[-1].isalnum() and after[0].isalnum())
+
+    @staticmethod
+    def needs_space_between(text1: str, text2: str) -> bool:
+        if not text1 or not text2:
+            return False
+        if text1[-1].isspace() or text2[0].isspace() or text2[0] in CLOSING_PUNCTUATION:
+            return False
+        return not (UNSPACED_SCRIPT_REGEX.match(text1[-1]) or UNSPACED_SCRIPT_REGEX.match(text2[0]))
 
     @staticmethod
     def merge_text_no_overlap(text1: str, text2: str) -> str:
-        overlap_start = 0
-        for i in range(1, min(len(text1), len(text2)) + 1):
-            if text1[-i:] == text2[:i]:
-                overlap_start = i
+        """Join two texts, without repeating the part where they overlap.
 
-        return text1 + text2[overlap_start:]
+        Texts that do not overlap are separated with a space, if their script uses spaces.
+        """
+        is_word_boundary = RecordingTranscriberWidget.is_word_boundary
+
+        overlap = 0
+        for i in range(1, min(len(text1), len(text2)) + 1):
+            if text1[-i:] != text2[:i]:
+                continue
+            # A short overlap counts only if it is made of whole words
+            if i >= MIN_RELIABLE_OVERLAP or (
+                is_word_boundary(text1[:-i], text2[:i]) and is_word_boundary(text2[:i], text2[i:])
+            ):
+                overlap = i
+
+        if overlap == 0 and RecordingTranscriberWidget.needs_space_between(text1, text2):
+            return f"{text1} {text2}"
+
+        return text1 + text2[overlap:]
 
     def process_transcription_merge(self, text: str, texts, text_box, export_file):
         texts.append(text)

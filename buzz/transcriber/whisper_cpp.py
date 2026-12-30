@@ -140,6 +140,7 @@ def _make_offset_mapper(segment_data, vad_enabled):
 
 def _flush_complete_chars(buffer: bytes, start: int, end: int, segments: list) -> bytes:
     """Extract and output all complete UTF-8 characters from buffer.
+    A space goes after the character before it.
     Returns any remaining incomplete bytes."""
     remaining = buffer
     pos = 0
@@ -157,6 +158,8 @@ def _flush_complete_chars(buffer: bytes, start: int, end: int, segments: list) -
                             translation=""
                         )
                     )
+                elif segments:
+                    segments[-1].text = segments[-1].text.rstrip() + " "
                 pos += char_len
                 break
             except UnicodeDecodeError:

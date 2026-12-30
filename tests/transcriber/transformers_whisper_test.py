@@ -7,8 +7,10 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 import pytest
+import torch
 
 from buzz.transformers_whisper import (
+    PipelineWithProgress,
     TransformersTranscriber,
     is_intel_mac,
     is_peft_model,
@@ -138,6 +140,54 @@ class TestWhisperGenerateOptions:
 
         assert pipeline.call_args.kwargs["generate_kwargs"] == expected_kwargs
         assert model.generation_config.language == expected_language
+
+
+    @pytest.mark.parametrize(
+        "chosen,detected,expected", [(None, "zh", "zh"), ("ja", "zh", "ja"), (None, None, None)]
+    )
+    def test_result_has_the_language(self, chosen, detected, expected):
+        with patch("buzz.transformers_whisper.cuda_works", return_value=False), \
+             patch("buzz.transformers_whisper.AutoModelForSpeechSeq2Seq.from_pretrained"), \
+             patch("buzz.transformers_whisper.AutoProcessor.from_pretrained"), \
+             patch("buzz.transformers_whisper.pipeline") as pipeline:
+            pipeline.return_value.return_value = {"text": "", "chunks": []}
+            pipeline.return_value.detected_language.return_value = detected
+            result = TransformersTranscriber("openai/whisper-tiny").transcribe(
+                np.zeros(16000, dtype=np.float32), language=chosen, task="transcribe"
+            )
+
+        assert result["language"] == expected
+
+
+class TestPipelineDetectedLanguage:
+    @staticmethod
+    def make_pipeline():
+        config = SimpleNamespace(lang_to_id={"<|en|>": 1, "<|zh|>": 2, "<|yue|>": 3})
+        with patch("buzz.transformers_whisper.AutomaticSpeechRecognitionPipeline.__init__", return_value=None):
+            pipe = PipelineWithProgress()
+        pipe.type = "seq2seq_whisper"
+        pipe.generation_config = config
+        return pipe
+
+    @pytest.mark.parametrize(
+        "chunks,expected",
+        [([3], "yue"), ([1, 2, 2], "zh"), ([None, 2], "zh"), ([None], None), ([], None)],
+    )
+    def test_most_common_language_of_the_chunks(self, chunks, expected):
+        pipe = self.make_pipeline()
+        for language_id in chunks:
+            outputs = {"tokens": "tokens"}
+            if language_id is not None:
+                outputs["lang_id"] = torch.tensor([language_id])
+            with patch(
+                "buzz.transformers_whisper.AutomaticSpeechRecognitionPipeline._forward",
+                return_value=outputs,
+            ) as forward:
+                # Left in, the token would shift the word timings
+                assert pipe._forward({}, return_timestamps="word") == {"tokens": "tokens"}
+            assert forward.call_args.kwargs == {"return_timestamps": "word", "return_language": True}
+
+        assert pipe.detected_language() == expected
 
 
 class TestLoadAudioInput:
