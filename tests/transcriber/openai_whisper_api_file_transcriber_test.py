@@ -476,6 +476,8 @@ class TestOpenAIWhisperAPITemporaryFiles:
             return subprocess.CompletedProcess(cmd, 0, stdout=b"", stderr=b"")
 
         transcriber = self.create_transcriber(tmp_path)
+        # Only models that return timestamps get the file in large chunks
+        transcriber.whisper_api_model = "whisper-1"
         with patch(
             "buzz.transcriber.openai_whisper_api_file_transcriber.subprocess.run",
             side_effect=fake_run,

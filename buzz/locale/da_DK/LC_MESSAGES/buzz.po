@@ -268,10 +268,10 @@ msgstr "OpenAI API Nøgle test"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
-"Din API nøgle er gyldig. Buzz vil benytte nøglen til at anvende Whisper API "
+"Din API nøgle er gyldig. Buzz vil benytte nøglen til at anvende OpenAI API "
 "transkription og AI oversættelser."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py

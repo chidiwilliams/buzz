@@ -19,6 +19,7 @@ from buzz import cuda_setup  # noqa: F401
 # are used: importing them all takes seconds, and opening the live recording window
 # would otherwise freeze the UI while only the selected backend needs its library.
 import numpy as np
+from buzz.transcriber import openai_transcription
 from buzz.transcriber.cuda_device import cuda_works
 from buzz.sounddevice_compat import PortAudioError, sounddevice
 
@@ -73,8 +74,9 @@ class RecordingTranscriber(QObject):
         self.mutex = threading.Lock()
         self.sounddevice = sounddevice
         self.openai_client = None
+        self.is_openai = False
         self.whisper_api_model = self.settings.value(
-            key=Settings.Key.OPENAI_API_MODEL, default_value="whisper-1"
+            key=Settings.Key.OPENAI_API_MODEL, default_value=""
         )
         self.process = None
         self._stderr_lines: list[bytes] = []
@@ -197,9 +199,15 @@ class RecordingTranscriber(QObject):
                 base_url=custom_openai_base_url if custom_openai_base_url else None,
                 max_retries=0,
             )
+            # The client's URL, as it can also come from OPENAI_BASE_URL
+            base_url = self.openai_client.base_url
+            self.is_openai = openai_transcription.is_openai_url(base_url)
+            self.whisper_api_model = openai_transcription.resolve_model(
+                self.whisper_api_model, base_url,
+            )
             logging.debug(
                 "Will use whisper API on %s, %s",
-                custom_openai_base_url, self.whisper_api_model,
+                base_url, self.whisper_api_model,
             )
             return None
 
@@ -381,7 +389,9 @@ class RecordingTranscriber(QObject):
 
         with open(temp_filename, "rb") as temp_file:
             options = {
-                "model": self.whisper_api_model,
+                "model": (
+                    self.whisper_api_model or openai_transcription.COMPATIBLE_API_MODEL
+                ),
                 "file": temp_file,
                 "response_format": "json",
                 "prompt": self.transcription_options.initial_prompt,
@@ -392,13 +402,21 @@ class RecordingTranscriber(QObject):
                     self.transcription_options.model.model_type == ModelType.WHISPER_CPP
                 )
 
+                # The translations endpoint of OpenAI goes away with whisper-1
+                translate_text = (
+                    self.is_openai
+                    and self.transcription_options.task == Task.TRANSLATE
+                )
+
                 use_transcriptions_endpoint = (
                     self.transcription_options.task == Task.TRANSCRIBE
                     or is_local_whisper_cpp_server
+                    or translate_text
                 )
 
                 transcript = (
-                    self.openai_client.audio.transcriptions.create(
+                    openai_transcription.create_transcription(
+                        self.openai_client,
                         **options,
                         language=self.transcription_options.language,
                     )
@@ -415,6 +433,11 @@ class RecordingTranscriber(QObject):
                     }
                 else:
                     result = {"text": transcript.text}
+
+                if translate_text:
+                    result["text"] = openai_transcription.translate_to_english(
+                        self.openai_client, result["text"],
+                    )
 
             except Exception as e:
                 if self.is_running:
