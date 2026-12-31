@@ -321,6 +321,7 @@ def test_ai_summary_on_complete_writes_notes(monkeypatch):
         def create(self, *args, **kwargs):
             return _Completion()
 
+    _FakeClient.base_url = "https://example.com/v1/"
     monkeypatch.setattr(ai_summary, "OpenAI", _FakeClient, raising=False)
     # Patch the import inside _summarize.
     import openai

@@ -15,7 +15,7 @@ import openai
 import pytest
 import soundfile
 
-from buzz import metadata_cache
+from buzz import metadata_cache, openai_api
 from buzz.model_loader import ModelType, TranscriptionModel
 from buzz.settings.settings import Settings
 from buzz.transcriber import openai_transcription
@@ -91,6 +91,7 @@ def serve(monkeypatch):
     """Point the OpenAI client at a fake server, with the given preferences."""
     monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     monkeypatch.setattr(openai_transcription, "_rejected_languages", set())
+    monkeypatch.setattr(openai_api, "_missing_models", set())
     settings = Settings()
     keys = (Settings.Key.CUSTOM_OPENAI_BASE_URL, Settings.Key.OPENAI_API_MODEL)
     previous = [settings.value(key, "") for key in keys]
@@ -343,6 +344,46 @@ class TestRejectedLanguage:
         assert re.search(r"\(haw\)\. Aloha$", retried["prompt"])
         # The file is sent again in full
         assert retried["file"] == server.requests[0][2]["file"]
+
+
+class TestTranslationModel:
+    @staticmethod
+    def respond_without(*missing, status=404, code="model_not_found"):
+        def respond(path, fields):
+            if fields["model"] in missing:
+                return status, {"error": {"message": "No model", "code": code}}
+            return gpt_transcribe(path, fields)
+
+        return respond
+
+    @staticmethod
+    def translation_models(server):
+        return [f["model"] for _, path, f in server.requests if "chat" in path]
+
+    def test_retired_model_is_replaced(self, serve):
+        server = serve(self.respond_without("gpt-6-luna"))
+
+        for _ in range(2):
+            assert transcribe_recording(task=Task.TRANSLATE) == "English Bonjour"
+
+        # The retired model is not tried the second time
+        assert self.translation_models(server) == [
+            "gpt-6-luna", "chat-latest", "chat-latest",
+        ]
+
+    def test_other_errors_do_not_change_the_model(self, serve):
+        server = serve(
+            self.respond_without("gpt-6-luna", status=401, code="invalid_api_key")
+        )
+
+        assert transcribe_recording(task=Task.TRANSLATE).startswith("Error:")
+        assert self.translation_models(server) == ["gpt-6-luna"]
+
+    def test_no_model_left_is_an_error(self, serve):
+        serve(self.respond_without("gpt-6-luna", "chat-latest"))
+
+        for _ in range(2):
+            assert transcribe_recording(task=Task.TRANSLATE).startswith("Error:")
 
 
 class TestRecording:

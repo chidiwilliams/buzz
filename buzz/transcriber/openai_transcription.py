@@ -10,16 +10,15 @@ import io
 import logging
 import re
 from typing import Any, List, Optional, Tuple
-from urllib.parse import urlsplit
 
 import numpy as np
 
+from buzz.openai_api import create_chat_completion, is_openai_url
 from buzz.transcriber.transcriber import LANGUAGES
 
 OPENAI_MODEL = "gpt-transcribe"
 COMPATIBLE_API_MODEL = "whisper-1"
-# Translates the transcribed text, as gpt-transcribe only transcribes
-TRANSLATION_MODEL = "gpt-5.4-mini"
+# gpt-transcribe only transcribes, so a chat model translates the text
 TRANSLATION_PROMPT = (
     "Translate the transcribed speech in the user message to English. "
     "Reply with the translation only. Text that is already in English is "
@@ -36,16 +35,6 @@ MIN_SPAN_SECONDS = 3.0
 MAX_SPAN_SECONDS = 12.0
 MIN_PAUSE_SECONDS = 0.3
 FRAME_SECONDS = 0.02
-
-
-def is_openai_url(base_url: Any) -> bool:
-    """Whether requests go to OpenAI itself, regional hosts included. An empty
-    URL is the default one, which is OpenAI."""
-    if not base_url:
-        return True
-    url = str(base_url).strip()
-    host = urlsplit(url if "://" in url else f"//{url}").hostname or ""
-    return host == "api.openai.com" or host.endswith(".api.openai.com")
 
 
 def default_model(base_url: Any) -> str:
@@ -93,8 +82,8 @@ def create_transcription(client, *, language: Optional[str], prompt: str, **opti
 def translate_to_english(client, text: str) -> str:
     if not text.strip():
         return ""
-    completion = client.chat.completions.create(
-        model=TRANSLATION_MODEL,
+    completion = create_chat_completion(
+        client,
         messages=[
             {"role": "system", "content": TRANSLATION_PROMPT},
             {"role": "user", "content": text},
