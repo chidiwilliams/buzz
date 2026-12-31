@@ -65,6 +65,12 @@ class TestHuggingFaceSearchLineEdit:
         monkeypatch.setattr(model_loader, "model_root_dir", str(tmp_path))
         widget.setText("whisper")
         reply = widget.fetch_models()
+        # A successful reply with results, so only the pending search check can
+        # keep it out of the popup.
+        reply.error.return_value = QNetworkReply.NetworkError.NoError
+        reply.readAll.return_value.data.return_value = json.dumps(
+            [{"id": "openai/whisper-tiny"}]
+        ).encode()
         widget.downloaded_models_action.trigger()
         widget.on_request_response(reply)
         reply.readAll.assert_not_called()
