@@ -45,9 +45,11 @@ class TestFileTranscriberWidget:
                 -1,
             )
             assert index >= 0
-            # Leave ample room for the plugin's rows, whose height varies by platform,
-            # so the dialog has no reason to grow.
-            widget.resize(widget.width() + 80, widget.height() + 300)
+            # Leave room for the plugin's rows, so the dialog has no reason to
+            # grow, but stay within the small screen of the macOS CI runner
+            widget.resize(widget.width() + 80, widget.height() + 100)
+            # The window system may still adjust the size
+            qtbot.wait(100)
             user_size = widget.size()
             combo.setCurrentIndex(index)
             qtbot.wait(100)
