@@ -425,7 +425,10 @@ class TranscriptionResizerWidget(QWidget):
                     metadata=json.loads(segment.metadata or "[]"),
                 )
                 for sub in new_subs
-                if round(sub.start) != round(sub.end)
+                # The splitter can return empty pieces that last no time. Text
+                # that lasts no time stays, e.g. all of a gpt-4o transcript,
+                # as those models return no timestamps.
+                if sub.content.strip() or round(sub.start) != round(sub.end)
             )
 
         self.save_segments(resized_segments)

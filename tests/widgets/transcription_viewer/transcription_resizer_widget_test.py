@@ -281,3 +281,43 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
             "",
             "[]",
         )
+
+    def test_resize_keeps_text_of_segments_without_duration(
+        self, saved_segments, transcription, transcription_segment_dao
+    ):
+        # gpt-4o models return one segment without timestamps
+        for start, end, text in (
+            (14000, 14000, "Bye."),
+            (15000, 15000, self.long_text),
+            # Too short to give each piece its own millisecond
+            (16000, 16001, self.long_text),
+        ):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(start, end, text, "", transcription.id)
+            )
+
+        segments = saved_segments(lambda widget: widget.on_resize_button_clicked())
+
+        for start, text in (
+            (14000, "Bye."),
+            (15000, self.long_text),
+            (16000, self.long_text),
+        ):
+            pieces = [s for s in segments if start <= s.start_time < start + 1000]
+            assert " ".join(piece.text for piece in pieces) == text
+            assert all(len(piece.text) <= 42 for piece in pieces)
+
+    def test_resize_skips_empty_pieces(
+        self, saved_segments, transcription, transcription_segment_dao
+    ):
+        # The splitter puts an empty piece before a first word that is too long
+        long_word = "a" * 50
+        transcription_segment_dao.insert(
+            TranscriptionSegment(14000, 15000, long_word, "", transcription.id)
+        )
+
+        segments = saved_segments(lambda widget: widget.on_resize_button_clicked())
+
+        assert [
+            (s.start_time, s.end_time, s.text) for s in segments if s.start_time >= 14000
+        ] == [(14000, 15000, long_word)]
