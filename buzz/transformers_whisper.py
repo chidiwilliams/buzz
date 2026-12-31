@@ -75,7 +75,7 @@ class PipelineWithProgress(AutomaticSpeechRecognitionPipeline):  # pragma: no co
         if not self._language_ids:
             return None
         language_id = self._language_ids.most_common(1)[0][0]
-        for token, token_id in self.generation_config.lang_to_id.items():
+        for token, token_id in self.model.generation_config.lang_to_id.items():
             if token_id == language_id:
                 return token.strip("<|>")
         return None
