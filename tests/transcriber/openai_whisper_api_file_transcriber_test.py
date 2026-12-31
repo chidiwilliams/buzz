@@ -230,6 +230,32 @@ class TestOpenAIWhisperAPIWordLevelTimings:
             (500, 2580, " Hello world"),
         ]
 
+    @pytest.mark.parametrize("nested", [{}, {"words": []}])
+    def test_top_level_words_with_segment_timestamps(self, tmp_path, nested):
+        # Some compatible servers return both segments and a flat list of words.
+        response = TranscriptionVerbose.construct(
+            language="english",
+            duration=2.0,
+            text="Hello world",
+            segments=[{
+                **nested,
+                "id": 0, "seek": 0, "text": "Hello world", "start": 0.1, "end": 1.45,
+                "tokens": [2464, 820], "temperature": 0.0, "avg_logprob": -0.2,
+                "compression_ratio": 1.06, "no_speech_prob": 0.01,
+            }],
+            words=[
+                {"word": "Hello", "start": 0.11, "end": 0.42},
+                {"word": " world", "start": 0.65, "end": 1.375},
+            ],
+        )
+
+        segments = self.get_segments(tmp_path, response, offset_ms=5000)
+
+        assert segments == [
+            Segment(start=5110, end=5420, text="Hello"),
+            Segment(start=5650, end=6375, text=" world"),
+        ]
+
     def test_whisper_cpp_words_are_merged_into_whole_words(self, tmp_path):
         # whisper.cpp server puts word timings inside each segment, in tokens
         response = TranscriptionVerbose.construct(

@@ -356,6 +356,10 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             result_segments = []
             if self.word_level_timings:
 
+                # Speaches returns a single word list alongside segment timestamps.
+                if words and not any(self.get_value(s, "words") for s in segments):
+                    segments = [{"words": words}]
+
                 # Detect response from whisper.cpp API. OpenAI segments have
                 # the same tokens, avg_logprob and no_speech_prob, but only
                 # whisper.cpp puts the words inside each segment.
