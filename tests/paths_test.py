@@ -22,6 +22,25 @@ def test_safe_filename_component(name, expected):
     assert safe_filename_component(name) == expected
 
 
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        ("a" * 200, "a" * 200),
+        ("a" * 201, "a" * 200),
+        # 3 bytes each: the 67th character would be cut in half
+        ("\u8a71" * 100, "\u8a71" * 66),
+        ("a" * 199 + " title", "a" * 199),
+    ],
+)
+def test_safe_filename_component_shortens_long_names(name, expected):
+    assert safe_filename_component(name) == expected
+
+
+def test_safe_filename_component_keeps_undecodable_local_names():
+    # How Python represents a Linux file name that is not valid UTF-8
+    assert safe_filename_component("caf\udce9") == "caf\udce9"
+
+
 def test_resolve_document_portal_path_returns_regular_path_unchanged():
     assert resolve_document_portal_path("/home/user/a.mp3") == "/home/user/a.mp3"
     assert resolve_document_portal_path("") == ""

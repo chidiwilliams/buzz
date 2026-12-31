@@ -1,4 +1,5 @@
 import os
+from unittest.mock import patch
 
 import pytest
 from PyQt6.QtCore import Qt
@@ -9,6 +10,7 @@ from buzz.locale import _
 from buzz.model_loader import (
     TranscriptionModel,
     ModelType,
+    WhisperModelSize,
 )
 from buzz.widgets.preferences_dialog.models_preferences_widget import (
     ModelsPreferencesWidget,
@@ -121,3 +123,39 @@ class TestModelsPreferencesWidget:
             QPushButton, "ShowFileLocationButton"
         )
         assert show_file_location_button.isVisible()
+
+    def test_should_offer_download_only_for_missing_custom_model(self, qtbot):
+        widget = ModelsPreferencesWidget()
+        qtbot.add_widget(widget)
+        widget.model.model_type = ModelType.FASTER_WHISPER
+        widget.model.whisper_model_size = WhisperModelSize.CUSTOM
+
+        def local_path(model):
+            if model.hugging_face_model_id == "org/downloaded":
+                return "/models/org-downloaded"
+            return None
+
+        def buttons_shown():
+            return (
+                not widget.download_button.isHidden(),
+                not widget.delete_button.isHidden(),
+                not widget.show_file_location_button.isHidden(),
+            )
+
+        with patch.object(
+            TranscriptionModel, "get_local_model_path", autospec=True, side_effect=local_path
+        ):
+            widget.custom_model_id_input.setText("org/downloaded")
+            assert buttons_shown() == (False, True, True)
+
+            # The saved ID is loaded when the widget is refreshed
+            widget.reset()
+            assert buttons_shown() == (False, True, True)
+
+            widget.custom_model_id_input.setText("org/missing")
+            assert buttons_shown() == (True, False, False)
+            assert widget.download_button.isEnabled()
+
+            widget.custom_model_id_input.setText("")
+            assert buttons_shown() == (True, False, False)
+            assert not widget.download_button.isEnabled()

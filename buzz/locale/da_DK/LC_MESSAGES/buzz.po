@@ -251,9 +251,8 @@ msgstr "Brug kun CPU og deaktiver GPU-acceleration"
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Indstil dette, hvis større modeller ikke passer i din GPU-hukommelse og Buzz "
-"crasherAktivér dette hvis større modeller ikke passer i GPU-hukommelsen og "
-"Buzz crasher"
+"Aktivér dette hvis større modeller ikke passer i GPU-hukommelsen og Buzz "
+"crasher"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -269,10 +268,10 @@ msgstr "OpenAI API Nøgle test"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
-"Din API nøgle er gyldig. Buzz vil benytte nøglen til at anvende Whisper API "
+"Din API nøgle er gyldig. Buzz vil benytte nøglen til at anvende OpenAI API "
 "transkription og AI oversættelser."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
@@ -680,6 +679,14 @@ msgstr "Model"
 msgid "Huggingface ID of a model"
 msgstr "Huggingface ID til en model"
 
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Show downloaded models"
+msgstr "Vis downloadede modeller"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "No downloaded models for this engine"
+msgstr "Ingen downloadede modeller til denne motor"
+
 #: buzz/widgets/transcriber/advanced_settings_button.py
 msgid "Advanced..."
 msgstr "Advanceret..."
@@ -810,9 +817,7 @@ msgstr ""
 #: buzz/widgets/transcription_tasks_table_widget.py
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
-"Kunne ikke genstarte transskription: transskriptionsarbejder ikke "
-"fundet.Kunne ikke genstarte transkription: transkriptionsprocessen blev ikke "
-"fundet."
+"Kunne ikke genstarte transkription: transkriptionsprocessen blev ikke fundet."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1283,6 +1288,17 @@ msgid "No segments for this speaker."
 msgstr "Ingen segmenter for denne taler."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Oversættelsen er ufuldstændig"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmenter, der ikke kunne oversættes: {} af {}. Deres eksisterende oversættelser blev ikke ændret."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "API-nøgle påkrævet"
 
@@ -1325,9 +1341,8 @@ msgstr "Ønskede undertekst længde"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
-"Kun tilgængeligt hvis ordniveau-tider var deaktiveret under "
-"transskriptionenKun tilgængeligt hvis ordniveau-tidsstempler var deaktiveret "
-"under transkription"
+"Kun tilgængeligt hvis ordniveau-tidsstempler var deaktiveret under "
+"transkription"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1355,9 +1370,8 @@ msgstr "Sammenflet"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
-"Kun tilgængeligt hvis ordniveau-tider var aktiveret under "
-"transskriptionenKun tilgængeligt hvis ordniveau-tidsstempler var aktiveret "
-"under transkription"
+"Kun tilgængeligt hvis ordniveau-tidsstempler var aktiveret under "
+"transkription"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
@@ -1537,6 +1551,14 @@ msgstr "Vælg inputmappe"
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Kan ikke gemme OpenAI API-nøgle i nøgleringen"
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "ikke valgt"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Mappeovervågning er aktiveret, men disse mapper mangler:"
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

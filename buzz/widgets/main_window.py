@@ -9,6 +9,7 @@ from PyQt6.QtCore import (
     QThread,
     QThreadPool,
     QModelIndex,
+    QTimer,
     pyqtSignal,
     pyqtSlot,
 )
@@ -56,6 +57,9 @@ from buzz.widgets.transcription_task_folder_watcher import (
 )
 from buzz.widgets.transcription_tasks_table_widget import (
     TranscriptionTasksTableWidget,
+)
+from buzz.widgets.transcription_viewer.transcription_resizer_widget import (
+    TranscriptionResizerWidget,
 )
 from buzz.widgets.transcription_viewer.transcription_viewer_widget import (
     TranscriptionViewerWidget,
@@ -201,6 +205,8 @@ class MainWindow(QMainWindow):
         self.folder_watcher.task_discarded.connect(
             self.on_folder_watch_task_discarded
         )
+        # Checked before find_tasks(), which may create the output folder
+        self._warn_about_missing_watch_folders(delay_ms=500)
         self.folder_watcher.find_tasks()
 
         self.transcription_viewer_widget = None
@@ -225,6 +231,7 @@ class MainWindow(QMainWindow):
                 True,
             )
         )
+        self._warn_about_missing_watch_folders()
         self.folder_watcher.set_preferences(preferences.folder_watch)
         self.folder_watcher.find_tasks()
 
@@ -620,8 +627,12 @@ class MainWindow(QMainWindow):
         # Folder watch moves the source file into the output directory, so the
         # stored path has to follow it for the audio to stay playable.
         if task.source == FileTranscriptionTask.Source.FOLDER_WATCH and task.file_path:
-            logging.debug(f"Updating transcription file path: {task.file_path}")
-            self.transcription_service.update_transcription_file_and_name(task.uid, task.file_path)
+            file_path = task.file_path
+            # If the source was deleted, file_path is still the temporary speech file
+            if task.transcription_options.extract_speech and task.original_file_path:
+                file_path = task.original_file_path
+            logging.debug(f"Updating transcription file path: {file_path}")
+            self.transcription_service.update_transcription_file_and_name(task.uid, file_path)
 
         # When plugins are enabled, run the after_transcription / save / on_complete
         # pipeline on a background thread so slow plugin work (e.g. network calls)
@@ -736,6 +747,8 @@ class MainWindow(QMainWindow):
             sip.delete(viewer)
         self.transcription_viewer_widget = None
 
+        TranscriptionResizerWidget.stop_running_merges()
+
         try:
             from buzz.widgets.application import Application
             app = Application.instance()
@@ -807,7 +820,6 @@ class MainWindow(QMainWindow):
             return
         self.settings.set_value(Settings.Key.CUDA_PROMPT_SHOWN, True)
 
-        from PyQt6.QtCore import QTimer
         from buzz.widgets.cuda_installer_widget import CudaInstallerDialog
 
         def _show():
@@ -823,6 +835,52 @@ class MainWindow(QMainWindow):
         timer.setSingleShot(True)
         timer.timeout.connect(_show)
         timer.start(500)
+
+    def _warn_about_missing_watch_folders(self, delay_ms: int = 0):
+        """Show an error if folder watch is enabled but a folder it needs is not
+        chosen or doesn't exist."""
+        folder_watch = self.preferences.folder_watch
+        if not folder_watch.enabled:
+            return
+
+        missing_folders = [
+            f"{label}: {folder or _('not selected')}"
+            for label, folder in (
+                (_("Input folder"), folder_watch.input_directory),
+                (_("Output folder"), folder_watch.output_directory),
+            )
+            if not folder or not os.path.isdir(folder)
+        ]
+        if not missing_folders:
+            return
+
+        message = "\n".join(
+            [
+                _("Folder watch is enabled, but these folders are missing:"),
+                "",
+                *missing_folders,
+            ]
+        )
+        logging.warning(message)
+
+        def _show():
+            message_box = QMessageBox(self)
+            message_box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            message_box.setIcon(QMessageBox.Icon.Critical)
+            message_box.setWindowTitle(_("Error"))
+            # Folder names must not be interpreted as HTML
+            message_box.setTextFormat(Qt.TextFormat.PlainText)
+            message_box.setText(message)
+            message_box.addButton(_("Ok"), QMessageBox.ButtonRole.AcceptRole)
+            # Doesn't block, so watching and queued transcriptions go on
+            message_box.open()
+
+        # Owned by the window, so it can't fire after the window was deleted
+        timer = QTimer(self)
+        timer.setSingleShot(True)
+        timer.timeout.connect(_show)
+        timer.timeout.connect(timer.deleteLater)
+        timer.start(delay_ms)
 
     def on_update_action_triggered(self):
         """Called when user clicks the update action in toolbar."""

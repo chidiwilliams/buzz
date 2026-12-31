@@ -73,9 +73,4 @@ To transcribe system audio you need to configure virtual audio device and connec
 
 ### Record audio playing from computer (Linux)
 
-As described on [Ubuntu Wiki](https://wiki.ubuntu.com/record_system_sound) on any Linux with pulse audio you can redirect application audio to a virtual speaker. After that you can select it as source in Buzz.
-
-Overall steps:
-1. Launch application that will produce the sound you want to transcribe and start the playback. For example start a video in a media player. 
-2. Launch Buzz and open Live recording screen, so you see the settings.
-3. Configure sound routing from the application you want to transcribe sound from to Buzz in `Recording tab` of the PulseAudio Volume Control (`pavucontrol`). 
+System audio recording is built in when you select "monitor" device in the list of input devices. See notes on how [Audacity does it](https://manual.audacityteam.org/man/tutorial_recording_computer_playback_on_linux.html).

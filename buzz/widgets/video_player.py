@@ -54,6 +54,10 @@ class VideoPlayer(QWidget, DecodedAudioMixin):
             self._use_sd = True
             sd_player.set_playback_rate(self.media_player.playbackRate())
             sd_player.seek(self.media_player.position())
+            # Neither ffprobe nor Qt knows the duration of e.g. a streamed MKV
+            # or WebM, but the decoded audio has a measured one
+            if self.duration_ms <= 0:
+                self.on_duration_changed(sd_player.duration_ms)
             # The video may have been started meanwhile, e.g. from a keyboard
             # shortcut, so join in with its audio
             if self.is_playing():
@@ -133,7 +137,7 @@ class VideoPlayer(QWidget, DecodedAudioMixin):
     def _finalize_scrubber(self):
         if self.scrubber_initial_max > 0:
             self.scrubber.setRange(0, self.scrubber_initial_max)
-            self.update_time_label()
+        self.update_time_label()
 
     # ------------------------------------------------------------------
     # Frame rendering
@@ -223,7 +227,10 @@ class VideoPlayer(QWidget, DecodedAudioMixin):
 
     def on_slider_released(self):
         self.is_slider_dragging = False
-        self.set_position(self.scrubber.value())
+        # Without a duration the scrubber is stuck at 0, and clicking it would
+        # restart the video
+        if self.scrubber.maximum() > 0:
+            self.set_position(self.scrubber.value())
 
     def set_position(self, position_ms: int):
         self.media_player.setPosition(position_ms)
@@ -250,6 +257,9 @@ class VideoPlayer(QWidget, DecodedAudioMixin):
                 self.is_looping = False
 
     def on_duration_changed(self, duration_ms: int):
+        # Qt reports 0 when unknown, which must not discard a known duration
+        if duration_ms <= 0:
+            return
         self.scrubber.setRange(0, duration_ms)
         self.duration_ms = duration_ms
         self.update_time_label()

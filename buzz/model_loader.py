@@ -45,6 +45,7 @@ import requests
 import huggingface_hub
 import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional, List, Tuple
 
 from PyQt6.QtCore import QObject, pyqtSignal, QRunnable
@@ -77,7 +78,6 @@ except Exception as e:
 if sys.platform == "win32":
     try:
         from huggingface_hub import file_download
-        from pathlib import Path
 
         _original_create_symlink = file_download._create_symlink
 
@@ -179,7 +179,7 @@ class ModelType(enum.Enum):
     HUGGING_FACE = "Hugging Face"
     FASTER_WHISPER = "Faster Whisper"
     WHISPER = "OpenAI Whisper"
-    OPEN_AI_WHISPER_API = "OpenAI Whisper API"
+    OPEN_AI_WHISPER_API = "OpenAI API"
     # A transcription engine provided by a plugin. Which one is stored in
     # TranscriptionModel.plugin_engine_id. Not listed with the built-in types:
     # the dialogs list each plugin engine by its own name instead.
@@ -190,6 +190,7 @@ class ModelType(enum.Enum):
         # Migrate old stored values to new display names
         legacy_map = {
             "Whisper": cls.WHISPER,
+            "OpenAI Whisper API": cls.OPEN_AI_WHISPER_API,
         }
         return legacy_map.get(value)
 
@@ -451,6 +452,33 @@ def _snapshot_is_complete(snapshot_path: str) -> bool:
     return os.path.exists(os.path.join(snapshot_path, DOWNLOAD_COMPLETE_MARKER))
 
 
+def get_downloaded_model_ids(*, native_asr: bool) -> list[str]:
+    """List complete Hub models for the selected engine without contacting the Hub."""
+    weights = (
+        ("model.safetensors", "model.safetensors.index.json", "pytorch_model.bin")
+        if native_asr else ("model.bin",)
+    )
+    model_ids = []
+    for repo in Path(model_root_dir).glob("models--*"):
+        model_id = repo.name.removeprefix("models--").replace("--", "/")
+        try:
+            # Resolve the current revision only. Older snapshots may still exist
+            # after a model update or an interrupted download.
+            config = huggingface_hub.try_to_load_from_cache(
+                model_id, "config.json", cache_dir=model_root_dir
+            )
+            if not isinstance(config, str):
+                continue
+            snapshot = Path(config).parent
+            if _snapshot_is_complete(str(snapshot)) and any(
+                (snapshot / name).is_file() for name in weights
+            ):
+                model_ids.append(model_id)
+        except (OSError, ValueError):
+            logging.debug("Cannot read cached model %s", model_id, exc_info=True)
+    return sorted(model_ids, key=str.casefold)
+
+
 @dataclass()
 class TranscriptionModel:
     # Class-level defaults for objects pickled into the settings by versions
@@ -504,7 +532,7 @@ class TranscriptionModel:
             case ModelType.FASTER_WHISPER:
                 return f"Faster Whisper ({self.whisper_model_size})"
             case ModelType.OPEN_AI_WHISPER_API:
-                return "OpenAI Whisper API"
+                return "OpenAI API"
             case ModelType.PLUGIN:
                 registered = self.plugin_engine()
                 name = registered.name if registered else (self.plugin_engine_id or "")
@@ -517,6 +545,12 @@ class TranscriptionModel:
                 raise Exception("Unknown model type")
 
     def is_deletable(self):
+        if (self.model_type == ModelType.WHISPER_CPP
+                and self.whisper_model_size == WhisperModelSize.CUSTOM
+                and getattr(self, "custom_model_id", None)):
+            # The registry entry can be removed even if the model file is gone.
+            return True
+
         return (
             self.model_type == ModelType.WHISPER
             or self.model_type == ModelType.WHISPER_CPP

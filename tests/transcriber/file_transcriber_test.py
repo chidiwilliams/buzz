@@ -156,6 +156,7 @@ def test_url_download_uses_reported_path_instead_of_title(
             downloaded_file = tmp_path / "actual-yt-dlp-output.m4a"
             downloaded_file.write_bytes(b"downloaded audio")
             return {
+                "id": "dQw4w9WgXcQ",
                 "title": title,
                 "requested_downloads": [{"filepath": str(downloaded_file)}],
             }
@@ -184,6 +185,7 @@ def test_url_download_uses_reported_path_instead_of_title(
     assert Path(transcriber.transcription_task.file_path).is_file()
     assert Path(transcriber.transcription_task.file_path).name == "audio.wav"
     assert transcriber.transcription_task.display_name == title
+    assert transcriber.transcription_task.media_id == "dQw4w9WgXcQ"
     assert title not in " ".join(calls["ffmpeg"])
 
 
@@ -239,6 +241,25 @@ def test_downloaded_file_path_rejects_missing_reported_file(tmp_path):
         FileNotFoundError, match=r"yt-dlp output does not exist: .*missing\.webm"
     ):
         _downloaded_file_path({"filepath": str(missing)})
+
+
+def test_url_download_takes_only_the_linked_video_of_a_playlist(monkeypatch, tmp_path):
+    transcriber = make_transcriber()
+    options = {}
+    downloaded_file = tmp_path / "source.webm"
+    downloaded_file.write_bytes(b"downloaded audio")
+    monkeypatch.setattr(FakeYoutubeDL, "downloaded_file", downloaded_file)
+    monkeypatch.setattr(
+        FakeYoutubeDL, "on_extract", lambda ydl: options.update(ydl.options)
+    )
+    monkeypatch.setattr("yt_dlp.YoutubeDL", FakeYoutubeDL)
+    monkeypatch.setattr(
+        "buzz.transcriber.file_transcriber.subprocess.Popen", fake_popen()
+    )
+
+    transcriber._download_from_url()
+
+    assert options["noplaylist"] is True
 
 
 def test_url_download_rejects_ffmpeg_failure_with_empty_stderr(
@@ -457,6 +478,43 @@ def test_folder_watch_keeps_file_when_output_is_input_directory(tmp_path):
         player.close()
 
 
+def test_folder_watch_creates_output_directory_before_move(tmp_path):
+    """The drive of the output directory may be connected after the file was found."""
+    input_directory = tmp_path / "input"
+    output_directory = tmp_path / "output" / "subfolder"
+    input_directory.mkdir()
+
+    transcriber = make_folder_watch_transcriber(input_directory, output_directory)
+    source_path = transcriber.transcription_task.file_path
+
+    transcriber.run()
+
+    assert not os.path.exists(source_path)
+    assert (output_directory / "audio.mp3").is_file()
+
+
+def test_folder_watch_keeps_source_file_when_output_directory_cannot_be_created(
+    tmp_path,
+):
+    """Without an output directory there is no exported transcript, so the
+    source file must not be deleted."""
+    input_directory = tmp_path / "input"
+    input_directory.mkdir()
+    drive = tmp_path / "drive"
+    drive.touch()
+
+    transcriber = make_folder_watch_transcriber(
+        input_directory, drive / "output", delete_source_file=True
+    )
+    completed = Mock()
+    transcriber.completed.connect(completed)
+
+    transcriber.run()
+
+    completed.assert_called_once_with([])
+    assert os.path.isfile(transcriber.transcription_task.file_path)
+
+
 @pytest.mark.parametrize(
     "taken_names,expected_name",
     [
@@ -552,3 +610,94 @@ def test_folder_watch_delete_removes_source_file(tmp_path):
         assert not player.ready
     finally:
         player.close()
+
+
+def make_exporting_transcriber(monkeypatch, output_directory: Path):
+    monkeypatch.setattr(
+        "buzz.transcriber.transcriber.Settings.get_default_export_file_template",
+        lambda _settings: "{{ input_file_name }}",
+    )
+    transcriber = ConcreteFileTranscriber(
+        FileTranscriptionTask(
+            transcription_options=TranscriptionOptions(),
+            file_transcription_options=FileTranscriptionOptions(
+                output_formats=[OutputFormat.SRT, OutputFormat.TXT]
+            ),
+            model_path="",
+            file_path=test_audio_path,
+            output_directory=str(output_directory),
+        )
+    )
+    monkeypatch.setattr(
+        transcriber, "transcribe", lambda: [Segment(0, 1000, "transcript")]
+    )
+    return transcriber
+
+
+def test_failed_export_keeps_transcription_and_other_formats(
+    tmp_path, monkeypatch, caplog
+):
+    """run() is a slot, so PyQt aborts the app on an exception that leaves it,
+    and the finished transcription is lost."""
+    transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+    completed = Mock()
+    transcriber.completed.connect(completed)
+    # A folder with the name of the SRT file, so that file can't be written
+    (tmp_path / "whisper-french.srt").mkdir()
+
+    transcriber.run()
+
+    completed.assert_called_once_with([Segment(0, 1000, "transcript")])
+    transcript = (tmp_path / "whisper-french.txt").read_text(encoding="utf-8")
+    assert transcript.strip() == "transcript"
+    assert "Failed to export transcription" in caplog.text
+
+
+def test_export_creates_missing_output_directory(tmp_path, monkeypatch):
+    """As in ``buzz add --srt --output-directory ./subtitles``, before the
+    folder exists."""
+    output_directory = tmp_path / "subtitles"
+
+    make_exporting_transcriber(monkeypatch, output_directory).run()
+
+    assert sorted(os.listdir(output_directory)) == [
+        "whisper-french.srt",
+        "whisper-french.txt",
+    ]
+
+
+def test_export_keeps_speech_at_the_end_of_a_file_name(tmp_path, monkeypatch):
+    """Two different files, so neither transcript may replace the other."""
+    for file_name in ["wedding.mp4", "wedding_speech.mp4"]:
+        transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+        transcriber.transcription_task.file_path = str(tmp_path / file_name)
+        monkeypatch.setattr(
+            transcriber,
+            "transcribe",
+            lambda text=file_name: [Segment(0, 1000, text)],
+        )
+        transcriber.run()
+
+    assert sorted(os.listdir(tmp_path)) == [
+        "wedding.srt",
+        "wedding.txt",
+        "wedding_speech.srt",
+        "wedding_speech.txt",
+    ]
+    for stem in ["wedding", "wedding_speech"]:
+        transcript = (tmp_path / f"{stem}.txt").read_text(encoding="utf-8")
+        assert transcript.strip() == f"{stem}.mp4"
+
+
+@pytest.mark.parametrize("stem", ["wedding", "wedding_speech"])
+def test_export_after_speech_extraction_is_named_after_the_original_file(
+    tmp_path, monkeypatch, stem
+):
+    transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+    # As FileTranscriberQueueWorker leaves the task after extracting speech
+    transcriber.transcription_task.original_file_path = str(tmp_path / f"{stem}.mp4")
+    transcriber.transcription_task.file_path = str(tmp_path / f"{stem}_speech.mp3")
+
+    transcriber.run()
+
+    assert sorted(os.listdir(tmp_path)) == [f"{stem}.srt", f"{stem}.txt"]

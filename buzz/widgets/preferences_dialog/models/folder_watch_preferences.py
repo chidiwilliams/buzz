@@ -20,6 +20,11 @@ class FolderWatchPreferences:
     speaker_count: Optional[int] = None
     merge_speaker_sentences: bool = True
 
+    @property
+    def is_active(self) -> bool:
+        """Files are watched only once both folders are chosen."""
+        return bool(self.enabled and self.input_directory and self.output_directory)
+
     def save(self, settings: QSettings):
         settings.setValue("enabled", self.enabled)
         settings.setValue("input_folder", self.input_directory)

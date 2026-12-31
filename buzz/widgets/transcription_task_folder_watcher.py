@@ -9,6 +9,7 @@ from buzz.store.keyring_store import Key, get_password
 from buzz.transcriber.transcriber import (
     FileTranscriptionTask,
     SUPPORTED_EXTENSIONS,
+    get_extracted_speech_ending,
 )
 from buzz.model_loader import ModelDownloader
 from buzz.widgets.preferences_dialog.models.folder_watch_preferences import (
@@ -60,7 +61,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
         self.preferences = preferences
         if len(self.directories()) > 0:
             self.removePaths(self.directories())
-        if preferences.enabled and preferences.input_directory:
+        if preferences.is_active:
             # Add the input directory and all subdirectories to the watcher
             for dirpath, dirnames, _ in os.walk(preferences.input_directory):
                 # Skip hidden directories
@@ -75,9 +76,10 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
         input_directory = self.preferences.input_directory
         tasks = {task.file_path: task for task in self.tasks.values()}
 
-        if not self.preferences.enabled or not self.preferences.input_directory:
+        if not self.preferences.is_active:
             return
 
+        speech_ending = get_extracted_speech_ending()
         for dirpath, dirnames, filenames in os.walk(input_directory):
             for filename in filenames:
                 file_path = os.path.join(dirpath, filename)
@@ -92,7 +94,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
                     filename.startswith(".")  # hidden files
                     or file_ext not in SUPPORTED_EXTENSIONS  # non-media files
                     or is_temp_conversion_file  # temp conversion files like .ogg.wav
-                    or "_speech.mp3" in filename  # extracted speech output files
+                    or filename.endswith(speech_ending)  # extracted speech output files
                     or file_path in tasks  # file already in tasks
                 ):
                     continue
@@ -137,7 +139,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
             self.settle_timer.start()
 
     def check_pending_files(self):
-        if not self.preferences.enabled or not self.preferences.input_directory:
+        if not self.preferences.is_active:
             self.discard_pending_files()
             return
 
@@ -204,8 +206,13 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
                 self.preferences.output_directory, relative_path
             )
 
-        # Create output directory if it doesn't exist
-        os.makedirs(output_directory, exist_ok=True)
+        # Create output directory if it doesn't exist. This is tried again after the
+        # transcription, so a drive that is not connected right now is no reason to
+        # fail: an exception here would close the app.
+        try:
+            os.makedirs(output_directory, exist_ok=True)
+        except OSError as exc:
+            logging.warning("Failed to create output directory: %s", exc)
 
         return FileTranscriptionTask(
             file_path=file_path,

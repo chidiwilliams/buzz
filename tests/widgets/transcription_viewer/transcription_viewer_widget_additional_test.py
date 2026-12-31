@@ -7,6 +7,7 @@ import pytest
 from pytestqt.qtbot import QtBot
 from PyQt6.QtCore import QObject, Qt, QThread, pyqtSignal
 from PyQt6.QtMultimedia import QMediaPlayer
+from PyQt6.QtWidgets import QApplication
 from unittest.mock import MagicMock, patch
 
 from buzz.locale import _
@@ -16,6 +17,7 @@ from buzz.model_loader import ModelType, WhisperModelSize
 from buzz.sounddevice_player import AudioFilePlayer
 from buzz.transcriber.transcriber import Task
 from buzz.widgets.audio_player import AudioPlayer
+from buzz.widgets.transcription_viewer.transcription_segments_editor_widget import Column
 from buzz.widgets.transcription_viewer.transcription_viewer_widget import (
     TranscriptionViewerWidget,
 )
@@ -584,6 +586,48 @@ class TestTranscriptionViewerWidgetAdditional:
 
         widget.close()
 
+    def test_table_search_visits_each_matching_row_once_in_order(
+        self, qtbot, transcription, transcription_service, transcription_segment_dao, shortcuts
+    ):
+        rows = transcription_segment_dao.get_segments(transcription.id_as_uuid)
+        transcription_segment_dao.update_segment_translation(rows[0].id, "Second")
+        transcription_segment_dao.update_segment_translation(rows[1].id, "SECOND")
+        transcription_segment_dao.update_segment_speaker(rows[2].id, "Second")
+
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.search_text = "second"
+        widget.perform_search()
+
+        # Translation only, both text and translation, then speaker only.
+        assert [row for _, row, _ in widget.search_results] == [0, 1, 2]
+        assert widget.table_widget.currentIndex().row() == 0
+        widget.search_next()
+        assert widget.table_widget.currentIndex().row() == 1
+        widget.search_previous()
+        widget.search_previous()
+        assert widget.table_widget.currentIndex().row() == 2
+        widget.close()
+
+    def test_table_search_limit_includes_early_translation_matches(
+        self, qtbot, transcription, transcription_service, transcription_segment_dao, shortcuts
+    ):
+        first = transcription_segment_dao.get_segments(transcription.id_as_uuid)[0]
+        transcription_segment_dao.update_segment_translation(first.id, "Paris")
+        for i in range(100):
+            start = 1500 + i * 500
+            transcription_segment_dao.insert(
+                TranscriptionSegment(start, start + 500, "Paris", "", str(transcription.id))
+            )
+
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.search_text = "Paris"
+        widget.perform_search()
+
+        assert [row for _, row, _ in widget.search_results] == [0, *range(3, 102)]
+        widget.close()
+
     @pytest.mark.parametrize("field", ["text", "speaker", "translation"])
     def test_search_hangul_in_table(
         self, qtbot, transcription, transcription_service, shortcuts, field,
@@ -926,6 +970,27 @@ class TestTranscriptionViewerWidgetAdditional:
         # Should not crash
         assert hasattr(widget, 'on_timestamp_being_edited')
 
+        widget.close()
+
+    @pytest.mark.parametrize(
+        "column, value, expected",
+        [(Column.START, 500, (500, 2000)), (Column.END, 1500, (0, 1500))],
+    )
+    def test_timestamp_edit_updates_video_loop(
+        self, qtbot, transcription_with_short_segment, transcription_service,
+        shortcuts, tmp_path, column, value, expected,
+    ):
+        transcription = transcription_with_short_segment
+        transcription.file = str(tmp_path / "video.mp4")
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.segment_looping_enabled = True
+        widget.on_segment_selected(widget.table_widget.model().record(0))
+        assert widget.video_player.range_ms == (0, 2000)
+
+        widget.table_widget.timestamp_being_edited.emit(0, column.value, value)
+
+        assert widget.video_player.range_ms == expected
         widget.close()
 
     def test_on_scroll_to_current_button_clicked_with_segments(self, qtbot: QtBot, transcription, transcription_service, shortcuts):
@@ -1295,6 +1360,54 @@ class TestTranscriptionViewerWidgetAdditional:
         assert widget.search_debounce_timer.isActive()
         # show() was requested on the frame (not hidden explicitly)
         assert not widget.search_frame.isHidden()
+
+        widget.close()
+
+    def test_search_shortened_to_one_character(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts
+    ):
+        widget = TranscriptionViewerWidget(
+            transcription, transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.view_mode = ViewMode.TEXT
+        widget.text_display_box.setPlainText("산맥과 산")
+
+        widget.search_input.setText("산맥")
+        qtbot.waitUntil(lambda: not widget.search_debounce_timer.isActive())
+        assert widget.text_display_box.textCursor().selectedText() == "산맥"
+
+        widget.search_input.backspace()
+        qtbot.waitUntil(lambda: not widget.search_debounce_timer.isActive())
+        assert len(widget.search_results) == 2
+        assert widget.text_display_box.textCursor().selectedText() == "산"
+        widget.close()
+
+    def test_search_in_timestamps_keeps_focus_in_search_box(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts
+    ):
+        """Highlighting a match must not take the keyboard while the user types."""
+        widget = TranscriptionViewerWidget(
+            transcription, transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.show()
+        widget.activateWindow()
+        widget.show_search_bar()
+        widget.search_input.setFocus()
+        qtbot.waitUntil(widget.search_input.hasFocus)
+
+        qtbot.keyClicks(widget.search_input, "se")
+        qtbot.waitUntil(lambda: len(widget.search_results) == 3)
+        assert widget.table_widget.currentIndex().row() == 0
+        assert widget.search_input.hasFocus()
+
+        # Type into whatever has the focus, as a real keyboard does
+        qtbot.keyClicks(QApplication.focusWidget(), "cond")
+        qtbot.waitUntil(lambda: len(widget.search_results) == 1)
+        assert widget.search_input.text() == "second"
+        assert widget.table_widget.currentIndex().row() == 1
+        assert widget.search_input.hasFocus()
 
         widget.close()
 

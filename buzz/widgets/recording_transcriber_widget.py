@@ -59,6 +59,20 @@ from buzz.widgets.icon import NewWindowIcon, FullscreenIcon, ColorBackgroundIcon
 REAL_CHARS_REGEX = re.compile(r'\w')
 NO_SPACE_BETWEEN_SENTENCES = re.compile(r'([.!?。！？])([A-Z])')
 
+# Shorter overlaps between chunks may be a coincidence, e.g. "pause" and "every" share an "e".
+# Matches the shortest overlap find_common_part will report.
+MIN_RELIABLE_OVERLAP = 5
+
+# Scripts written without spaces between words: Thai, Lao, Myanmar, Khmer, and Chinese and
+# Japanese with their punctuation and full width forms. Korean is not here as it uses spaces.
+UNSPACED_SCRIPT_REGEX = re.compile(
+    r'[\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\u3000-\u30FF\u31F0-\u31FF'
+    r'\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\uFF00-\uFF9F\U00020000-\U0003FFFF]'
+)
+
+# Punctuation that attaches to the word before it
+CLOSING_PUNCTUATION = ".,!?:;%)]}…"
+
 
 class RecordingTranscriberWidget(QWidget):
     current_status: "RecordingStatus"
@@ -579,6 +593,9 @@ class RecordingTranscriberWidget(QWidget):
         if not self.transcription_options.model.is_available():
             button_enabled = False
 
+        if self._has_worker_threads():
+            button_enabled = False
+
         self.record_button.setEnabled(button_enabled)
 
     def on_device_changed(self, device_id: int):
@@ -701,9 +718,6 @@ class RecordingTranscriberWidget(QWidget):
         self.transcription_thread.finished.connect(
             self._on_transcription_thread_finished
         )
-        self.transcription_thread.finished.connect(
-            lambda: setattr(self, 'transcription_thread', None)
-        )
 
         self.transcriber.transcription.connect(self.on_next_transcription)
         self.transcriber.amplitude_changed.connect(
@@ -741,10 +755,7 @@ class RecordingTranscriberWidget(QWidget):
 
             self.translation_thread.started.connect(self.translator.start)
             self.translation_thread.finished.connect(
-                self.translation_thread.deleteLater
-            )
-            self.translation_thread.finished.connect(
-                lambda: setattr(self, "translation_thread", None)
+                self._on_translation_thread_finished
             )
 
             self.translator.finished.connect(self.translation_thread.quit)
@@ -777,7 +788,8 @@ class RecordingTranscriberWidget(QWidget):
 
     def set_recording_status_stopped(self):
         self.record_button.set_stopped()
-        self.record_button.setEnabled(True)
+        # Enabled once the worker threads finish, see _on_worker_thread_finished
+        self.record_button.setEnabled(not self._has_worker_threads())
         self.current_status = self.RecordingStatus.STOPPED
         self.transcription_options_group_box.setEnabled(True)
         self.audio_devices_combo_box.setEnabled(True)
@@ -924,16 +936,47 @@ class RecordingTranscriberWidget(QWidget):
 
         common_part = text1[end_index - max_len:end_index]
 
-        return common_part if len(common_part) >= 5 else ""
+        return common_part if len(common_part) >= MIN_RELIABLE_OVERLAP else ""
+
+    @staticmethod
+    def is_word_boundary(before: str, after: str) -> bool:
+        """Whether a word can end with the text before and a new one start with the text after."""
+        if not before or not after:
+            return True
+        if UNSPACED_SCRIPT_REGEX.match(before[-1]) or UNSPACED_SCRIPT_REGEX.match(after[0]):
+            return True
+        return not (before[-1].isalnum() and after[0].isalnum())
+
+    @staticmethod
+    def needs_space_between(text1: str, text2: str) -> bool:
+        if not text1 or not text2:
+            return False
+        if text1[-1].isspace() or text2[0].isspace() or text2[0] in CLOSING_PUNCTUATION:
+            return False
+        return not (UNSPACED_SCRIPT_REGEX.match(text1[-1]) or UNSPACED_SCRIPT_REGEX.match(text2[0]))
 
     @staticmethod
     def merge_text_no_overlap(text1: str, text2: str) -> str:
-        overlap_start = 0
-        for i in range(1, min(len(text1), len(text2)) + 1):
-            if text1[-i:] == text2[:i]:
-                overlap_start = i
+        """Join two texts, without repeating the part where they overlap.
 
-        return text1 + text2[overlap_start:]
+        Texts that do not overlap are separated with a space, if their script uses spaces.
+        """
+        is_word_boundary = RecordingTranscriberWidget.is_word_boundary
+
+        overlap = 0
+        for i in range(1, min(len(text1), len(text2)) + 1):
+            if text1[-i:] != text2[:i]:
+                continue
+            # A short overlap counts only if it is made of whole words
+            if i >= MIN_RELIABLE_OVERLAP or (
+                is_word_boundary(text1[:-i], text2[:i]) and is_word_boundary(text2[:i], text2[i:])
+            ):
+                overlap = i
+
+        if overlap == 0 and RecordingTranscriberWidget.needs_space_between(text1, text2):
+            return f"{text1} {text2}"
+
+        return text1 + text2[overlap:]
 
     def process_transcription_merge(self, text: str, texts, text_box, export_file):
         texts.append(text)
@@ -1140,6 +1183,9 @@ class RecordingTranscriberWidget(QWidget):
         self.transcription_stopped.emit()
 
     def on_transcriber_error(self, error: str):
+        if self.translator is not None:
+            self.translator.stop()
+
         self.reset_record_button()
         self.set_recording_status_stopped()
         self.reset_recording_amplitude_listener()
@@ -1225,16 +1271,25 @@ class RecordingTranscriberWidget(QWidget):
         self._do_close()
         super().closeEvent(event)
 
-    def _cleanup_transcription_thread(self):
-        """Wait for the OS thread to exit, schedule deletion, and clear the reference.
+    def _has_worker_threads(self) -> bool:
+        """Whether threads of the last recording are still around.
+
+        A chunk being transcribed or translated can't be interrupted, so they may
+        outlive the recording by a while. Starting a new recording would replace
+        the references to them, and Qt aborts the app if a running QThread is
+        destroyed.
+        """
+        return self.transcription_thread is not None or self.translation_thread is not None
+
+    @staticmethod
+    def _dispose_thread(thread: Optional[QThread]):
+        """Wait for the OS thread to exit and schedule deletion.
 
         QThread::finished is emitted before the OS thread fully exits, so we
         must call thread.wait() before dropping the last reference or calling
         deleteLater() — otherwise Qt destroys the C++ object while the thread
         is still in its final cleanup steps.
         """
-        thread = self.transcription_thread
-        self.transcription_thread = None
         if thread is not None:
             try:
                 thread.wait()
@@ -1242,14 +1297,30 @@ class RecordingTranscriberWidget(QWidget):
             except RuntimeError:
                 pass
 
+    def _cleanup_transcription_thread(self):
+        thread = self.transcription_thread
+        self.transcription_thread = None
+        self._dispose_thread(thread)
+
     def _on_transcription_thread_finished(self):
         self._cleanup_transcription_thread()
+        self._on_worker_thread_finished()
+
+    def _on_translation_thread_finished(self):
+        thread = self.translation_thread
+        self.translation_thread = None
+        self._dispose_thread(thread)
+        self._on_worker_thread_finished()
+
+    def _on_worker_thread_finished(self):
+        if self.current_status == self.RecordingStatus.STOPPED:
+            self.reset_transcriber_controls()
 
     def _on_close_thread_finished(self):
         # A bound method rather than a lambda, so the connection goes away with
         # the window if it is deleted before the thread finishes
         thread = self.sender()
-        # finished is emitted before the OS thread exits, see _cleanup_transcription_thread
+        # finished is emitted before the OS thread exits, see _dispose_thread
         try:
             thread.wait()
         except RuntimeError:

@@ -139,9 +139,17 @@ def add_custom_model(
         path=path,
         source_url=source_url,
     )
-    # Replace an existing entry with the same id instead of duplicating it.
-    models = [m for m in models if m.id != model.id]
-    models.append(model)
+    for index, existing in enumerate(models):
+        # Replace an existing entry with the same id instead of duplicating it.
+        if existing.id == model.id:
+            models[index] = model
+            break
+    else:
+        if model.id == LEGACY_CUSTOM_MODEL_ID:
+            # get_custom_models lists the legacy model first, keep it there.
+            models.insert(0, model)
+        else:
+            models.append(model)
     _save_stored(models)
     return model
 
@@ -150,6 +158,40 @@ def remove_custom_model(model_id: str) -> None:
     """Remove a model from the registry. Does not delete any file on disk."""
     models = [m for m in _load_stored() if m.id != model_id]
     _save_stored(models)
+
+
+def rename_custom_model(
+    model_root_dir: str, model_id: str, new_name: str
+) -> Optional[CustomWhisperCppModel]:
+    """Change a model's name in place, keeping its id, file and source URL.
+
+    Works for the legacy single model too: it is materialised into the stored
+    registry under its stable id so the new name persists.
+    """
+    model = get_custom_model(model_root_dir, model_id)
+    if model is None:
+        return None
+    return add_custom_model(
+        name=new_name,
+        path=model.path,
+        source_url=model.source_url,
+        model_id=model.id,
+    )
+
+
+def custom_model_name_exists(
+    model_root_dir: str, name: str, exclude_id: Optional[str] = None
+) -> bool:
+    """Whether another custom model already uses ``name`` (case-insensitive)."""
+    target = name.strip().casefold()
+    if not target:
+        return False
+    for model in get_custom_models(model_root_dir):
+        if model.id == exclude_id:
+            continue
+        if model.name.strip().casefold() == target:
+            return True
+    return False
 
 
 def is_registered_model_file(model_root_dir: str, path: str) -> bool:

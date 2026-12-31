@@ -1,8 +1,8 @@
+import json
 import re
 import os
 import logging
 import srt
-from pathlib import Path
 from srt_equalizer import srt_equalizer
 from typing import Optional
 from uuid import UUID
@@ -28,19 +28,23 @@ from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
 from buzz.widgets.line_edit import LineEdit
-from buzz.transcriber.transcriber import Segment
+from buzz.transcriber.transcriber import (
+    Segment,
+    join_words,
+    segment_separator,
+    strip_segments,
+)
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
 
 
-SENTENCE_END = re.compile(r'.*[.!?。！？]')
+SENTENCE_END = re.compile(r'.*[.!?。！？।۔؟]')
 
-# Languages that don't use spaces between words
-NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
 
 class TranscriptionWorker(QObject):
     finished = pyqtSignal(list)
+    failed = pyqtSignal(str)
 
     def __init__(self, transcription, transcription_options, transcription_service, regroup_string: str):
         super().__init__()
@@ -49,28 +53,33 @@ class TranscriptionWorker(QObject):
         self.transcription_service = transcription_service
         self.regroup_string = regroup_string
 
+    def _separator(self) -> str:
+        # Only word-level transcripts are merged
+        return segment_separator(
+            self.transcription.language,
+            self.transcription.task,
+            True,
+            self.transcription.id,
+        )
+
     def get_transcript(self, audio, **kwargs) -> dict:
         buzz_segments = self.transcription_service.get_transcription_segments(
             transcription_id=self.transcription.id_as_uuid
         )
 
-        # Check if the language uses spaces between words
-        language = self.transcription.language or ""
-        is_non_space_language = language in NON_SPACE_LANGUAGES
-
-        # For non-space languages, don't add spaces between words
-        separator = "" if is_non_space_language else " "
+        separator = self._separator()
+        word_texts = join_words([segment.text for segment in buzz_segments], separator)
 
         segments = []
         words = []
         text = ""
-        for buzz_segment in buzz_segments:
+        for buzz_segment, word_text in zip(buzz_segments, word_texts):
             words.append({
-                'word': buzz_segment.text + separator,
+                'word': word_text,
                 'start': buzz_segment.start_time / 1000,
                 'end': buzz_segment.end_time / 1000,
             })
-            text += buzz_segment.text + separator
+            text += word_text
 
             if SENTENCE_END.match(buzz_segment.text):
                 segments.append({
@@ -93,33 +102,34 @@ class TranscriptionWorker(QObject):
         }
 
     def run(self):
+        try:
+            segments = self.merge()
+        except Exception as e:
+            logging.error(f"Error in TranscriptionWorker: {e}")
+            self.failed.emit(str(e))
+            return
+
+        self.finished.emit(segments)
+
+    def merge(self) -> list:
         transcription_file = self.transcription.file
         transcription_file_exists = os.path.exists(transcription_file)
 
-        transcription_file_path = Path(transcription_file)
-        speech_path = transcription_file_path.with_name(f"{transcription_file_path.stem}_speech.mp3")
-        if self.transcription_options.extract_speech and os.path.exists(speech_path):
-            transcription_file = str(speech_path)
-            transcription_file_exists = True
         # TODO - Fix VAD and Silence suppression that fails to work/download Vad model in compilded form on Mac and Windows
 
         import stable_whisper  # imports torch, so keep it out of app startup
 
-        try:
-            result = stable_whisper.transcribe_any(
-                self.get_transcript,
-                audio = whisper_audio.load_audio(transcription_file),
-                input_sr=whisper_audio.SAMPLE_RATE,
-                # vad=transcription_file_exists,
-                # suppress_silence=transcription_file_exists,
-                vad=False,
-                suppress_silence=False,
-                regroup=self.regroup_string,
-                check_sorted=False,
-            )
-        except Exception as e:
-            logging.error(f"Error in TranscriptionWorker: {e}")
-            return
+        result = stable_whisper.transcribe_any(
+            self.get_transcript,
+            audio = whisper_audio.load_audio(transcription_file),
+            input_sr=whisper_audio.SAMPLE_RATE,
+            # vad=transcription_file_exists,
+            # suppress_silence=transcription_file_exists,
+            vad=False,
+            suppress_silence=False,
+            regroup=self.regroup_string,
+            check_sorted=False,
+        )
 
         segments = []
         for segment in result.segments:
@@ -130,8 +140,11 @@ class TranscriptionWorker(QObject):
                     text=segment.text
                 )
             )
+        separator = self._separator()
+        if not separator:
+            strip_segments(segments, separator)
 
-        self.finished.emit(segments)
+        return segments
 
 
 class TranscriptionResizerWidget(QWidget):
@@ -141,6 +154,10 @@ class TranscriptionResizerWidget(QWidget):
     transcriptions_updated = pyqtSignal(UUID)
     transcription: Transcription
     settings = Settings()
+    # Dialogs with a merge in progress. The viewer that opened a dialog may be
+    # closed or replaced meanwhile, and without another reference the dialog
+    # would be freed with its thread still running, which aborts the app.
+    _running_merges: set["TranscriptionResizerWidget"] = set()
 
     def __init__(
         self,
@@ -158,6 +175,9 @@ class TranscriptionResizerWidget(QWidget):
         self.new_transcript_id = None
         self.thread = None
         self.worker = None
+        # Set when the app quits, as the database may be closed by the time
+        # the result of a merge arrives
+        self.merge_abandoned = False
 
         self.setMinimumWidth(600)
         self.setMinimumHeight(300)
@@ -304,7 +324,8 @@ class TranscriptionResizerWidget(QWidget):
         self.split_by_punctuation = QCheckBox(_("Split by punctuation"))
         self.split_by_punctuation.setChecked(True)
         self.split_by_punctuation.setMinimumWidth(250)
-        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/,/, ", self)
+        # The danda goes before the Arabic marks, or Qt would show the field right to left
+        self.split_by_punctuation_input = LineEdit(".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, ", self)
         split_by_punctuation_layout = QHBoxLayout()
         split_by_punctuation_layout.addWidget(self.split_by_punctuation)
         split_by_punctuation_layout.addWidget(self.split_by_punctuation_input)
@@ -368,7 +389,11 @@ class TranscriptionResizerWidget(QWidget):
             transcription_id=self.transcription.id_as_uuid
         )
 
-        subs = []
+        resized_segments = []
+        last_index = 0
+
+        # Limit each subtitle to a maximum character length, splitting into
+        # multiple subtitle items if necessary.
         for segment in segments:
             subtitle = srt.Subtitle(
                 index=segment.id,
@@ -376,30 +401,28 @@ class TranscriptionResizerWidget(QWidget):
                 end=segment.end_time,
                 content=segment.text
             )
-            subs.append(subtitle)
-
-        resized_subs = []
-        last_index = 0
-
-        # Limit each subtitle to a maximum character length, splitting into
-        # multiple subtitle items if necessary.
-        for sub in subs:
             new_subs = srt_equalizer.split_subtitle(
-                sub=sub, target_chars=self.target_chars_spin_box.value(), start_from_index=last_index, method="punctuation")
+                sub=subtitle, target_chars=self.target_chars_spin_box.value(), start_from_index=last_index, method="punctuation")
             last_index = new_subs[-1].index
-            resized_subs.extend(new_subs)
 
-        segments = [
-            Segment(
-                round(sub.start),
-                round(sub.end),
-                sub.content
+            # There is no telling which part of a translation belongs to which
+            # piece, so only segments that stay whole can keep theirs
+            translation = (segment.translation or "") if len(new_subs) == 1 else ""
+
+            resized_segments.extend(
+                Segment(
+                    start=round(sub.start),
+                    end=round(sub.end),
+                    text=sub.content,
+                    translation=translation,
+                    speaker=segment.speaker or "",
+                    metadata=json.loads(segment.metadata or "[]"),
+                )
+                for sub in new_subs
+                if round(sub.start) != round(sub.end)
             )
-            for sub in resized_subs
-            if round(sub.start) != round(sub.end)
-        ]
 
-        self.save_segments(segments)
+        self.save_segments(resized_segments)
 
     def on_extend_button_clicked(self):
         try:
@@ -427,7 +450,10 @@ class TranscriptionResizerWidget(QWidget):
                 Segment(
                     start=segment.start_time,
                     end=new_end,
-                    text=segment.text
+                    text=segment.text,
+                    translation=segment.translation or "",
+                    speaker=segment.speaker or "",
+                    metadata=json.loads(segment.metadata or "[]"),
                 )
             )
 
@@ -478,10 +504,41 @@ class TranscriptionResizerWidget(QWidget):
         self.worker.finished.connect(self.worker.deleteLater)
         self.thread.finished.connect(self.thread.deleteLater)
         self.worker.finished.connect(self.on_transcription_completed)
+        self.worker.failed.connect(self.thread.quit)
+        self.worker.failed.connect(self.worker.deleteLater)
+        self.worker.failed.connect(self.on_transcription_failed)
+        self.thread.finished.connect(self._on_merge_thread_finished)
 
+        self._running_merges.add(self)
         self.thread.start()
 
+    def _on_merge_thread_finished(self):
+        self._running_merges.discard(self)
+
+    @classmethod
+    def stop_running_merges(cls):
+        """Abandon the merges in progress, for when the app quits.
+
+        Their new transcripts are marked as canceled on the next start, and
+        merges in place keep the old segments."""
+        merges = list(cls._running_merges)
+        for merge in merges:
+            merge.merge_abandoned = True
+            merge.thread.quit()
+
+        for merge in merges:
+            if not merge.thread.wait(10_000):
+                logging.warning("Merge thread did not finish within 10s timeout, terminating")
+                merge.thread.terminate()
+                if not merge.thread.wait(2_000):
+                    logging.error("Merge thread could not be terminated")
+                    continue
+            cls._running_merges.discard(merge)
+
     def on_transcription_completed(self, segments):
+        if self.merge_abandoned:
+            return
+
         if self.new_transcript_id is not None:
             creates_new_transcript = self.create_new_transcript_checkbox.isChecked()
             try:
@@ -496,6 +553,20 @@ class TranscriptionResizerWidget(QWidget):
                 if creates_new_transcript:
                     self.transcription_service.update_transcription_as_failed(self.new_transcript_id, str(e))
 
+            self._emit_transcriptions_updated(self.new_transcript_id)
+
+        self.close()
+
+    def on_transcription_failed(self, error: str):
+        if self.merge_abandoned:
+            return
+
+        # An in-place merge has changed nothing yet, so only the new copy,
+        # shown as in progress while merging, needs an update
+        if self.new_transcript_id != self.transcription.id_as_uuid:
+            self.transcription_service.update_transcription_as_failed(
+                self.new_transcript_id, error
+            )
             self._emit_transcriptions_updated(self.new_transcript_id)
 
         self.close()

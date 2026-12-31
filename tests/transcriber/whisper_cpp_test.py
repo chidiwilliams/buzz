@@ -1,4 +1,5 @@
-from unittest.mock import patch, MagicMock, mock_open
+from unittest.mock import patch, MagicMock
+import io
 import json
 import os
 import subprocess
@@ -23,6 +24,18 @@ from tests.model_loader import get_model_path
 def _whisper_env_source() -> dict:
     # On Windows _whisper_env() copies the app_env snapshot, not os.environ
     return whisper_cpp.app_env if sys.platform == "win32" else os.environ
+
+
+def mock_json_output(content: bytes):
+    """Serve ``content`` as whisper-cli's JSON file. It is read as text to parse
+    it, and as bytes to keep it as metadata."""
+
+    def fake_open(_path, mode="r", encoding=None, **_kwargs):
+        if "b" in mode:
+            return io.BytesIO(content)
+        return io.StringIO(content.decode(encoding))
+
+    return patch("builtins.open", side_effect=fake_open)
 
 
 class TestWhisperCpp:
@@ -96,9 +109,8 @@ class TestWhisperCpp:
                 WhisperCpp.detect_language("/fake/audio.wav", "/fake/model.bin") is None
             )
 
-    def test_detect_language_converts_unsupported_format(self):
-        # .m4a is not directly supported, so ffmpeg should convert to .wav first
-        # and the converted path should be fed to whisper-cli.
+    @pytest.mark.parametrize("extension", ["m4a", "ogg"])
+    def test_detect_language_converts_unsupported_format(self, extension):
         detect_result = MagicMock(
             stderr="auto-detected language: en (p = 0.9)\n", stdout=""
         )
@@ -116,7 +128,9 @@ class TestWhisperCpp:
             "buzz.transcriber.whisper_cpp.get_whisper_cli_path",
             return_value="/fake/whisper-cli",
         ):
-            result = WhisperCpp.detect_language("/fake/audio.m4a", "/fake/model.bin")
+            result = WhisperCpp.detect_language(
+                f"/fake/audio.{extension}", "/fake/model.bin"
+            )
 
         assert result == "en"
         assert calls[0][0] == "ffmpeg"
@@ -337,7 +351,7 @@ class TestWhisperCpp:
 
         with patch("buzz.transcriber.whisper_cpp.subprocess.Popen", return_value=mock_process):
             with patch("buzz.transcriber.whisper_cpp.os.path.exists", return_value=True):
-                with patch("builtins.open", mock_open(read_data=json_bytes.decode("latin-1"))):
+                with mock_json_output(json_bytes):
                     segments = WhisperCpp.transcribe(task=task)
 
         # Should have 2 segments: 新 and 闻 (each character separate)
@@ -397,7 +411,7 @@ class TestWhisperCpp:
 
         with patch("buzz.transcriber.whisper_cpp.subprocess.Popen", return_value=mock_process):
             with patch("buzz.transcriber.whisper_cpp.os.path.exists", return_value=False):
-                with patch("builtins.open", mock_open(read_data=json_bytes.decode("latin-1"))):
+                with mock_json_output(json_bytes):
                     segments = WhisperCpp.transcribe(task=task)
 
         assert [segment.text for segment in segments] == ["今", "天", "天", "氣", "很", "好"]
@@ -449,7 +463,7 @@ class TestWhisperCpp:
 
         with patch("buzz.transcriber.whisper_cpp.subprocess.Popen", return_value=mock_process):
             with patch("buzz.transcriber.whisper_cpp.os.path.exists", return_value=False):
-                with patch("builtins.open", mock_open(read_data=json_bytes.decode("latin-1"))):
+                with mock_json_output(json_bytes):
                     segments = WhisperCpp.transcribe(task=task)
 
         assert [segment.text for segment in segments] == ["The", "weather", "is", "nice."]
@@ -544,7 +558,7 @@ class TestWhisperCpp:
 
         with patch("buzz.transcriber.whisper_cpp.subprocess.Popen", return_value=mock_process):
             with patch("buzz.transcriber.whisper_cpp.os.path.exists", return_value=True):
-                with patch("builtins.open", mock_open(read_data=json_bytes.decode("latin-1"))):
+                with mock_json_output(json_bytes):
                     segments = WhisperCpp.transcribe(task=task)
 
         # Should have 3 segments: 大, 家, 好
@@ -590,7 +604,7 @@ class TestWhisperCpp:
 
         with patch("buzz.transcriber.whisper_cpp.subprocess.Popen", return_value=mock_process):
             with patch("buzz.transcriber.whisper_cpp.os.path.exists", return_value=vad_enabled):
-                with patch("builtins.open", mock_open(read_data=json_bytes.decode("latin-1"))):
+                with mock_json_output(json_bytes):
                     return WhisperCpp.transcribe(task=task)
 
     def test_vad_remaps_word_offsets_to_original_time(self):

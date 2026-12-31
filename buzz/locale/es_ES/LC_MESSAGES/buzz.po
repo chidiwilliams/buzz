@@ -19,7 +19,7 @@ msgstr ""
 
 #: buzz/widgets/import_url_dialog.py buzz/settings/shortcut.py
 msgid "Import URL"
-msgstr "URL de importación"
+msgstr "Importar URL"
 
 #: buzz/widgets/import_url_dialog.py
 msgid "https://example.com/audio.mp3"
@@ -259,8 +259,7 @@ msgstr "Usa solo CPU y desactiva la aceleración de GPU"
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
 "Actívalo si los modelos más grandes no caben en la memoria de tu GPU y Buzz "
-"fallaConfigure esto si los modelos más grandes no se ajustan a la memoria de "
-"su GPU y Buzz se bloquea"
+"falla"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -278,11 +277,11 @@ msgstr "Prueba de la clave API de OpenAI"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
 "Tu clave API es válida. Buzz usará esta clave para realizar transcripciones "
-"de la API de Whisper y traducciones de IA."
+"de la API de OpenAI y traducciones de IA."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -299,7 +298,7 @@ msgstr ""
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 #: buzz/widgets/transcriber/advanced_settings_dialog.py
 msgid "Select Export Folder"
-msgstr "Seleccione Exportar carpeta"
+msgstr "Seleccione la carpeta de exportación"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
@@ -396,7 +395,7 @@ msgstr "Grupo"
 
 #: buzz/widgets/preferences_dialog/models_preferences_widget.py
 msgid "Huggingface ID of a Faster whisper model"
-msgstr "Identificación de un modelo Más rápido whisper"
+msgstr "ID de Huggingface de un modelo de Faster Whisper"
 
 #: buzz/widgets/preferences_dialog/models_preferences_widget.py
 msgid "Name for the custom model"
@@ -522,9 +521,7 @@ msgstr "Modelo:"
 #: buzz/widgets/transcriber/transcription_options_group_box.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "First time use of a model may take up to several minutest to load."
-msgstr ""
-"El primer uso de un modelo puede tardar varios minutos en cargarse.El uso "
-"por primera vez de un modelo puede tardar varios minutos en cargarse."
+msgstr "El primer uso de un modelo puede tardar varios minutos en cargarse."
 
 #: buzz/widgets/transcriber/transcription_options_group_box.py
 msgid "Api Key:"
@@ -708,6 +705,14 @@ msgstr "Modelo"
 msgid "Huggingface ID of a model"
 msgstr "Huggingface ID de un modelo"
 
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Show downloaded models"
+msgstr "Mostrar modelos descargados"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "No downloaded models for this engine"
+msgstr "No hay modelos descargados para este motor"
+
 #: buzz/widgets/transcriber/advanced_settings_button.py
 msgid "Advanced..."
 msgstr "Avanzado..."
@@ -845,8 +850,7 @@ msgstr ""
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
 "No se pudo reiniciar la transcripción: trabajador de transcripción no "
-"encontrado.No se pudo reiniciar la transcripción: no se encontró el "
-"trabajador del transcriptor."
+"encontrado."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1273,9 +1277,8 @@ msgstr "Segmento de bucle"
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "Enable/disable looping when clicking on transcript segments"
 msgstr ""
-"Activar/desactivar el bucle al hacer clic en los segmentos de "
-"transcripciónActivar/desactivar la reproducción en bucle al hacer clic en "
-"segmentos de la transcripción"
+"Activar/desactivar la reproducción en bucle al hacer clic en segmentos de la "
+"transcripción"
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "Follow Audio"
@@ -1331,6 +1334,17 @@ msgid "No segments for this speaker."
 msgstr "No hay segmentos para este hablante."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Traducción incompleta"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmentos que no se pudieron traducir: {} de {}. Sus traducciones existentes no se modificaron."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "Clave de API requerida"
 
@@ -1376,8 +1390,7 @@ msgstr "Longitud deseada de los subtítulos"
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
 "Solo disponible si los tiempos por palabra estaban desactivados durante la "
-"transcripciónDisponible solo si los tiempos a nivel de palabra estaban "
-"desactivados durante la transcripción"
+"transcripción"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1406,8 +1419,7 @@ msgstr "Fusión"
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
 "Solo disponible si los tiempos por palabra estaban activados durante la "
-"transcripciónDisponible solo si los tiempos a nivel de palabra estaban "
-"activados durante la transcripción"
+"transcripción"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
@@ -1600,13 +1612,20 @@ msgstr "Seleccione la carpeta de entrada"
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "No se puede guardar la clave de la API de OpenAI en el llavero"
 
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "no seleccionada"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "La vigilancia de carpetas está habilitada, pero faltan estas carpetas:"
+
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
 msgstr ""
 "El servidor Whisper no pudo iniciarse. Consulte los registros para obtener "
-"detalles.El servidor Whisper no se pudo iniciar. Consulta los registros para "
-"obtener más detalles."
+"detalles."
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
@@ -1630,7 +1649,7 @@ msgstr "Transcribir"
 
 #: buzz/transcriber/transcriber.py
 msgid "Chinese"
-msgstr "China"
+msgstr "Chino"
 
 #: buzz/transcriber/transcriber.py
 msgid "Korean"
@@ -1650,7 +1669,7 @@ msgstr "Sueco"
 
 #: buzz/transcriber/transcriber.py
 msgid "Indonesian"
-msgstr "Indones"
+msgstr "Indonesio"
 
 #: buzz/transcriber/transcriber.py
 msgid "Hindi"
@@ -1678,7 +1697,7 @@ msgstr "Malayo"
 
 #: buzz/transcriber/transcriber.py
 msgid "Czech"
-msgstr "República Checa"
+msgstr "Checo"
 
 #: buzz/transcriber/transcriber.py
 msgid "Romanian"
@@ -1718,15 +1737,15 @@ msgstr "Lituano"
 
 #: buzz/transcriber/transcriber.py
 msgid "Latin"
-msgstr "Latin"
+msgstr "Latín"
 
 #: buzz/transcriber/transcriber.py
 msgid "Maori"
-msgstr "Maori"
+msgstr "Maorí"
 
 #: buzz/transcriber/transcriber.py
 msgid "Malayalam"
-msgstr "Malayo"
+msgstr "Malayalam"
 
 #: buzz/transcriber/transcriber.py
 msgid "Welsh"
@@ -1750,7 +1769,7 @@ msgstr "Bengalí"
 
 #: buzz/transcriber/transcriber.py
 msgid "Serbian"
-msgstr "Serbian"
+msgstr "Serbio"
 
 #: buzz/transcriber/transcriber.py
 msgid "Azerbaijani"
@@ -1774,7 +1793,7 @@ msgstr "Macedonio"
 
 #: buzz/transcriber/transcriber.py
 msgid "Breton"
-msgstr "Breton"
+msgstr "Bretón"
 
 #: buzz/transcriber/transcriber.py
 msgid "Basque"
@@ -1786,7 +1805,7 @@ msgstr "Islandés"
 
 #: buzz/transcriber/transcriber.py
 msgid "Armenian"
-msgstr "Ermeni"
+msgstr "Armenio"
 
 #: buzz/transcriber/transcriber.py
 msgid "Nepali"
@@ -1806,7 +1825,7 @@ msgstr "Kazako"
 
 #: buzz/transcriber/transcriber.py
 msgid "Albanian"
-msgstr "Arnavut"
+msgstr "Albanés"
 
 #: buzz/transcriber/transcriber.py
 msgid "Swahili"
@@ -1846,7 +1865,7 @@ msgstr "Somalí"
 
 #: buzz/transcriber/transcriber.py
 msgid "Afrikaans"
-msgstr "Africaans"
+msgstr "Afrikáans"
 
 #: buzz/transcriber/transcriber.py
 msgid "Occitan"
@@ -1858,11 +1877,11 @@ msgstr "Georgiano"
 
 #: buzz/transcriber/transcriber.py
 msgid "Belarusian"
-msgstr "Belorusia"
+msgstr "Bielorruso"
 
 #: buzz/transcriber/transcriber.py
 msgid "Tajik"
-msgstr "Tajik"
+msgstr "Tayiko"
 
 #: buzz/transcriber/transcriber.py
 msgid "Sindhi"
@@ -1874,7 +1893,7 @@ msgstr "Gujarati"
 
 #: buzz/transcriber/transcriber.py
 msgid "Amharic"
-msgstr "Amharca"
+msgstr "Amárico"
 
 #: buzz/transcriber/transcriber.py
 msgid "Yiddish"
@@ -1882,7 +1901,7 @@ msgstr "Yiddish"
 
 #: buzz/transcriber/transcriber.py
 msgid "Lao"
-msgstr "República Popular Democrática de Laos"
+msgstr "Lao"
 
 #: buzz/transcriber/transcriber.py
 msgid "Uzbek"
@@ -1890,11 +1909,11 @@ msgstr "Uzbeko"
 
 #: buzz/transcriber/transcriber.py
 msgid "Faroese"
-msgstr "Faroe"
+msgstr "Feroés"
 
 #: buzz/transcriber/transcriber.py
 msgid "Haitian Creole"
-msgstr "Haitian Creole"
+msgstr "Criollo haitiano"
 
 #: buzz/transcriber/transcriber.py
 msgid "Pashto"
@@ -1918,11 +1937,11 @@ msgstr "Sánscrito"
 
 #: buzz/transcriber/transcriber.py
 msgid "Luxembourgish"
-msgstr "Luxemburgo"
+msgstr "Luxemburgués"
 
 #: buzz/transcriber/transcriber.py
 msgid "Myanmar"
-msgstr "Myanmar"
+msgstr "Birmano"
 
 #: buzz/transcriber/transcriber.py
 msgid "Tibetan"
@@ -1930,11 +1949,11 @@ msgstr "Tibetano"
 
 #: buzz/transcriber/transcriber.py
 msgid "Tagalog"
-msgstr "Tagalog"
+msgstr "Tagalo"
 
 #: buzz/transcriber/transcriber.py
 msgid "Malagasy"
-msgstr "Madagascar"
+msgstr "Malgache"
 
 #: buzz/transcriber/transcriber.py
 msgid "Assamese"

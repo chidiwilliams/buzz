@@ -198,10 +198,28 @@ Passed to every hook. Fields:
 
 - `task` is a `FileTranscriptionTask` (see `buzz/transcriber/transcriber.py`):
   `file_path`, `original_file_path`, `uid`, `transcription_options`, etc.
+  For URL imports `display_name` is the media title and `media_id` the site's id
+  of it, e.g. a YouTube video id (since 1.4.6). Both are `None` for local files.
 - `transcription` (`on_viewer_closed`) is a `Transcription` database record
   (see `buzz/db/entity/transcription.py`).
 - `segments` is a `list[Segment]`; `Segment(start, end, text, translation="")`
   with `start`/`end` in **milliseconds**.
+
+### Naming the files a plugin writes
+
+Don't name files after `task.file_path`: every URL import is downloaded as
+`audio.wav`, so the second import would overwrite the file of the first one, and
+with "Extract speech" it is the temporary `_buzz_speech.mp3`. Use the helpers in
+`buzz.plugins.base` (**since Buzz 1.4.6**):
+
+- `export_file_path(task, folder, ".docx")` — the path to write to. URL imports
+  are named after their title, made safe for file systems and shortened. If that
+  file already exists, the media id is added: `Title [id].docx`. Local files keep
+  their own name and replace the earlier file.
+- `export_title_and_stem(task)` — the title to show, e.g. as a heading, and the
+  file name without extension.
+
+The bundled `export_docx` plugin uses both.
 
 ### Segment metadata
 
@@ -257,6 +275,9 @@ def after_transcription(self, task, segments, context):
 - `load_metadata(id, name)` returns the parsed JSON, or `None` if there is no
   such file. `list_metadata(id)` returns the names a transcription has.
   `metadata_path(id, name)` gives the file path.
+- `detected_language(id)` returns the language code the engine detected, or `None`
+  if the engine did not save one. Whisper.cpp, Faster Whisper, Whisper and Hugging
+  Face Whisper models do.
 - `save_metadata(id, name, data)` lets a plugin keep its own data next to Buzz's.
   Use a name prefixed with your plugin id (`my_plugin_scores`), so it never
   clashes with the names below. Names may contain letters, digits, `_`, `-`
@@ -281,8 +302,8 @@ def after_transcription(self, task, segments, context):
 | `whisper_cpp` (`WHISPER_CPP`) | Whisper.cpp | The `--output-json-full` output of `whisper-cli`, byte for byte: `result.language`, `params`, and `transcription[]` with `offsets` (ms), `text` and `tokens[]` (`text`, `id`, `p` probability, `t_dtw`, `offsets`). See the note below. |
 | `faster_whisper` (`FASTER_WHISPER`) | Faster Whisper | `{"info": {...}, "segments": [...]}`. `info` has `language`, `language_probability`, `duration`, `duration_after_vad`, `all_language_probs`, `transcription_options`, `vad_options`. Each segment has `id`, `seek`, `start`, `end` (s), `text`, `tokens`, `avg_logprob`, `compression_ratio`, `no_speech_prob`, `temperature`, and `words[]` (`start`, `end`, `word`, `probability`) when word-level timings are on. |
 | `openai_whisper` (`OPENAI_WHISPER`) | Whisper | The result of `model.transcribe()`: `text`, `language`, `segments[]` with `id`, `seek`, `start`, `end` (s), `text`, `tokens`, `temperature`, `avg_logprob`, `compression_ratio`, `no_speech_prob`. With word-level timings it is stable-ts's `WhisperResult.to_dict()`, whose segments also have `words[]` with `probability`. |
-| `hugging_face` (`HUGGING_FACE`) | Hugging Face | The result of Buzz's `TransformersTranscriber.transcribe()`: `text` and `segments[]` with `start`, `end` (s), `text`. Few models return more than that. |
-| `openai_api` (`OPENAI_API`) | OpenAI API (and compatible servers) | `{"model": ..., "responses": [{"offset_ms": ..., "response": {...}}]}`, one response per uploaded chunk (files over 25 MB are split). `offset_ms` is where the chunk starts in the file. A `verbose_json` response has `language`, `duration`, `segments[]` with `avg_logprob`, `compression_ratio`, `no_speech_prob`, `tokens`, and `words[]`; `gpt-4o` models return only `text`. |
+| `hugging_face` (`HUGGING_FACE`) | Hugging Face | The result of Buzz's `TransformersTranscriber.transcribe()`: `text` and `segments[]` with `start`, `end` (s), `text`. Whisper models also have `language`, the chosen or detected code. Few models return more than that. |
+| `openai_api` (`OPENAI_API`) | OpenAI API (and compatible servers) | `{"model": ..., "responses": [{"offset_ms": ..., "response": {...}}]}`, one response per uploaded chunk (files over 25 MB are split, and for `gpt-*transcribe` models every file is, at pauses). `offset_ms` is where the chunk starts in the file. A `verbose_json` response has `language`, `duration`, `segments[]` with `avg_logprob`, `compression_ratio`, `no_speech_prob`, `tokens`, and `words[]`; `gpt-*transcribe` models return only `text`, and `gpt-transcribe` also `languages[]` with the detected `code`. |
 | `fonadalabs_kapture` (`FONADALABS`) | FonadaLabs Kapture 3.1 plugin | `{"model": "kapture_v3_1", "responses": [{"offset_ms": ..., "response": {...}}]}`, one response per bounded 60-second upload chunk. The response includes language metadata, chunk timestamps, and credits used. |
 | `speaker_identification` (`SPEAKER_IDENTIFICATION`) | Speaker identification | See below. |
 
@@ -433,6 +454,8 @@ Built by Buzz from the user's choices:
   recording it is the previous chunk's text.
 - `word_level_timings` — only `True` if `supports_word_level_timings` and the
   user asked for them; return one `Segment` per word then.
+  Chinese, Japanese, Thai and other languages without spaces are joined as they
+  come: put a space in a word's `text` only where the transcript has one.
 - `options` — values of the engine's `options()`, keyed by `ConfigField.key`
   and converted to the field's type. Always contains every option of the model
   (missing values fall back to the remembered value, then the default).
