@@ -179,7 +179,7 @@ class ModelType(enum.Enum):
     HUGGING_FACE = "Hugging Face"
     FASTER_WHISPER = "Faster Whisper"
     WHISPER = "OpenAI Whisper"
-    OPEN_AI_WHISPER_API = "OpenAI Whisper API"
+    OPEN_AI_WHISPER_API = "OpenAI API"
     # A transcription engine provided by a plugin. Which one is stored in
     # TranscriptionModel.plugin_engine_id. Not listed with the built-in types:
     # the dialogs list each plugin engine by its own name instead.
@@ -190,6 +190,7 @@ class ModelType(enum.Enum):
         # Migrate old stored values to new display names
         legacy_map = {
             "Whisper": cls.WHISPER,
+            "OpenAI Whisper API": cls.OPEN_AI_WHISPER_API,
         }
         return legacy_map.get(value)
 
@@ -504,7 +505,7 @@ class TranscriptionModel:
             case ModelType.FASTER_WHISPER:
                 return f"Faster Whisper ({self.whisper_model_size})"
             case ModelType.OPEN_AI_WHISPER_API:
-                return "OpenAI Whisper API"
+                return "OpenAI API"
             case ModelType.PLUGIN:
                 registered = self.plugin_engine()
                 name = registered.name if registered else (self.plugin_engine_id or "")

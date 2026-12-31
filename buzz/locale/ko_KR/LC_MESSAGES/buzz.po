@@ -259,9 +259,9 @@ msgstr "OpenAI API 키 테스트"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
-msgstr "API 키가 올바릅니다. Buzz는 이 키로 Whisper API 받아쓰기와 AI 번역을 합니다."
+msgstr "API 키가 올바릅니다. Buzz는 이 키로 OpenAI API 받아쓰기와 AI 번역을 합니다."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
