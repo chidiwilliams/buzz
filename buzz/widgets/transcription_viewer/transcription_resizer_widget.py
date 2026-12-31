@@ -420,8 +420,8 @@ class TranscriptionResizerWidget(QWidget):
                 )
                 for sub in new_subs
                 # The splitter can return empty pieces that last no time. Text
-                # that lasts no time stays, e.g. all of a gpt-4o transcript,
-                # as those models return no timestamps.
+                # that lasts no time stays, e.g. a transcript reused from a TXT
+                # file or returned by an API without timestamps.
                 if sub.content.strip() or round(sub.start) != round(sub.end)
             )
 

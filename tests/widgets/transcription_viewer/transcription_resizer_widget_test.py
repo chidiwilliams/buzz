@@ -285,7 +285,7 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
     def test_resize_keeps_text_of_segments_without_duration(
         self, saved_segments, transcription, transcription_segment_dao
     ):
-        # gpt-4o models return one segment without timestamps
+        # Text from a TXT file or an API without timestamps is one such segment
         for start, end, text in (
             (14000, 14000, "Bye."),
             (15000, 15000, self.long_text),
