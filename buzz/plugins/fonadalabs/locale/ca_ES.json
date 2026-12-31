@@ -1,0 +1,10 @@
+{
+  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Afegeix transcripció al núvol amb Kapture 3.1. L’àudio s’envia a FonadaLabs.",
+  "Choose an audio file to transcribe.": "Trieu un fitxer d’àudio per transcriure.",
+  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "Reconeixement de veu al núvol per a idiomes de l’Índia. L’àudio de la reunió s’envia a FonadaLabs.",
+  "Enter a FonadaLabs API key in Help → Plugins settings.": "Introduïu una clau API de FonadaLabs a Ajuda → Connectors.",
+  "FonadaLabs API key": "Clau API de FonadaLabs",
+  "FonadaLabs speech recognition": "Reconeixement de veu de FonadaLabs",
+  "Unsupported FonadaLabs model.": "Model de FonadaLabs no compatible.",
+  "Odia": "odia"
+}

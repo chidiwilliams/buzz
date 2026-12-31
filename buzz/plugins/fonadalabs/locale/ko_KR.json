@@ -1,0 +1,10 @@
+{
+  "Adds cloud transcription with Kapture 3.1. Audio is uploaded to FonadaLabs.": "Kapture 3.1 클라우드 받아쓰기를 추가합니다. 오디오가 FonadaLabs로 전송됩니다.",
+  "Choose an audio file to transcribe.": "받아쓸 오디오 파일을 선택하세요.",
+  "Cloud speech recognition for Indian languages. Meeting audio is sent to FonadaLabs.": "인도 언어용 클라우드 음성 인식입니다. 회의 오디오는 FonadaLabs로 전송됩니다.",
+  "Enter a FonadaLabs API key in Help → Plugins settings.": "도움말 → 플러그인 설정에서 FonadaLabs API 키를 입력하세요.",
+  "FonadaLabs API key": "FonadaLabs API 키",
+  "FonadaLabs speech recognition": "FonadaLabs 음성 인식",
+  "Unsupported FonadaLabs model.": "지원되지 않는 FonadaLabs 모델입니다.",
+  "Odia": "오디아어"
+}

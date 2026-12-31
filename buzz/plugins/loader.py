@@ -37,6 +37,7 @@ BUNDLED_PLUGIN_IDS = [
     "skip_already_transcribed",
     "reexport_after_editing",
     "gigaam",
+    "fonadalabs",
 ]
 
 # Plugins that earlier versions bundled and copied into the user folder, but that
