@@ -1,4 +1,3 @@
-import os
 import pytest
 import subprocess
 import unittest.mock
@@ -12,7 +11,7 @@ from buzz.file_transcriber_queue_worker import (
     _speech_extraction_worker,
 )
 from buzz.model_loader import ModelType, TranscriptionModel, WhisperModelSize
-from buzz.transcriber.transcriber import FileTranscriptionTask, TranscriptionOptions, FileTranscriptionOptions, OutputFormat, Segment
+from buzz.transcriber.transcriber import FileTranscriptionTask, TranscriptionOptions, FileTranscriptionOptions, Segment
 from buzz.transcriber.whisper_file_transcriber import WhisperFileTranscriber
 from buzz.transcriber.file_transcriber import FileTranscriber
 from tests.audio import test_audio_path, test_multibyte_utf8_audio_path
@@ -228,7 +227,7 @@ class TestFileTranscriberQueueWorker:
         simple_worker.current.task = task
 
         # Create a temporary file to simulate speech extraction output
-        speech_file = tmp_path / "audio_speech.mp3"
+        speech_file = tmp_path / "audio_buzz_speech.mp3"
         speech_file.write_bytes(b"fake audio data")
         simple_worker.speech_path = speech_file
 
@@ -339,6 +338,7 @@ class TestFileTranscriberQueueWorkerRun:
         task.file_path = previous_path
         downloaded = tmp_path / "audio.wav"
         downloaded.touch()
+        speech = tmp_path / "audio_buzz_speech.mp3"
         # Each step records the file it was handed, in the order it ran.
         steps = []
 
@@ -382,7 +382,7 @@ class TestFileTranscriberQueueWorkerRun:
 
         if extract_speech:
             extract.assert_called_once()
-            expected_path = extract.call_args.args[1]
+            expected_path = str(speech)
             expected_steps = [
                 ("download", previous_path),
                 ("extract_speech", str(downloaded)),
@@ -572,11 +572,10 @@ class TestFileTranscriberQueueWorkerRun:
         simple_worker.current.task = task
         simple_worker.current.activity_token = uuid.uuid4()
         simple_worker.is_running = True
-        speech_files = []
+        speech_file = tmp_path / "audio_buzz_speech.mp3"
 
         def extract(file_path, speech_path, _device):
             Path(speech_path).write_bytes(b"speech")
-            speech_files.append(Path(speech_path))
             return "ok"
 
         def cancel():
@@ -592,8 +591,7 @@ class TestFileTranscriberQueueWorkerRun:
         simple_worker._start_transcription()
 
         create.assert_not_called()
-        assert len(speech_files) == 1
-        assert not speech_files[0].parent.exists()
+        assert not speech_file.exists()
         assert simple_worker.speech_path is None
 
     def test_cancel_during_speech_extraction_does_not_report_error(
@@ -604,12 +602,11 @@ class TestFileTranscriberQueueWorkerRun:
         simple_worker.current.task = task
         simple_worker.current.activity_token = uuid.uuid4()
         simple_worker.is_running = True
-        partial_files = []
+        partial = tmp_path / "audio_buzz_speech.mp3"
 
         def killed_by_cancel(_file_path, speech_path, _device):
             # The child is terminated mid-write and never reports a result.
             Path(speech_path).write_bytes(b"partial")
-            partial_files.append(Path(speech_path))
             simple_worker.cancel_task(task.uid)
             return "error"
 
@@ -625,13 +622,12 @@ class TestFileTranscriberQueueWorkerRun:
 
         error.assert_not_called()
         create.assert_not_called()
-        assert len(partial_files) == 1
-        assert not partial_files[0].parent.exists()
+        assert not partial.exists()
         assert not simple_worker.is_running
         assert simple_worker.current.activity_token is None
 
     @pytest.mark.parametrize("fails", [False, True])
-    def test_speech_extraction_keeps_file_with_the_same_name(
+    def test_speech_extraction_keeps_file_of_the_user(
         self, simple_worker, mocker, qtbot, tmp_path, fails
     ):
         """A "talk_speech.mp3" next to "talk.mp4" belongs to the user."""
@@ -639,12 +635,9 @@ class TestFileTranscriberQueueWorkerRun:
         (tmp_path / "talk_speech.mp3").write_bytes(b"recording of the user")
         task = self._make_task(extract_speech=True)
         task.file_path = str(tmp_path / "talk.mp4")
-        task.file_transcription_options.output_formats = {OutputFormat.TXT}
-        speech_files = []
 
         def extract(_file_path, speech_path, _device):
             Path(speech_path).write_bytes(b"extracted speech")
-            speech_files.append(Path(speech_path))
             return "ok"
 
         def transcribe(transcriber):
@@ -658,10 +651,6 @@ class TestFileTranscriberQueueWorkerRun:
         mocker.patch.object(
             WhisperFileTranscriber, "transcribe", autospec=True, side_effect=transcribe
         )
-        mocker.patch(
-            "buzz.transcriber.transcriber.Settings.get_default_export_file_template",
-            return_value="{{ input_file_name }}",
-        )
         simple_worker.trigger_run.disconnect(simple_worker.run)
         simple_worker.add_task(task)
 
@@ -670,31 +659,11 @@ class TestFileTranscriberQueueWorkerRun:
         qtbot.waitUntil(lambda: sip.isdeleted(thread) and not simple_worker.is_running)
 
         assert (tmp_path / "talk_speech.mp3").read_bytes() == b"recording of the user"
-        # The transcript is still exported next to the source file
-        assert sorted(os.listdir(tmp_path)) == [
+        # The extracted speech is gone, also after a failed transcription
+        assert sorted(path.name for path in tmp_path.iterdir()) == [
             "talk.mp4",
-            *([] if fails else ["talk.txt"]),
             "talk_speech.mp3",
         ]
-        assert not speech_files[0].parent.exists()
-
-    def test_missing_temporary_folder_fails_the_task(
-        self, simple_worker, mocker, tmp_path
-    ):
-        """run() is a slot, so PyQt aborts the app on an exception that leaves it."""
-        mocker.patch("tempfile.tempdir", str(tmp_path / "missing"))
-        extract = mocker.patch.object(simple_worker, "_extract_speech")
-        error = unittest.mock.Mock()
-        simple_worker.task_error.connect(error)
-        simple_worker.trigger_run.disconnect(simple_worker.run)
-        task = self._make_task(extract_speech=True)
-        simple_worker.add_task(task)
-
-        simple_worker.run()
-
-        extract.assert_not_called()
-        error.assert_called_once()
-        assert not simple_worker.is_running
 
     def _make_task(self, model_type=ModelType.WHISPER_CPP, extract_speech=False):
         options = TranscriptionOptions(

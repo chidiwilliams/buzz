@@ -156,7 +156,7 @@ class TranscriptResizerPlugin(BuzzPlugin):
 
     def _resolve_audio_path(self, task):
         # Prefer the original source file. When "Extract speech" is enabled,
-        # task.file_path points at a temporary "_speech.mp3" that Buzz deletes
+        # task.file_path points at a temporary "_buzz_speech.mp3" that Buzz deletes
         # once the transcription completes, so it is already gone by the time
         # this hook runs. original_file_path holds the real source, which is
         # stable and shares the same timeline (regrouping runs with VAD and

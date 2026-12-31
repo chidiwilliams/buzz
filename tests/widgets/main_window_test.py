@@ -1483,7 +1483,7 @@ class TestMainWindowFolderWatch:
             delete_source_file=True,
         )
         transcription_service.create_transcription(task)
-        task.file_path = str(tmp_path / "temporary" / "talk_speech.mp3")
+        task.file_path = str(tmp_path / "talk_buzz_speech.mp3")
 
         window.on_task_completed(task, [])
 

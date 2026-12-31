@@ -3,7 +3,6 @@ import re
 import os
 import logging
 import srt
-from pathlib import Path
 from srt_equalizer import srt_equalizer
 from typing import Optional
 from uuid import UUID
@@ -116,11 +115,6 @@ class TranscriptionWorker(QObject):
         transcription_file = self.transcription.file
         transcription_file_exists = os.path.exists(transcription_file)
 
-        transcription_file_path = Path(transcription_file)
-        speech_path = transcription_file_path.with_name(f"{transcription_file_path.stem}_speech.mp3")
-        if self.transcription_options.extract_speech and os.path.exists(speech_path):
-            transcription_file = str(speech_path)
-            transcription_file_exists = True
         # TODO - Fix VAD and Silence suppression that fails to work/download Vad model in compilded form on Mac and Windows
 
         import stable_whisper  # imports torch, so keep it out of app startup
