@@ -9,7 +9,12 @@ from typing import Optional
 
 import numpy as np
 
-from buzz.ffmpeg_utils import audio_stream_duration, find_ffmpeg, find_ffprobe
+from buzz.ffmpeg_utils import (
+    audio_stream_duration,
+    find_ffmpeg,
+    find_ffprobe,
+    parse_duration_seconds,
+)
 from buzz.pip_utils import subprocess_hide_window_kwargs
 
 
@@ -28,7 +33,7 @@ def probe_video(file_path: str) -> dict:
     )
     info = json.loads(result.stdout)
 
-    duration_s = float(info.get("format", {}).get("duration", 0) or 0)
+    duration_s = parse_duration_seconds((info.get("format") or {}).get("duration")) or 0
     width = height = 0
     fps = 25.0
     video_stream_index = None
@@ -48,6 +53,18 @@ def probe_video(file_path: str) -> dict:
             video_stream_index = int(stream.get("index", index))
             width = int(stream.get("width", 0))
             height = int(stream.get("height", 0))
+            # Raw RGB frames carry no pixel aspect ratio. Fit the square-pixel
+            # preview inside the coded dimensions before applying rotation.
+            sar = stream.get("sample_aspect_ratio")
+            if isinstance(sar, str) and width > 0 and height > 0:
+                try:
+                    num, den = map(int, sar.split(":"))
+                    if 0 < num < den:
+                        width = max(1, round(width * num / den))
+                    elif 0 < den < num:
+                        height = max(1, round(height * den / num))
+                except ValueError:
+                    pass
             # FFmpeg rotates frames before applying the reader's output size.
             # Use display dimensions so portrait recordings are not stretched.
             rotation = next(
@@ -66,7 +83,7 @@ def probe_video(file_path: str) -> dict:
             except Exception:
                 fps = 25.0
             if not duration_s:
-                duration_s = float(stream.get("duration", 0) or 0)
+                duration_s = parse_duration_seconds(stream.get("duration")) or 0
             break
 
     return {

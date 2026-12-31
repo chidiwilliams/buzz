@@ -311,7 +311,7 @@ class TestTranscriptionTaskFolderWatcher:
         # Create extracted speech file (should be ignored)
         shutil.copy(
             test_audio_path,
-            os.path.join(input_directory, "video_speech.mp3"),
+            os.path.join(input_directory, "video_buzz_speech.mp3"),
         )
 
         # Copy normal media file (should be found)
@@ -322,6 +322,35 @@ class TestTranscriptionTaskFolderWatcher:
 
         task: FileTranscriptionTask = blocker.args[0]
         assert task.file_path == os.path.join(input_directory, "whisper-french.mp3")
+
+    @pytest.mark.parametrize(
+        "suffix, expected",
+        [
+            (None, ["wedding_speech.mp3", "wedding_vocals.mp3"]),
+            ("_vocals", ["wedding_buzz_speech.mp3", "wedding_speech.mp3"]),
+        ],
+    )
+    def test_should_only_ignore_files_with_extracted_speech_suffix(
+        self, qtbot: QtBot, monkeypatch, tmp_path, suffix, expected
+    ):
+        """A "wedding_speech.mp3" is a file of the user, not of Buzz."""
+        if suffix is None:
+            monkeypatch.delenv("BUZZ_EXTRACTED_SPEECH_SUFFIX", raising=False)
+        else:
+            monkeypatch.setenv("BUZZ_EXTRACTED_SPEECH_SUFFIX", suffix)
+        input_directory = tmp_path / "input"
+        input_directory.mkdir()
+        for name in ["wedding_speech", "wedding_buzz_speech", "wedding_vocals"]:
+            shutil.copy(test_audio_path, input_directory / f"{name}.mp3")
+        watcher = self.watcher_for(str(input_directory), str(tmp_path / "output"))
+        found = []
+        watcher.task_found.connect(
+            lambda task: found.append(os.path.basename(task.file_path))
+        )
+
+        watcher.find_tasks()
+
+        assert sorted(found) == expected
 
     def test_should_set_delete_source_file_when_preference_enabled(self, qtbot: QtBot):
         input_directory = mkdtemp()
@@ -522,6 +551,32 @@ class TestTranscriptionTaskFolderWatcher:
                 ),
             ),
         )
+
+    def test_should_not_watch_without_output_directory(self, qtbot: QtBot):
+        input_directory = mkdtemp()
+        shutil.copy(test_audio_path, input_directory)
+        watcher = self.watcher_for(input_directory, "")
+
+        with qtbot.assert_not_emitted(watcher.task_found):
+            watcher.find_tasks()
+
+        assert watcher.directories() == []
+
+    def test_should_find_file_when_output_directory_cannot_be_created(
+        self, qtbot: QtBot
+    ):
+        input_directory = mkdtemp()
+        # Nothing can be created below a file, as on a drive that isn't connected
+        drive = os.path.join(mkdtemp(), "drive")
+        open(drive, "w").close()
+        output_directory = os.path.join(drive, "transcripts")
+        watcher = self.watcher_for(input_directory, output_directory)
+        shutil.copy(test_audio_path, input_directory)
+
+        with qtbot.wait_signal(watcher.task_found, timeout=10_000) as blocker:
+            watcher.find_tasks()
+
+        assert blocker.args[0].output_directory == output_directory
 
     def test_should_settle_copied_file_once_when_copy_sets_mtime_on_close(
         self, qtbot: QtBot

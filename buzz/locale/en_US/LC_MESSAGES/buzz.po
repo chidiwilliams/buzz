@@ -262,7 +262,7 @@ msgstr ""
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
 
@@ -1240,6 +1240,16 @@ msgid "No segments for this speaker."
 msgstr ""
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr ""
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr ""
 
@@ -1481,6 +1491,14 @@ msgstr ""
 
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
+msgstr ""
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr ""
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
 msgstr ""
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py

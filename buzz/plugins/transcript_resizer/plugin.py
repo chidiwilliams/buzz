@@ -29,12 +29,10 @@ logger = logging.getLogger(__name__)
 _ = plugin_gettext(__file__)
 
 # Matches a segment whose text ends with sentence-ending punctuation.
-SENTENCE_END = re.compile(r".*[.!?。！？]")
+SENTENCE_END = re.compile(r".*[.!?。！？।۔؟]")
 
-# Languages that don't use spaces between words.
-NON_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my"}
-
-DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/,/, "
+# The danda goes before the Arabic marks, or Qt would show the field right to left.
+DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, "
 
 
 class TranscriptResizerPlugin(BuzzPlugin):
@@ -110,9 +108,15 @@ class TranscriptResizerPlugin(BuzzPlugin):
             return
 
         language = getattr(options, "language", None) or ""
+        transcription_task = getattr(options, "task", None)
 
         new_segments = self._regroup(
-            transcription_id, audio_path, language, regroup_string, context
+            transcription_id,
+            audio_path,
+            language,
+            transcription_task,
+            regroup_string,
+            context,
         )
         if not new_segments:
             context.log.info("Transcript resizer produced no segments; keeping original")
@@ -152,7 +156,7 @@ class TranscriptResizerPlugin(BuzzPlugin):
 
     def _resolve_audio_path(self, task):
         # Prefer the original source file. When "Extract speech" is enabled,
-        # task.file_path points at a temporary "_speech.mp3" that Buzz deletes
+        # task.file_path points at a temporary "_buzz_speech.mp3" that Buzz deletes
         # once the transcription completes, so it is already gone by the time
         # this hook runs. original_file_path holds the real source, which is
         # stable and shares the same timeline (regrouping runs with VAD and
@@ -166,31 +170,49 @@ class TranscriptResizerPlugin(BuzzPlugin):
                 return path
         return None
 
-    def _regroup(self, transcription_id, audio_path, language, regroup_string, context):
+    def _regroup(
+        self,
+        transcription_id,
+        audio_path,
+        language,
+        transcription_task,
+        regroup_string,
+        context,
+    ):
         import stable_whisper
 
         from buzz import whisper_audio
-        from buzz.transcriber.transcriber import Segment
+        from buzz.transcriber.transcriber import (
+            Segment,
+            join_words,
+            segment_separator,
+            strip_segments,
+        )
 
-        is_non_space = language in NON_SPACE_LANGUAGES
-        separator = "" if is_non_space else " "
+        # Only word-level transcripts are regrouped
+        separator = segment_separator(
+            language, transcription_task, True, transcription_id
+        )
 
         def get_transcript(audio, **kwargs) -> dict:
             buzz_segments = context.transcription_service.get_transcription_segments(
                 transcription_id=transcription_id
             )
+            word_texts = join_words(
+                [segment.text for segment in buzz_segments], separator
+            )
             segments = []
             words = []
             text = ""
-            for buzz_segment in buzz_segments:
+            for buzz_segment, word_text in zip(buzz_segments, word_texts):
                 words.append(
                     {
-                        "word": buzz_segment.text + separator,
+                        "word": word_text,
                         "start": buzz_segment.start_time / 1000,
                         "end": buzz_segment.end_time / 1000,
                     }
                 )
-                text += buzz_segment.text + separator
+                text += word_text
                 if SENTENCE_END.match(buzz_segment.text):
                     segments.append({"text": text, "words": words})
                     words = []
@@ -213,7 +235,7 @@ class TranscriptResizerPlugin(BuzzPlugin):
             context.log.error("Transcript resizer regroup failed: %s", exc)
             return []
 
-        return [
+        new_segments = [
             Segment(
                 start=round(segment.start * 1000),
                 end=round(segment.end * 1000),
@@ -221,6 +243,9 @@ class TranscriptResizerPlugin(BuzzPlugin):
             )
             for segment in result.segments
         ]
+        if not separator:
+            strip_segments(new_segments, separator)
+        return new_segments
 
 
 def _coerce_bool(value) -> bool:

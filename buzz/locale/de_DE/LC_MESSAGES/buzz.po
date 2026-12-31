@@ -253,9 +253,8 @@ msgstr "Nur CPU verwenden und GPU-Beschleunigung deaktivieren"
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Aktivieren, wenn größere Modelle nicht in den GPU-Speicher passen und Buzz "
-"abstürztDiese Option aktivieren, wenn größere Modelle nicht in den GPU-"
-"Speicher passen und Buzz abstürzt"
+"Diese Option aktivieren, wenn größere Modelle nicht in den GPU-Speicher "
+"passen und Buzz abstürzt"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -273,10 +272,10 @@ msgstr "OpenAI-API-Schlüssel Test"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
-"Ihr API-Schlüssel ist gültig. Buzz verwendet diesen Schlüssel, um Whisper-"
+"Ihr API-Schlüssel ist gültig. Buzz verwendet diesen Schlüssel, um OpenAI-"
 "API-Transkriptionen und KI-Übersetzungen durchzuführen."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
@@ -510,8 +509,8 @@ msgstr "Modell:"
 #: buzz/transcriber/recording_transcriber.py
 msgid "First time use of a model may take up to several minutest to load."
 msgstr ""
-"Das erste Laden eines Modells kann mehrere Minuten dauern.Bei der ersten "
-"Verwendung eines Modells kann das Laden mehrere Minuten dauern."
+"Bei der ersten Verwendung eines Modells kann das Laden mehrere Minuten "
+"dauern."
 
 #: buzz/widgets/transcriber/transcription_options_group_box.py
 msgid "Api Key:"
@@ -828,9 +827,8 @@ msgstr ""
 #: buzz/widgets/transcription_tasks_table_widget.py
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
-"Transkription konnte nicht neu gestartet werden: Transcriber-Worker nicht "
-"gefunden.Transkription konnte nicht neu gestartet werden: Transkriptions-"
-"Worker nicht gefunden."
+"Transkription konnte nicht neu gestartet werden: Transkriptions-Worker nicht "
+"gefunden."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1251,9 +1249,7 @@ msgstr "Segment wiederholen"
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "Enable/disable looping when clicking on transcript segments"
 msgstr ""
-"Schleife beim Klicken auf Transkriptsegmente aktivieren/"
-"deaktivierenWiederholen beim Klicken auf Transkript-Segmente aktivieren/"
-"deaktivieren"
+"Wiederholen beim Klicken auf Transkript-Segmente aktivieren/deaktivieren"
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "Follow Audio"
@@ -1308,6 +1304,17 @@ msgid "No segments for this speaker."
 msgstr "Keine Segmente für diesen Sprecher."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Übersetzung unvollständig"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmente, die nicht übersetzt werden konnten: {} von {}. Ihre vorhandenen Übersetzungen wurden nicht geändert."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "API-Schlüssel erforderlich"
 
@@ -1350,8 +1357,7 @@ msgstr "Gewünschte Untertitellänge"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
-"Nur verfügbar, wenn Wort-Zeitstempel während der Transkription deaktiviert "
-"warenNur verfügbar, wenn Zeitangaben auf Wortebene bei der Transkription "
+"Nur verfügbar, wenn Zeitangaben auf Wortebene bei der Transkription "
 "deaktiviert waren"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
@@ -1380,8 +1386,7 @@ msgstr "Vereinigen"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
-"Nur verfügbar, wenn Wort-Zeitstempel während der Transkription aktiviert "
-"warenNur verfügbar, wenn Zeitangaben auf Wortebene bei der Transkription "
+"Nur verfügbar, wenn Zeitangaben auf Wortebene bei der Transkription "
 "aktiviert waren"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
@@ -1562,16 +1567,22 @@ msgstr "Eingabeordner auswählen"
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
 msgstr ""
-"OpenAI-API-Schlüssel konnte nicht im Schlüsselbund gespeichert werdenDer "
-"OpenAI-API-Schlüssel kann nicht im Schlüsselbund gespeichert werden"
+"Der OpenAI-API-Schlüssel kann nicht im Schlüsselbund gespeichert werden"
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "nicht ausgewählt"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Die Ordnerüberwachung ist aktiviert, aber diese Ordner fehlen:"
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
 msgstr ""
-"Whisper-Server konnte nicht gestartet werden. Protokolle für Details "
-"prüfen.Whisper-Server konnte nicht gestartet werden. Details in den "
-"Protokollen prüfen."
+"Whisper-Server konnte nicht gestartet werden. Details in den Protokollen "
+"prüfen."
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

@@ -109,9 +109,8 @@ class TestWhisperCpp:
                 WhisperCpp.detect_language("/fake/audio.wav", "/fake/model.bin") is None
             )
 
-    def test_detect_language_converts_unsupported_format(self):
-        # .m4a is not directly supported, so ffmpeg should convert to .wav first
-        # and the converted path should be fed to whisper-cli.
+    @pytest.mark.parametrize("extension", ["m4a", "ogg"])
+    def test_detect_language_converts_unsupported_format(self, extension):
         detect_result = MagicMock(
             stderr="auto-detected language: en (p = 0.9)\n", stdout=""
         )
@@ -129,7 +128,9 @@ class TestWhisperCpp:
             "buzz.transcriber.whisper_cpp.get_whisper_cli_path",
             return_value="/fake/whisper-cli",
         ):
-            result = WhisperCpp.detect_language("/fake/audio.m4a", "/fake/model.bin")
+            result = WhisperCpp.detect_language(
+                f"/fake/audio.{extension}", "/fake/model.bin"
+            )
 
         assert result == "en"
         assert calls[0][0] == "ffmpeg"

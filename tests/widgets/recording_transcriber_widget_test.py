@@ -1,4 +1,5 @@
 import os
+import threading
 import time
 import pytest
 import platform
@@ -7,6 +8,7 @@ import tempfile
 
 from unittest.mock import patch, MagicMock
 from pytestqt.qtbot import QtBot
+from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QColorDialog
 from PyQt6.QtGui import QColor
 
@@ -192,6 +194,101 @@ class TestRecordingTranscriberWidget:
             qtbot.wait(500)
 
             widget.close()
+
+
+class TestMergeTextNoOverlap:
+    @pytest.mark.parametrize(
+        "text1, text2, expected",
+        [
+            # No overlap
+            ("some pauses.", "this.", "some pauses. this."),
+            ("this.", "and then", "this. and then"),
+            ("garbage.", "beach.", "garbage. beach."),
+            ("you", "You", "you You"),
+            ("Labdien.", "ļoti labi", "Labdien. ļoti labi"),
+            ("안녕하세요", "반갑습니다", "안녕하세요 반갑습니다"),
+            # Overlap is not repeated
+            ("Hello big world.", "big world. Goodbye.", "Hello big world. Goodbye."),
+            ("Hello beautiful b", "beautiful butterfly", "Hello beautiful butterfly"),
+            ("thank you", "you too", "thank you too"),
+            # Letters that match by coincidence are not an overlap
+            ("a long pause", "every time", "a long pause every time"),
+            ("look at this", "is it", "look at this is it"),
+            ("I saw a", "apple", "I saw a apple"),
+            # Space is not doubled, added at the ends or put before punctuation
+            ("Hello ", "world", "Hello world"),
+            ("Hello", " world", "Hello world"),
+            ("Hello", ", world", "Hello, world"),
+            ("", "Hello", "Hello"),
+            ("Hello", "", "Hello"),
+            # Scripts that do not use spaces
+            ("你好。", "今天天气很好", "你好。今天天气很好"),
+            ("今天天气", "天气很好", "今天天气很好"),
+            ("こんにちは", "ありがとう", "こんにちはありがとう"),
+            ("สวัสดี", "ขอบคุณ", "สวัสดีขอบคุณ"),
+        ],
+    )
+    def test_merge(self, text1, text2, expected):
+        assert RecordingTranscriberWidget.merge_text_no_overlap(text1, text2) == expected
+
+
+class TestAppendAndCorrectSpacing:
+    # Pauses in a recording make whisper hallucinate chunks that do not overlap with others
+    CHUNKS = [
+        " There will be some pauses.\n",
+        " this.\n",
+        " and then I will have a larger pause\n",
+        " have a larger pause that will produce\n",
+        " use some random hallucinated garbage.\n",
+        " beach.\n",
+        " you\n",
+        " You\n",
+        " so let's see\n",
+    ]
+    MERGED = (
+        "There will be some pauses. this. and then I will have a larger pause that will produce "
+        "use some random hallucinated garbage. beach. you You so let's see"
+    )
+
+    @pytest.mark.timeout(60)
+    def test_transcript_keeps_spaces_around_hallucinations(self, qtbot, tmp_path):
+        with _widget_ctx(qtbot) as widget:
+            widget.transcriber_mode = RecordingTranscriberMode.APPEND_AND_CORRECT
+            widget.hide_unconfirmed = False
+            widget.export_enabled = True
+            widget.export_file_type = "txt"
+            widget.transcript_export_file = str(tmp_path / "transcript.txt")
+
+            for chunk in self.CHUNKS:
+                widget.on_next_transcription(chunk)
+
+            assert widget.transcription_text_box.toPlainText() == self.MERGED
+            assert (tmp_path / "transcript.txt").read_text(encoding="utf-8") == self.MERGED
+
+    @pytest.mark.timeout(60)
+    def test_spaces_kept_when_hiding_unconfirmed(self, qtbot):
+        with _widget_ctx(qtbot) as widget:
+            widget.transcriber_mode = RecordingTranscriberMode.APPEND_AND_CORRECT
+            widget.hide_unconfirmed = True
+
+            for chunk in self.CHUNKS:
+                widget.on_next_transcription(chunk)
+
+            # The last chunk is not confirmed by an overlap
+            assert widget.transcription_text_box.toPlainText() == self.MERGED.removesuffix(
+                " so let's see"
+            )
+
+    @pytest.mark.timeout(60)
+    def test_translation_keeps_spaces(self, qtbot):
+        with _widget_ctx(qtbot) as widget:
+            widget.transcriber_mode = RecordingTranscriberMode.APPEND_AND_CORRECT
+            widget.hide_unconfirmed = False
+
+            for text in ["Habrá algunas pausas.", "esto.", "y luego"]:
+                widget.on_next_translation(text)
+
+            assert widget.translation_text_box.toPlainText() == "Habrá algunas pausas. esto. y luego"
 
 
 class TestRecordingTranscriberWidgetLineSeparator:
@@ -1696,6 +1793,105 @@ class TestCloseWaitsForWorkerThreads:
 
             assert widget.transcription_thread is None
             translation_thread.wait()
+
+
+class _BlockingWorker(QObject):
+    """Stands in for RecordingTranscriber and Translator: keeps its thread busy
+    until released, like a chunk that is still being processed after a stop."""
+    transcription = pyqtSignal(str)
+    translation = pyqtSignal(str, int)
+    finished = pyqtSignal()
+    error = pyqtSignal(str)
+    amplitude_changed = pyqtSignal(float)
+    average_amplitude_changed = pyqtSignal(float)
+    queue_size_changed = pyqtSignal(int)
+
+    def __init__(self, error_message=None):
+        super().__init__()
+        self.release = threading.Event()
+        self.error_message = error_message
+
+    def start(self):
+        self.release.wait(30)
+        if self.error_message is not None:
+            self.error.emit(self.error_message)
+        else:
+            self.finished.emit()
+
+    def stop_recording(self):
+        pass
+
+    def stop(self):
+        pass
+
+
+class TestRestartWaitsForWorkerThreads:
+    @staticmethod
+    @contextlib.contextmanager
+    def _recording(qtbot, transcriber, translator=None):
+        module = "buzz.widgets.recording_transcriber_widget"
+        with _widget_ctx(qtbot) as widget, \
+                patch(f"{module}.RecordingTranscriber", return_value=transcriber), \
+                patch(f"{module}.Translator", return_value=translator), \
+                patch(f"{module}.QMessageBox.critical"), \
+                patch.object(widget, "reset_recording_amplitude_listener"), \
+                patch("buzz.model_loader.TranscriptionModel.is_available", return_value=True), \
+                patch("buzz.model_loader.TranscriptionModel.get_local_model_path",
+                      return_value="/fake/model"):
+            widget.transcription_options.enable_llm_translation = translator is not None
+            try:
+                widget.on_record_button_clicked()
+                qtbot.waitUntil(widget.transcription_thread.isRunning, timeout=5000)
+                yield widget
+            finally:
+                transcriber.release.set()
+                if translator is not None:
+                    translator.release.set()
+                qtbot.waitUntil(lambda: not widget._has_worker_threads(), timeout=5000)
+
+    @pytest.mark.timeout(60)
+    def test_record_button_disabled_until_transcription_thread_finishes(self, qtbot):
+        transcriber = _BlockingWorker()
+        with self._recording(qtbot, transcriber) as widget:
+            widget.record_button.click()
+
+            assert widget.current_status == widget.RecordingStatus.STOPPED
+            assert not widget.record_button.isEnabled()
+
+            # Changing options must not enable it either
+            widget.reset_transcriber_controls()
+            assert not widget.record_button.isEnabled()
+
+            thread = widget.transcription_thread
+            widget.record_button.click()
+            assert widget.transcription_thread is thread
+
+            transcriber.release.set()
+            qtbot.waitUntil(widget.record_button.isEnabled, timeout=5000)
+            assert widget.transcription_thread is None
+
+    @pytest.mark.timeout(60)
+    def test_record_button_disabled_until_translation_thread_finishes(self, qtbot):
+        transcriber, translator = _BlockingWorker(), _BlockingWorker()
+        with self._recording(qtbot, transcriber, translator) as widget:
+            widget.record_button.click()
+
+            transcriber.release.set()
+            qtbot.waitUntil(lambda: widget.transcription_thread is None, timeout=5000)
+            assert not widget.record_button.isEnabled()
+
+            translator.release.set()
+            qtbot.waitUntil(widget.record_button.isEnabled, timeout=5000)
+            assert widget.translation_thread is None
+
+    @pytest.mark.timeout(60)
+    def test_transcriber_error_stops_translator(self, qtbot):
+        transcriber, translator = _BlockingWorker(error_message="failed"), _BlockingWorker()
+        translator.stop = translator.release.set
+        with self._recording(qtbot, transcriber, translator) as widget:
+            transcriber.release.set()
+            qtbot.waitUntil(lambda: not widget._has_worker_threads(), timeout=5000)
+            assert widget.record_button.isEnabled()
 
 
 class TestCopyButtonReset:

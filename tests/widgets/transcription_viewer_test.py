@@ -1,5 +1,9 @@
+import gc
 import sys
+import threading
+import time
 import uuid
+import weakref
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -320,6 +324,119 @@ class TestTranscriptionViewerWidget:
         assert [segment.text for segment in segments] == ["Bien", "venue dans"]
         assert transcription_dao.find_by_id(transcription.id).status == "completed"
 
+    @pytest.mark.parametrize("create_new", [True, False], ids=["new transcript", "in place"])
+    def test_failed_merge_does_not_stay_in_progress(
+            self, qtbot, transcription, transcription_service, transcription_dao, create_new
+    ):
+        transcription.word_level_timings = 1
+        updated_ids = []
+        widget = TranscriptionResizerWidget(
+            transcription=transcription,
+            transcription_service=transcription_service,
+        )
+        # Block the toggled signal, it would persist the choice to the user's settings
+        with QSignalBlocker(widget.create_new_transcript_checkbox):
+            widget.create_new_transcript_checkbox.setChecked(create_new)
+        qtbot.add_widget(widget)
+        widget.transcriptions_updated.connect(updated_ids.append)
+
+        with patch(
+                'buzz.widgets.transcription_viewer.transcription_resizer_widget.whisper_audio.load_audio',
+                side_effect=RuntimeError("No such file")
+        ):
+            widget.on_merge_button_clicked()
+            with qtbot.wait_signal(widget.thread.finished, timeout=10_000):
+                pass
+
+        old_segments = transcription_service.get_transcription_segments(transcription.id_as_uuid)
+        assert [segment.text for segment in old_segments] == ["Bien", "venue dans"]
+        assert transcription_dao.find_by_id(transcription.id).status == "completed"
+        if create_new:
+            copy = transcription_dao.find_by_id(str(widget.new_transcript_id))
+            assert copy.status == "failed"
+            assert copy.error_message == "No such file"
+            # Once when the copy appears and once when it fails
+            assert updated_ids == [widget.new_transcript_id] * 2
+        else:
+            assert updated_ids == []
+
+    def test_running_merge_outlives_its_viewer(
+            self, qtbot, transcription, transcription_service, transcription_dao
+    ):
+        transcription.word_level_timings = 1
+        widget = TranscriptionResizerWidget(
+            transcription=transcription,
+            transcription_service=transcription_service,
+        )
+        # Block the toggled signal, it would persist the choice to the user's settings
+        with QSignalBlocker(widget.create_new_transcript_checkbox):
+            widget.create_new_transcript_checkbox.setChecked(True)
+
+        release = threading.Event()
+        try:
+            with patch.object(
+                    TranscriptionWorker, "merge",
+                    lambda worker: release.wait(10) and [Segment(0, 100, "merged")]
+            ):
+                widget.on_merge_button_clicked()
+                new_id = widget.new_transcript_id
+                assert widget in TranscriptionResizerWidget._running_merges
+
+                # Closing or replacing the viewer drops its reference to the dialog
+                widget_ref = weakref.ref(widget)
+                del widget
+                gc.collect()
+                assert widget_ref() is not None
+
+                release.set()
+                qtbot.wait_until(
+                    lambda: not TranscriptionResizerWidget._running_merges, timeout=10_000
+                )
+        finally:
+            release.set()
+
+        assert transcription_dao.find_by_id(str(new_id)).status == "completed"
+        segments = transcription_service.get_transcription_segments(new_id)
+        assert [segment.text for segment in segments] == ["merged"]
+
+    @pytest.mark.parametrize("fails", [False, True], ids=["completes", "fails"])
+    def test_quitting_abandons_running_merges(
+            self, qtbot, transcription, transcription_service, transcription_dao, fails
+    ):
+        transcription.word_level_timings = 1
+        widget = TranscriptionResizerWidget(
+            transcription=transcription,
+            transcription_service=transcription_service,
+        )
+        # Block the toggled signal, it would persist the choice to the user's settings
+        with QSignalBlocker(widget.create_new_transcript_checkbox):
+            widget.create_new_transcript_checkbox.setChecked(False)
+        qtbot.add_widget(widget)
+
+        started = threading.Event()
+
+        def merge(worker):
+            started.set()
+            time.sleep(0.3)
+            if fails:
+                raise RuntimeError("No such file")
+            return [Segment(0, 100, "merged")]
+
+        with patch.object(TranscriptionWorker, "merge", merge), \
+                patch.object(transcription_service, "replace_transcription_segments") as replace:
+            widget.on_merge_button_clicked()
+            assert started.wait(10)
+
+            TranscriptionResizerWidget.stop_running_merges()
+
+            assert widget.thread.isFinished()
+            assert not TranscriptionResizerWidget._running_merges
+            # Deliver the result the worker sent meanwhile
+            qtbot.wait(50)
+            replace.assert_not_called()
+
+        assert transcription_dao.find_by_id(transcription.id).status == "completed"
+
     def test_on_merge_button_clicked(self, qtbot: QtBot, transcription, transcription_service):
         # Prerequisite: Merge button is only enabled if word_level_timings is True
         transcription.word_level_timings = True
@@ -361,7 +478,7 @@ class TestTranscriptionViewerWidget:
             mock_signal.emit.assert_called_once_with(new_transcript_id)
 
             # 4. The regroup string is constructed.
-            expected_regroup_string_with_bug = 'mg=0.2++42+1_sp=.* /./. /。/?/? /？/!/! /！/,/, _sl=42'
+            expected_regroup_string_with_bug = 'mg=0.2++42+1_sp=.* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, _sl=42'
 
             # 5. Worker is created with the correct arguments
             mock_worker_class.assert_called_once()
@@ -447,6 +564,39 @@ class TestTranscriptionViewerWidget:
             assert emitted_segments[0].end == 2000
             assert emitted_segments[0].text == "Hello"
 
+    def test_transcription_worker_ends_sentences_at_urdu_and_hindi_marks(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao, transcription_service
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="ur",
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for index, word in enumerate("موسم اچھا ہے۔ آپ کہاں ہیں؟ मैं ठीक हूँ। گھر پر۔".split()):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(index * 300, index * 300 + 300, word, "", str(id))
+            )
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        transcript = worker.get_transcript(None)
+
+        assert [segment["text"].strip() for segment in transcript["segments"]] == [
+            "موسم اچھا ہے۔", "آپ کہاں ہیں؟", "मैं ठीक हूँ।", "گھر پر۔"
+        ]
+
     def test_transcription_worker_merges_segments_closer_than_gap(
             self, qtbot: QtBot, transcription_dao, transcription_segment_dao, transcription_service
     ):
@@ -482,6 +632,103 @@ class TestTranscriptionViewerWidget:
         assert len(emitted_segments) == 1
         assert emitted_segments[0].start == 40
         assert emitted_segments[0].end == 2000
+
+    def test_transcription_worker_joins_cantonese_words_without_spaces(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao, transcription_service
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="yue",
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        # Word-level timings give one segment per character for Cantonese
+        transcription_segment_dao.insert(TranscriptionSegment(0, 100, "今", "", str(id)))
+        transcription_segment_dao.insert(TranscriptionSegment(100, 200, "日", "", str(id)))
+        transcription_segment_dao.insert(TranscriptionSegment(200, 300, "好。", "", str(id)))
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        transcript = worker.get_transcript(None)
+
+        segment = transcript["segments"][0]
+        assert segment["text"] == "今日好。"
+        assert [word["word"] for word in segment["words"]] == ["今", "日", "好。"]
+
+    @pytest.mark.parametrize("language", ["yue", "zh"])
+    def test_transcription_worker_keeps_spaces_in_translations(
+            self, transcription_dao, transcription_segment_dao, transcription_service, language
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                # Language of the audio, the text is in English
+                language=language,
+                task=Task.TRANSLATE.value,
+                model_type=ModelType.WHISPER_CPP.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for i, text in enumerate(["It", "is", "good."]):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(i * 100, i * 100 + 100, text, "", str(id))
+            )
+
+        worker = TranscriptionWorker(
+            transcription=transcription_dao.find_by_id(str(id)),
+            transcription_options=MagicMock(),
+            transcription_service=transcription_service,
+            regroup_string="mg=0.2",
+        )
+
+        assert worker.get_transcript(None)["segments"][0]["text"] == "It is good. "
+
+    @pytest.mark.parametrize("view_mode", [ViewMode.TEXT, ViewMode.SPEAKERS])
+    def test_text_views_join_cantonese_words_without_spaces(
+            self, qtbot: QtBot, transcription_dao, transcription_segment_dao,
+            transcription_service, shortcuts, view_mode
+    ):
+        id = uuid.uuid4()
+        transcription_dao.insert(
+            Transcription(
+                id=str(id),
+                status="completed",
+                file=test_audio_path,
+                language="yue",
+                word_level_timings=1,
+                task=Task.TRANSCRIBE.value,
+                model_type=ModelType.WHISPER.value,
+                whisper_model_size=WhisperModelSize.TINY.value,
+            )
+        )
+        for i, text in enumerate("今日好"):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(i * 100, i * 100 + 100, text, "", str(id))
+            )
+
+        widget = TranscriptionViewerWidget(
+            transcription_dao.find_by_id(str(id)), transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.view_mode = view_mode
+        widget.reset_view()
+
+        assert "今日好" in widget.text_display_box.toPlainText()
+        widget.close()
 
     # TODO - Fix this test on Windows, should work.
     #  Possibly the `on_loop_toggle_changed` gets triggered on setChecked

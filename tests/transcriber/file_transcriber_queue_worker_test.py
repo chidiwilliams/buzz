@@ -3,7 +3,8 @@ import subprocess
 import unittest.mock
 import uuid
 from pathlib import Path
-from PyQt6.QtCore import QCoreApplication, QThread
+from PyQt6 import sip
+from PyQt6.QtCore import QCoreApplication, QThread, pyqtSlot
 from buzz.file_transcriber_queue_worker import (
     FileTranscriberQueueWorker,
     _probe_audio,
@@ -226,7 +227,7 @@ class TestFileTranscriberQueueWorker:
         simple_worker.current.task = task
 
         # Create a temporary file to simulate speech extraction output
-        speech_file = tmp_path / "audio_speech.mp3"
+        speech_file = tmp_path / "audio_buzz_speech.mp3"
         speech_file.write_bytes(b"fake audio data")
         simple_worker.speech_path = speech_file
 
@@ -337,7 +338,7 @@ class TestFileTranscriberQueueWorkerRun:
         task.file_path = previous_path
         downloaded = tmp_path / "audio.wav"
         downloaded.touch()
-        speech = tmp_path / "audio_speech.mp3"
+        speech = tmp_path / "audio_buzz_speech.mp3"
         # Each step records the file it was handed, in the order it ran.
         steps = []
 
@@ -441,6 +442,41 @@ class TestFileTranscriberQueueWorkerRun:
         extract.assert_not_called()
         start.assert_not_called()
 
+    def test_download_thread_exits_before_transcription_starts(
+        self, simple_worker, mocker, qtbot
+    ):
+        """Overlapping the two threads can deadlock on the GIL and Qt's locks."""
+
+        class SlowToExitTranscriber(FileTranscriber):
+            @pyqtSlot()
+            def download(self):
+                self.completed.emit([])
+                time.sleep(0.3)
+
+        mocker.patch(
+            "buzz.file_transcriber_queue_worker.FileTranscriber", SlowToExitTranscriber
+        )
+        thread_was_running = []
+
+        def start_transcription():
+            thread_was_running.append(thread.isRunning())
+            simple_worker._on_task_finished()
+
+        mocker.patch.object(
+            simple_worker, "_start_transcription", side_effect=start_transcription
+        )
+        task = self._make_task()
+        task.source = FileTranscriptionTask.Source.URL_IMPORT
+        simple_worker.trigger_run.disconnect(simple_worker.run)
+        simple_worker.tasks_queue.put(task)
+
+        simple_worker.run()
+        thread = simple_worker.current.transcriber_thread
+        qtbot.waitUntil(lambda: bool(thread_was_running))
+
+        assert thread_was_running == [False]
+        qtbot.waitUntil(lambda: not simple_worker.is_running)
+
     def test_url_canceled_during_download_does_not_start_transcription(
         self, simple_worker, mocker
     ):
@@ -536,7 +572,7 @@ class TestFileTranscriberQueueWorkerRun:
         simple_worker.current.task = task
         simple_worker.current.activity_token = uuid.uuid4()
         simple_worker.is_running = True
-        speech_file = tmp_path / "audio_speech.mp3"
+        speech_file = tmp_path / "audio_buzz_speech.mp3"
 
         def extract(file_path, speech_path, _device):
             Path(speech_path).write_bytes(b"speech")
@@ -566,7 +602,7 @@ class TestFileTranscriberQueueWorkerRun:
         simple_worker.current.task = task
         simple_worker.current.activity_token = uuid.uuid4()
         simple_worker.is_running = True
-        partial = tmp_path / "audio_speech.mp3"
+        partial = tmp_path / "audio_buzz_speech.mp3"
 
         def killed_by_cancel(_file_path, speech_path, _device):
             # The child is terminated mid-write and never reports a result.
@@ -589,6 +625,45 @@ class TestFileTranscriberQueueWorkerRun:
         assert not partial.exists()
         assert not simple_worker.is_running
         assert simple_worker.current.activity_token is None
+
+    @pytest.mark.parametrize("fails", [False, True])
+    def test_speech_extraction_keeps_file_of_the_user(
+        self, simple_worker, mocker, qtbot, tmp_path, fails
+    ):
+        """A "talk_speech.mp3" next to "talk.mp4" belongs to the user."""
+        (tmp_path / "talk.mp4").write_bytes(b"video")
+        (tmp_path / "talk_speech.mp3").write_bytes(b"recording of the user")
+        task = self._make_task(extract_speech=True)
+        task.file_path = str(tmp_path / "talk.mp4")
+
+        def extract(_file_path, speech_path, _device):
+            Path(speech_path).write_bytes(b"extracted speech")
+            return "ok"
+
+        def transcribe(transcriber):
+            path = Path(transcriber.transcription_task.file_path)
+            assert path.read_bytes() == b"extracted speech"
+            if fails:
+                raise RuntimeError("no model")
+            return [Segment(0, 1000, "Hello")]
+
+        mocker.patch.object(simple_worker, "_extract_speech", side_effect=extract)
+        mocker.patch.object(
+            WhisperFileTranscriber, "transcribe", autospec=True, side_effect=transcribe
+        )
+        simple_worker.trigger_run.disconnect(simple_worker.run)
+        simple_worker.add_task(task)
+
+        simple_worker.run()
+        thread = simple_worker.current.transcriber_thread
+        qtbot.waitUntil(lambda: sip.isdeleted(thread) and not simple_worker.is_running)
+
+        assert (tmp_path / "talk_speech.mp3").read_bytes() == b"recording of the user"
+        # The extracted speech is gone, also after a failed transcription
+        assert sorted(path.name for path in tmp_path.iterdir()) == [
+            "talk.mp4",
+            "talk_speech.mp3",
+        ]
 
     def _make_task(self, model_type=ModelType.WHISPER_CPP, extract_speech=False):
         options = TranscriptionOptions(
@@ -628,6 +703,57 @@ class TestFileTranscriberQueueWorkerRun:
             unittest.mock.call(True),
             unittest.mock.call(False),
         ]
+
+    def _restart(self, simple_worker, task):
+        """Cancel a task and queue it again, as Restart Transcription does."""
+        simple_worker.cancel_task(task.uid)
+        restarted_task = self._make_task()
+        restarted_task.uid = task.uid
+        simple_worker.add_task(restarted_task)
+        return restarted_task
+
+    def test_task_restarted_while_queued_runs_once(self, simple_worker):
+        busy_spy = unittest.mock.Mock()
+        simple_worker.queue_busy_changed.connect(busy_spy)
+        simple_worker.trigger_run.disconnect(simple_worker.run)
+        task = self._make_task()
+        simple_worker.add_task(task)
+        restarted_task = self._restart(simple_worker, task)
+        simple_worker.tasks_queue.put(None)
+
+        assert simple_worker._get_next_task()
+        assert simple_worker.current.task is restarted_task
+        simple_worker._on_task_finished()
+
+        assert not simple_worker._get_next_task()
+        assert busy_spy.call_args_list == [
+            unittest.mock.call(True),
+            unittest.mock.call(False),
+        ]
+
+    def test_restart_does_not_resume_run_canceled_during_plugin_hooks(
+        self, simple_worker, mocker
+    ):
+        simple_worker.trigger_run.disconnect(simple_worker.run)
+        create_transcriber = mocker.patch.object(simple_worker, "_create_transcriber")
+        mocker.patch.object(simple_worker, "_setup_transcriber_thread")
+        task = self._make_task()
+        restarted_tasks = []
+
+        def run_plugins():
+            if not restarted_tasks:
+                restarted_tasks.append(self._restart(simple_worker, task))
+            return True
+
+        mocker.patch.object(simple_worker, "_run_plugins", side_effect=run_plugins)
+        simple_worker.add_task(task)
+
+        simple_worker.run()
+        create_transcriber.assert_not_called()
+
+        simple_worker.run()
+        create_transcriber.assert_called_once_with()
+        assert simple_worker.current.task is restarted_tasks[0]
 
     def test_run_stops_on_sentinel(self, simple_worker, qapp):
         completed_spy = unittest.mock.Mock()
