@@ -222,7 +222,9 @@ class ModelsPreferencesWidget(QWidget):
         self.download_button.setVisible(path is None and not is_custom)
         self.download_button.setEnabled(not is_custom)
         self.delete_button.setVisible(self.model.is_deletable())
-        self.show_file_location_button.setVisible(self.model.is_deletable())
+        self.show_file_location_button.setVisible(
+            path is not None and self.model.is_deletable()
+        )
 
         # Rename is only for a selected Whisper.cpp custom model.
         self.rename_button.setVisible(

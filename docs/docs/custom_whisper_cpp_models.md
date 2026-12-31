@@ -43,6 +43,10 @@ selector. If Buzz downloaded the model file, that file is also deleted. If you a
 model that was already on your computer, only the list entry is removed — your original
 file is left untouched.
 
+A model whose file has been moved or deleted is not offered in the transcription model
+selector. Delete it in **Preferences → Models**, then add the file again from its new
+location.
+
 ## Upgrading from earlier versions
 
 Earlier versions of Buzz supported a single custom Whisper.cpp model stored as

@@ -139,9 +139,17 @@ def add_custom_model(
         path=path,
         source_url=source_url,
     )
-    # Replace an existing entry with the same id instead of duplicating it.
-    models = [m for m in models if m.id != model.id]
-    models.append(model)
+    for index, existing in enumerate(models):
+        # Replace an existing entry with the same id instead of duplicating it.
+        if existing.id == model.id:
+            models[index] = model
+            break
+    else:
+        if model.id == LEGACY_CUSTOM_MODEL_ID:
+            # get_custom_models lists the legacy model first, keep it there.
+            models.insert(0, model)
+        else:
+            models.append(model)
     _save_stored(models)
     return model
 
@@ -182,17 +190,6 @@ def custom_model_name_exists(
         if model.id == exclude_id:
             continue
         if model.name.strip().casefold() == target:
-            return True
-    return False
-
-
-def is_registered_model_file(model_root_dir: str, path: str) -> bool:
-    """Whether ``path`` is already registered by one of the custom models."""
-    if not path:
-        return False
-    normalized = os.path.normcase(os.path.abspath(path))
-    for model in get_custom_models(model_root_dir):
-        if model.path and os.path.normcase(os.path.abspath(model.path)) == normalized:
             return True
     return False
 

@@ -518,6 +518,12 @@ class TranscriptionModel:
                 raise Exception("Unknown model type")
 
     def is_deletable(self):
+        if (self.model_type == ModelType.WHISPER_CPP
+                and self.whisper_model_size == WhisperModelSize.CUSTOM
+                and getattr(self, "custom_model_id", None)):
+            # The registry entry can be removed even if the model file is gone.
+            return True
+
         return (
             self.model_type == ModelType.WHISPER
             or self.model_type == ModelType.WHISPER_CPP

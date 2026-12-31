@@ -92,6 +92,17 @@ class TestRenameAndDuplicates:
         models = get_custom_models(str(isolated_registry))
         assert [(m.id, m.name) for m in models] == [(model.id, "Hebrew Turbo")]
 
+    def test_rename_keeps_list_order(self, isolated_registry):
+        root = str(isolated_registry)
+        _write_model_file(os.path.join(root, LEGACY_CUSTOM_MODEL_FILENAME))
+        first = add_custom_model(name="First", path="/models/first.bin")
+        add_custom_model(name="Second", path="/models/second.bin")
+
+        rename_custom_model(root, first.id, "Renamed")
+        rename_custom_model(root, LEGACY_CUSTOM_MODEL_ID, "Legacy")
+
+        assert [m.name for m in get_custom_models(root)] == ["Legacy", "Renamed", "Second"]
+
     def test_rename_unknown_id_returns_none(self, isolated_registry):
         assert rename_custom_model(str(isolated_registry), "nope", "X") is None
 

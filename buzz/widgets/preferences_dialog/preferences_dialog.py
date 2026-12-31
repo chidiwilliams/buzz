@@ -91,9 +91,6 @@ class PreferencesDialog(QDialog):
 
         self.setLayout(layout)
 
-        # Keep a comfortable default size, but a modest minimum so the dialog
-        # still fits—and stays resizable—on short screens, with the Ok/Cancel
-        # buttons reachable.
-        self.setMinimumHeight(400)
+        # Tall enough to show the rows of every tab without clipping them.
+        self.setMinimumHeight(800)
         self.setMinimumWidth(650)
-        self.resize(650, 750)
