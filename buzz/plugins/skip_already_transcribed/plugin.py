@@ -18,6 +18,8 @@ _ = plugin_gettext(__file__)
 
 logger = logging.getLogger(__name__)
 
+_CUE_ARROW = r"[ \t]+-->[ \t]+"
+
 
 class SkipAlreadyTranscribedPlugin(BuzzPlugin):
     metadata = PluginMetadata(
@@ -72,7 +74,13 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             return None
 
         if context.config.get("check_result_files"):
-            segments = self._find_result_file_segments(file_path, task, context)
+            stem = Path(file_path).stem
+            segments = self._find_result_file_segments(file_path, stem, task, context)
+            if segments is None and stem.endswith("_speech"):
+                # Buzz 1.4.5 and older left "_speech" out of the exported name
+                segments = self._find_result_file_segments(
+                    file_path, stem[: -len("_speech")], task, context
+                )
             if segments is not None:
                 context.log.info(
                     "Skipping transcription: found existing result file for %s",
@@ -91,13 +99,12 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
 
         return None
 
-    def _find_result_file_segments(self, file_path: str, task, context: PluginContext):
+    def _find_result_file_segments(
+        self, file_path: str, stem: str, task, context: PluginContext
+    ):
         from buzz.paths import safe_filename_component
         from buzz.transcriber.transcriber import OutputFormat
 
-        stem = Path(file_path).stem
-        if stem.endswith("_speech"):
-            stem = stem[:-7]
         # Match the name get_output_file_path writes, e.g. "what?" -> "what_"
         stem = safe_filename_component(stem)
 
@@ -162,7 +169,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         part of the cue text, so it ends a cue only if a new cue follows: a
         timestamp line, optionally after a cue number or identifier.
         """
-        timestamp_line = re.compile(r"\s*[\d:.,]+ --> ")
+        timestamp_line = re.compile(rf"\s*[\d:.,]+{_CUE_ARROW}")
         lines = text.strip().split("\n")
         blocks = [[]]
         blank_lines = []
@@ -191,7 +198,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             if len(lines) < 3:
                 continue
             m = re.match(
-                r"(\d+:\d+:\d+,\d+) --> (\d+:\d+:\d+,\d+)", lines[1]
+                rf"(\d+:\d+:\d+,\d+){_CUE_ARROW}(\d+:\d+:\d+,\d+)", lines[1]
             )
             if not m:
                 continue
@@ -202,25 +209,27 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         return segments
 
     def _parse_vtt(self, text: str) -> List:
-        from buzz.transcriber.transcriber import Segment
+        from buzz.transcriber.transcriber import Segment, webvtt_cue_arrows
 
         timestamp = r"(\d+:\d+:\d+\.\d+|[0-5]\d:[0-5]\d\.\d{3})"
+        timing = re.compile(rf"{timestamp}{_CUE_ARROW}{timestamp}")
         segments = []
         blocks = self._split_cues(text)
         for block in blocks:
             lines = block.strip().splitlines()
             if len(lines) < 2 or re.match(r"NOTE(?:\s|$)", lines[0]):
                 continue
-            m = re.match(rf"{timestamp} --> {timestamp}", lines[0])
+            m = timing.match(lines[0])
             body_start = 1
             if not m and len(lines) >= 3:
-                m = re.match(rf"{timestamp} --> {timestamp}", lines[1])
+                m = timing.match(lines[1])
                 body_start = 2
             if not m:
                 continue
             start = self._ts_to_ms(m.group(1))
             end = self._ts_to_ms(m.group(2))
             body = "\n".join(lines[body_start:])
+            body = webvtt_cue_arrows(body, encode=False)
             segments.append(Segment(start=start, end=end, text=body))
         return segments
 

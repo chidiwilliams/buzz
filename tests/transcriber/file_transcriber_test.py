@@ -156,6 +156,7 @@ def test_url_download_uses_reported_path_instead_of_title(
             downloaded_file = tmp_path / "actual-yt-dlp-output.m4a"
             downloaded_file.write_bytes(b"downloaded audio")
             return {
+                "id": "dQw4w9WgXcQ",
                 "title": title,
                 "requested_downloads": [{"filepath": str(downloaded_file)}],
             }
@@ -184,6 +185,7 @@ def test_url_download_uses_reported_path_instead_of_title(
     assert Path(transcriber.transcription_task.file_path).is_file()
     assert Path(transcriber.transcription_task.file_path).name == "audio.wav"
     assert transcriber.transcription_task.display_name == title
+    assert transcriber.transcription_task.media_id == "dQw4w9WgXcQ"
     assert title not in " ".join(calls["ffmpeg"])
 
 
@@ -239,6 +241,25 @@ def test_downloaded_file_path_rejects_missing_reported_file(tmp_path):
         FileNotFoundError, match=r"yt-dlp output does not exist: .*missing\.webm"
     ):
         _downloaded_file_path({"filepath": str(missing)})
+
+
+def test_url_download_takes_only_the_linked_video_of_a_playlist(monkeypatch, tmp_path):
+    transcriber = make_transcriber()
+    options = {}
+    downloaded_file = tmp_path / "source.webm"
+    downloaded_file.write_bytes(b"downloaded audio")
+    monkeypatch.setattr(FakeYoutubeDL, "downloaded_file", downloaded_file)
+    monkeypatch.setattr(
+        FakeYoutubeDL, "on_extract", lambda ydl: options.update(ydl.options)
+    )
+    monkeypatch.setattr("yt_dlp.YoutubeDL", FakeYoutubeDL)
+    monkeypatch.setattr(
+        "buzz.transcriber.file_transcriber.subprocess.Popen", fake_popen()
+    )
+
+    transcriber._download_from_url()
+
+    assert options["noplaylist"] is True
 
 
 def test_url_download_rejects_ffmpeg_failure_with_empty_stderr(
@@ -643,3 +664,40 @@ def test_export_creates_missing_output_directory(tmp_path, monkeypatch):
         "whisper-french.srt",
         "whisper-french.txt",
     ]
+
+
+def test_export_keeps_speech_at_the_end_of_a_file_name(tmp_path, monkeypatch):
+    """Two different files, so neither transcript may replace the other."""
+    for file_name in ["wedding.mp4", "wedding_speech.mp4"]:
+        transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+        transcriber.transcription_task.file_path = str(tmp_path / file_name)
+        monkeypatch.setattr(
+            transcriber,
+            "transcribe",
+            lambda text=file_name: [Segment(0, 1000, text)],
+        )
+        transcriber.run()
+
+    assert sorted(os.listdir(tmp_path)) == [
+        "wedding.srt",
+        "wedding.txt",
+        "wedding_speech.srt",
+        "wedding_speech.txt",
+    ]
+    for stem in ["wedding", "wedding_speech"]:
+        transcript = (tmp_path / f"{stem}.txt").read_text(encoding="utf-8")
+        assert transcript.strip() == f"{stem}.mp4"
+
+
+@pytest.mark.parametrize("stem", ["wedding", "wedding_speech"])
+def test_export_after_speech_extraction_is_named_after_the_original_file(
+    tmp_path, monkeypatch, stem
+):
+    transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+    # As FileTranscriberQueueWorker leaves the task after extracting speech
+    transcriber.transcription_task.original_file_path = str(tmp_path / f"{stem}.mp4")
+    transcriber.transcription_task.file_path = str(tmp_path / f"{stem}_speech.mp3")
+
+    transcriber.run()
+
+    assert sorted(os.listdir(tmp_path)) == [f"{stem}.srt", f"{stem}.txt"]

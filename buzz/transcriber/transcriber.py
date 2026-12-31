@@ -1,7 +1,10 @@
 import copy
 import datetime
 import enum
+import html
+import logging
 import os
+import re
 import uuid
 from dataclasses import dataclass, field
 from random import randint
@@ -9,6 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple, Set
 
 from dataclasses_json import dataclass_json, config, Exclude
 
+from buzz import metadata_cache
 from buzz.locale import _
 from buzz.model_loader import TranscriptionModel
 from buzz.paths import safe_filename_component
@@ -141,6 +145,106 @@ LANGUAGES = {
     "yue": _("Cantonese"),
 }
 
+# Languages written without spaces between words. Word-level timings give one
+# segment per character for these.
+NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
+
+
+def segment_separator(
+    language: Optional[str],
+    task: "Task | str | None",
+    word_level_timings: "bool | int | None",
+    transcription_id: "uuid.UUID | str | None" = None,
+) -> str:
+    """Return what to put between segments when joining them into running text.
+
+    Nothing for word-level segments of a language written without spaces. Whole
+    sentences keep the space, as do translations, which are in English.
+    ``strip_segment_text`` keeps the spaces such a language does have.
+
+    Without a language, the one the engine detected for ``transcription_id`` is
+    used.
+    """
+    if not word_level_timings or task in (Task.TRANSLATE, Task.TRANSLATE.value):
+        return " "
+    if not language and transcription_id is not None:
+        language = metadata_cache.detected_language(transcription_id)
+    return "" if language in NON_SPACE_LANGUAGES else " "
+
+
+DEFAULT_PARAGRAPH_SPLIT_TIME = 2000
+
+
+def get_paragraph_split_time() -> int:
+    """Return the silence, in milliseconds, that starts a new paragraph."""
+    value = os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME")
+    if value is None:
+        return DEFAULT_PARAGRAPH_SPLIT_TIME
+    try:
+        return int(value)
+    except ValueError:
+        logging.warning(
+            "Invalid BUZZ_PARAGRAPH_SPLIT_TIME %r, using %s",
+            value,
+            DEFAULT_PARAGRAPH_SPLIT_TIME,
+        )
+        return DEFAULT_PARAGRAPH_SPLIT_TIME
+
+
+# Only the timing arrow and its escaped spellings are special here. Leave
+# unrelated WebVTT markup and character references alone.
+_WEBVTT_ARROW = re.compile(r"--(>|&(?:amp;)*gt;)")
+
+
+def webvtt_cue_arrows(text: str, *, encode: bool) -> str:
+    """Escape timing arrows for export, or undo one layer on import."""
+    transform = html.escape if encode else html.unescape
+    return _WEBVTT_ARROW.sub(lambda match: "--" + transform(match[1]), text)
+
+
+def strip_segment_text(text: str, separator: str) -> str:
+    """Strip a segment's text before joining it with ``segment_separator``.
+
+    Without a separator, a space after the text is the engine's own, for example
+    between English words in Chinese speech, and stays.
+    """
+    stripped = text.strip()
+    if stripped and not separator and text[-1].isspace():
+        return stripped + " "
+    return stripped
+
+
+def strip_segments(segments: List[Segment], separator: str) -> None:
+    """Strip the text of new segments.
+
+    Engines put a word's space before it. Without a separator, it is kept after
+    the previous word, where it doesn't indent the text.
+    """
+    previous = None
+    for segment in segments:
+        if previous and not separator and segment.text[:1].isspace():
+            previous.text = previous.text.rstrip() + " "
+        segment.text = strip_segment_text(segment.text, separator)
+        if segment.text:
+            previous = segment
+
+
+def join_words(texts: List[str], separator: str) -> List[str]:
+    """Add the spaces between words, for stable-ts to regroup them.
+
+    Without a separator, the words' own spaces are moved from after a word to
+    before the next one. stable-ts looks for punctuation at the end of a word,
+    so a space there would split "。" from its sentence.
+    """
+    if separator:
+        return [text + separator for text in texts]
+    words = []
+    space = ""
+    for text in texts:
+        words.append(space + text.rstrip())
+        space = " " if text[-1:].isspace() else ""
+    return words
+
 
 @dataclass()
 class TranscriptionOptions:
@@ -211,6 +315,7 @@ class FileTranscriptionTask:
     merge_speaker_sentences: bool = True
     url: Optional[str] = None
     display_name: Optional[str] = None
+    media_id: Optional[str] = None  # The site's id of URL media, e.g. a YouTube video id
     fraction_downloaded: float = 0.0
 
     def __post_init__(self):
@@ -271,9 +376,6 @@ def get_output_file_path(
     display_name: str | None = None,
 ):
     input_file_name = display_name or os.path.splitext(os.path.basename(file_path))[0]
-    # Remove "_speech" suffix from extracted speech files
-    if input_file_name.endswith("_speech"):
-        input_file_name = input_file_name[:-7]
     input_file_name = safe_filename_component(input_file_name)
     date_time_now = datetime.datetime.now().strftime("%d-%b-%Y %H-%M-%S")
 

@@ -13,12 +13,14 @@ already bundled with Buzz.
 import logging
 import os
 
+from buzz.openai_api import CHAT_MODELS, create_chat_completion, is_openai_url
 from buzz.plugins.base import (
     BuzzPlugin,
     ConfigField,
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    export_file_path,
     plugin_gettext,
 )
 
@@ -27,6 +29,10 @@ logger = logging.getLogger(__name__)
 # Translator for this plugin's user-facing strings. Translations live in
 # ``locale/<locale>.json`` next to this file; missing strings fall through.
 _ = plugin_gettext(__file__)
+
+# Saved in the settings by versions that had it as the default. OpenAI retires it
+# in January 2027.
+RETIRED_DEFAULT_MODEL = "gpt-4o-mini"
 
 DEFAULT_PROMPT = (
     "You are a helpful assistant. Summarise the following transcript into a "
@@ -63,7 +69,8 @@ class AISummaryPlugin(BuzzPlugin):
                 key="model",
                 label=_("Model"),
                 type=ConfigFieldType.TEXT,
-                default="gpt-4o-mini",
+                default="",
+                placeholder=CHAT_MODELS[0],
             ),
             ConfigField(
                 key="prompt",
@@ -130,19 +137,25 @@ class AISummaryPlugin(BuzzPlugin):
             return None
 
         base_url = (cfg.get("api_url") or "").strip() or None
-        model = (cfg.get("model") or "gpt-4o-mini").strip()
+        model = (cfg.get("model") or "").strip()
         prompt = (cfg.get("prompt") or DEFAULT_PROMPT).strip()
 
         try:
             client = OpenAI(api_key=cfg["api_key"], base_url=base_url, max_retries=0)
-            completion = client.chat.completions.create(
-                model=model,
-                messages=[
+            # The client's URL, as it can also come from OPENAI_BASE_URL
+            if model == RETIRED_DEFAULT_MODEL and is_openai_url(client.base_url):
+                model = ""
+            options = {
+                "messages": [
                     {"role": "system", "content": prompt},
                     {"role": "user", "content": transcript},
                 ],
-                timeout=120.0,
-            )
+                "timeout": 120.0,
+            }
+            if model:
+                completion = client.chat.completions.create(model=model, **options)
+            else:
+                completion = create_chat_completion(client, **options)
         except Exception as exc:
             context.log.error("AI Summary request failed: %s", exc)
             return None
@@ -155,12 +168,11 @@ class AISummaryPlugin(BuzzPlugin):
     def _write_file(self, cfg, task, summary, context):
         try:
             source_path = task.original_file_path or task.file_path or "transcript"
-            stem = os.path.splitext(os.path.basename(source_path))[0]
             folder = (cfg.get("output_folder") or "").strip()
             if not folder:
                 folder = os.path.dirname(source_path) or os.getcwd()
             os.makedirs(folder, exist_ok=True)
-            out_path = os.path.join(folder, f"{stem}.summary.txt")
+            out_path = export_file_path(task, folder, ".summary.txt")
             with open(out_path, "w", encoding="utf-8") as f:
                 f.write(summary)
             context.log.info("AI Summary written to %s", out_path)

@@ -251,9 +251,7 @@ msgstr "Використовувати лише CPU та вимкнути при
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Встановіть це, якщо великі моделі не поміщаються в пам'ять GPU і Buzz "
-"зависаєУвімкніть це, якщо великі моделі не поміщаються в пам'ять GPU і Buzz "
-"падає"
+"Увімкніть це, якщо великі моделі не поміщаються в пам'ять GPU і Buzz падає"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -270,10 +268,10 @@ msgstr "Тест API-ключа OpenAI"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
-"Ваш API-ключ дійсний. Buzz використає цей ключ для транскрипції з Whisper "
+"Ваш API-ключ дійсний. Buzz використає цей ключ для транскрипції з OpenAI "
 "API та перекладу ШІ."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
@@ -810,9 +808,7 @@ msgstr ""
 #: buzz/widgets/transcription_tasks_table_widget.py
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
-"Не вдалося перезапустити транскрипцію: робочий процес транскрибатора не "
-"знайдено.Не вдалося перезапустити транскрипцію: обробник транскрипції не "
-"знайдено."
+"Не вдалося перезапустити транскрипцію: обробник транскрипції не знайдено."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1285,6 +1281,17 @@ msgid "No segments for this speaker."
 msgstr "Для цього мовця немає сегментів."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Переклад не завершено"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Сегменти, які не вдалося перекласти: {} з {}. Їхні наявні переклади не було змінено."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "Потрібен API-ключ"
 
@@ -1327,9 +1334,8 @@ msgstr "Бажана довжина субтитрів"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
-"Доступно лише якщо часові позначки на рівні слів були вимкнені під час "
-"транскрипціїДоступно лише якщо хронометраж на рівні слів був вимкнений під "
-"час транскрипції"
+"Доступно лише якщо хронометраж на рівні слів був вимкнений під час "
+"транскрипції"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1357,9 +1363,8 @@ msgstr "Об'єднати"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
-"Доступно лише якщо часові позначки на рівні слів були ввімкнені під час "
-"транскрипціїДоступно лише якщо хронометраж на рівні слів був увімкнений під "
-"час транскрипції"
+"Доступно лише якщо хронометраж на рівні слів був увімкнений під час "
+"транскрипції"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
@@ -1550,9 +1555,7 @@ msgstr "Стеження за текою увімкнено, але ці тек�
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
 msgstr ""
-"Сервер Whisper не зміг запуститись. Перевірте журнали для отримання "
-"деталей.Не вдалося запустити сервер Whisper. Перевірте журнали для отримання "
-"деталей."
+"Не вдалося запустити сервер Whisper. Перевірте журнали для отримання деталей."
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

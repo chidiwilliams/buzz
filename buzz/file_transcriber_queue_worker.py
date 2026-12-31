@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Optional, Tuple, List, Set
+from typing import Dict, Optional, Tuple, List, Set
 from uuid import UUID, uuid4
 from dataclasses import dataclass
 
@@ -350,6 +350,8 @@ class FileTranscriberQueueWorker(QObject):
         self.tasks_queue = queue.Queue()
         self.current = _CurrentTranscription()
         self.canceled_tasks: Set[UUID] = set()
+        # Activity token of the last run queued for each task
+        self._last_queued_runs: Dict[UUID, UUID] = {}
         self.speech_path = None
         self.speech_extractor_process = None
         self.is_running = False
@@ -395,7 +397,7 @@ class FileTranscriberQueueWorker(QObject):
         # after the queue has finished it or moved on to another task.
         if not self._is_current(task, activity_token):
             return
-        if task.uid in self.canceled_tasks:
+        if self._is_canceled(task, activity_token):
             self._on_task_finished(task, activity_token)
             return
         self._cleanup_previous_transcriber()
@@ -408,10 +410,27 @@ class FileTranscriberQueueWorker(QObject):
             task is self.current.task and activity_token == self.current.activity_token
         )
 
+    def _is_canceled(
+        self, task: FileTranscriptionTask, activity_token: Optional[UUID]
+    ) -> bool:
+        """Whether this run of the task was canceled.
+
+        Restarting a canceled task queues a new run and removes the task from
+        canceled_tasks. The canceled run can still be in the queue or on its way
+        to stopping, and must not come back to life next to the new one.
+        """
+        return (
+            task.uid in self.canceled_tasks
+            or self._last_queued_runs.get(task.uid, activity_token) != activity_token
+        )
+
+    def _is_current_canceled(self) -> bool:
+        return self._is_canceled(self.current.task, self.current.activity_token)
+
     def _finish_if_canceled(self) -> bool:
         """Finish the current task if it was canceled while no transcriber
         thread was running, so cancel_task had nothing to stop."""
-        if self.current.task.uid not in self.canceled_tasks:
+        if not self._is_current_canceled():
             return False
         self.is_running = False
         self._on_task_finished()
@@ -445,9 +464,25 @@ class FileTranscriberQueueWorker(QObject):
     def _cleanup_previous_transcriber(self):
         if self.current.transcriber is not None:
             self.current.transcriber.stop()
+            self._wait_for_transcriber_thread()
             self.current.transcriber = None
         self.current.transcriber_thread = None
         self.current.downloading = False
+
+    def _wait_for_transcriber_thread(self):
+        """Let the previous transcriber's thread exit before starting another.
+
+        The transcriber is deleted in its own thread. If that overlaps with
+        setting up the next one, the two threads can take the GIL and Qt's
+        internal connection locks in opposite order and deadlock the app.
+        """
+        thread = self.current.transcriber_thread
+        if thread is None:
+            return
+        try:
+            thread.wait()
+        except RuntimeError:  # already deleted
+            pass
 
     def _get_next_task(self) -> bool:
         while True:
@@ -460,7 +495,7 @@ class FileTranscriberQueueWorker(QObject):
             else:
                 self.current.task = queued
                 self.current.activity_token = None
-            if self.current.task.uid in self.canceled_tasks:
+            if self._is_current_canceled():
                 if self.current.activity_token is not None:
                     self.task_activity.finish(self.current.activity_token)
                 continue
@@ -491,7 +526,7 @@ class FileTranscriberQueueWorker(QObject):
         if status == "error":
             # Canceling kills the extraction process, which also reads as an
             # error here. Reporting it would overwrite the canceled status.
-            if self.current.task.uid not in self.canceled_tasks:
+            if not self._is_current_canceled():
                 self.task_error.emit(
                     self.current.task,
                     _("Speech extraction failed! Check your internet connection \u2014 a model may need to be downloaded."),
@@ -735,11 +770,14 @@ class FileTranscriberQueueWorker(QObject):
         self.trigger_run.emit()
 
     def add_task(self, task: FileTranscriptionTask):
+        activity_token = uuid4()
+        # Set before the task stops being canceled, so that an earlier run of it
+        # is canceled at every moment
+        self._last_queued_runs[task.uid] = activity_token
         # Remove from canceled tasks if it was previously canceled (for restart functionality)
         if task.uid in self.canceled_tasks:
             self.canceled_tasks.remove(task.uid)
 
-        activity_token = uuid4()
         self.task_activity.add(activity_token)
         self.tasks_queue.put(_QueuedTranscription(task, activity_token))
         # If the worker is not currently running, trigger it to start processing
@@ -767,6 +805,7 @@ class FileTranscriberQueueWorker(QObject):
                 # waiting: release the queue now and let the thread wind down.
                 # Its late signals are ignored because the task is no longer
                 # current.
+                self.current.transcriber_thread = None
                 self._on_task_finished(task, activity_token)
                 return
 
@@ -809,7 +848,7 @@ class FileTranscriberQueueWorker(QObject):
     def on_task_error(self, error: str):
         if (
             self.current.task is not None
-            and self.current.task.uid not in self.canceled_tasks
+            and not self._is_current_canceled()
         ):
             # Check if the error indicates cancellation
             if "canceled" in error.lower() or "cancelled" in error.lower():
@@ -824,7 +863,7 @@ class FileTranscriberQueueWorker(QObject):
     def on_task_progress(self, progress: Tuple[int, int]):
         if (
             self.current.task is not None
-            and self.current.task.uid not in self.canceled_tasks
+            and not self._is_current_canceled()
         ):
             self.task_progress.emit(self.current.task, progress[0] / progress[1])
 
@@ -837,7 +876,7 @@ class FileTranscriberQueueWorker(QObject):
         # A transcriber that raced past cancellation still emits ``completed``.
         # Dropping it here keeps a canceled task from being overwritten as
         # completed in the UI and the database.
-        if self.current.task is not None and self.current.task.uid in self.canceled_tasks:
+        if self.current.task is not None and self._is_current_canceled():
             logging.debug(
                 "Ignoring completion of canceled task %s", self.current.task.uid
             )

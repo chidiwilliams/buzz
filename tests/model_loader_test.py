@@ -193,6 +193,16 @@ class TestWhisperModelSize:
 
 
 class TestModelType:
+    @pytest.mark.parametrize(
+        "stored,expected",
+        [
+            ("Whisper", ModelType.WHISPER),
+            ("OpenAI Whisper API", ModelType.OPEN_AI_WHISPER_API),
+        ],
+    )
+    def test_reads_names_stored_by_older_versions(self, stored, expected):
+        assert ModelType(stored) is expected
+
     def test_supports_initial_prompt(self):
         assert ModelType.WHISPER.supports_initial_prompt is True
         assert ModelType.WHISPER_CPP.supports_initial_prompt is True
@@ -258,7 +268,7 @@ class TestTranscriptionModel:
 
     def test_str_openai_api(self):
         model = TranscriptionModel(model_type=ModelType.OPEN_AI_WHISPER_API)
-        assert str(model) == "OpenAI Whisper API"
+        assert str(model) == "OpenAI API"
 
     def test_default(self):
         model = TranscriptionModel.default()
@@ -456,6 +466,15 @@ class TestTranscriptionModelIsDeletable:
     def test_whisper_model_downloaded(self):
         model = TranscriptionModel(model_type=ModelType.WHISPER, whisper_model_size=WhisperModelSize.TINY)
         with patch.object(model, 'get_local_model_path', return_value="/some/path/model.pt"):
+            assert model.is_deletable() is True
+
+    def test_whisper_cpp_custom_model_with_missing_file(self):
+        model = TranscriptionModel(
+            model_type=ModelType.WHISPER_CPP,
+            whisper_model_size=WhisperModelSize.CUSTOM,
+            custom_model_id="some-id",
+        )
+        with patch.object(model, 'get_local_model_path', return_value=None):
             assert model.is_deletable() is True
 
     def test_openai_api_not_deletable(self):

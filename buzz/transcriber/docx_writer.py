@@ -6,8 +6,10 @@ from xml.sax.saxutils import escape
 
 from buzz.speaker_transcript import SPEAKER_COLORS, group_speaker_segments
 from buzz.transcriber.file_transcriber import to_timestamp
-
-PARAGRAPH_SPLIT_TIME = 2000
+from buzz.transcriber.transcriber import (
+    get_paragraph_split_time,
+    strip_segment_text,
+)
 
 _CONTENT_TYPES_XML = (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -43,6 +45,7 @@ def write_plain_docx(
     title: str,
     segments,
     include_timestamps: bool,
+    separator: str = " ",
 ) -> None:
     paragraphs = [_heading_xml(title)]
 
@@ -59,25 +62,26 @@ def write_plain_docx(
                 _paragraph_xml([(stamp + " ", True, None), (text, False, None)])
             )
     else:
+        paragraph_split_time = get_paragraph_split_time()
         current = []
         previous_end = None
         for segment in segments:
             if (
                 previous_end is not None
-                and segment.start_time - previous_end >= PARAGRAPH_SPLIT_TIME
+                and segment.start_time - previous_end >= paragraph_split_time
                 and current
             ):
                 paragraphs.append(
-                    _paragraph_xml([(" ".join(current), False, None)])
+                    _paragraph_xml([(separator.join(current), False, None)])
                 )
                 current = []
-            text = (segment.text or "").strip()
+            text = strip_segment_text(segment.text or "", separator)
             if text:
                 current.append(text)
             previous_end = segment.end_time
         if current:
             paragraphs.append(
-                _paragraph_xml([(" ".join(current), False, None)])
+                _paragraph_xml([(separator.join(current), False, None)])
             )
 
     _write_docx_package(out_path, paragraphs)
@@ -89,11 +93,13 @@ def write_speaker_docx(
     segments,
     include_timestamps: bool,
     unassigned_label: str = "Unassigned",
+    separator: str = " ",
 ) -> None:
     paragraphs = [_heading_xml(title)]
     groups, speaker_order = group_speaker_segments(
         segments,
-        paragraph_split_time=PARAGRAPH_SPLIT_TIME,
+        paragraph_split_time=get_paragraph_split_time(),
+        separator=separator,
     )
     colors = {
         speaker: SPEAKER_COLORS[index % len(SPEAKER_COLORS)].lstrip("#")

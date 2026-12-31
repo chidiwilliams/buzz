@@ -278,11 +278,11 @@ msgstr "Test de la clé API OpenAI"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
 "Votre clé API est valide. Buzz utilisera cette clé pour les transcriptions "
-"via l'API Whisper et les traductions IA."
+"via l'API OpenAI et les traductions IA."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -1298,6 +1298,17 @@ msgstr "Tous les intervenants"
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "No segments for this speaker."
 msgstr "Aucun segment pour cet intervenant."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Traduction incomplète"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segments qui n'ont pas pu être traduits : {} sur {}. Leurs traductions existantes n'ont pas été modifiées."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"

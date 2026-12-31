@@ -87,6 +87,14 @@ class ReexportAfterEditingPlugin(BuzzPlugin):
             return
 
         from buzz.transcriber.file_transcriber import write_output
+        from buzz.transcriber.transcriber import segment_separator
+
+        separator = segment_separator(
+            transcription.language,
+            transcription.task,
+            transcription.word_level_timings,
+            transcription.id,
+        )
 
         template = (context.config.get("file_name") or "").strip() or DEFAULT_FILE_NAME
         file_name = output_file_name(transcription, template)
@@ -99,7 +107,12 @@ class ReexportAfterEditingPlugin(BuzzPlugin):
         for output_format in output_formats:
             path = os.path.join(folder, f"{file_name}.{output_format.value}")
             try:
-                write_output(path=path, segments=segments, output_format=output_format)
+                write_output(
+                    path=path,
+                    segments=segments,
+                    output_format=output_format,
+                    separator=separator,
+                )
                 context.log.info("Re-exported %s", path)
             except Exception as exc:
                 context.log.error("Re-export to %s failed: %s", path, exc)
@@ -143,16 +156,24 @@ def to_segments(db_segments) -> List:
 def output_file_name(transcription, template: str) -> str:
     """Fill in the file name template, like Buzz's export file name."""
     from buzz.paths import safe_filename_component
+    from buzz.transcriber.transcriber import FileTranscriptionTask
 
     input_file_name = transcription.name or os.path.splitext(
         os.path.basename(transcription.file or "")
     )[0]
-    # Extracted speech files end with "_speech"
-    if not transcription.name and input_file_name.endswith("_speech"):
+    # A watched file that was deleted after speech extraction is stored under the
+    # name of the temporary "_speech.mp3". An imported file has its own name.
+    if (
+        not transcription.name
+        and transcription.source != FileTranscriptionTask.Source.FILE_IMPORT.value
+        and (transcription.file or "").endswith("_speech.mp3")
+    ):
         input_file_name = input_file_name[: -len("_speech")]
 
     file_name = (
-        template.replace("{{ input_file_name }}", input_file_name)
+        template.replace(
+            "{{ input_file_name }}", safe_filename_component(input_file_name)
+        )
         .replace("{{ task }}", transcription.task or "")
         .replace("{{ language }}", transcription.language or "")
         .replace("{{ model_type }}", transcription.model_type or "")
@@ -162,4 +183,6 @@ def output_file_name(transcription, template: str) -> str:
             datetime.datetime.now().strftime("%d-%b-%Y %H-%M-%S"),
         )
     )
-    return safe_filename_component(file_name)
+    # The title is already shortened, like in the first export. Shortening the whole
+    # name to the same length would cut off the end of the template.
+    return safe_filename_component(file_name, max_bytes=250)

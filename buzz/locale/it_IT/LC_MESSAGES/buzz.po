@@ -233,9 +233,7 @@ msgstr ""
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Use 8-bit quantization to reduce memory usage"
 msgstr ""
-"Utilizza la quantizzazione a 8 bit per ridurre l'utilizzo della "
-"memoriaUtilizzare la quantizzazione a 8 bit per ridurre l'utilizzo della "
-"memoria"
+"Utilizza la quantizzazione a 8 bit per ridurre l'utilizzo della memoria"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
@@ -256,9 +254,8 @@ msgstr "Utilizza solo la CPU e disattiva l'accelerazione GPU"
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Imposta questo se i modelli più grandi non rientrano nella memoria GPU e "
-"Buzz si bloccaImposta questa opzione se i modelli più grandi non si adattano "
-"alla memoria della tua GPU e Buzz si blocca"
+"Imposta questa opzione se i modelli più grandi non si adattano alla memoria "
+"della tua GPU e Buzz si blocca"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -275,11 +272,11 @@ msgstr "Test della chiave API OpenAI"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
 "La tua chiave API è valida. Buzz utilizzerà questa chiave per eseguire le "
-"trascrizioni API Whisper e le traduzioni AI."
+"trascrizioni API OpenAI e le traduzioni AI."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -305,7 +302,7 @@ msgid ""
 "validation."
 msgstr ""
 "L'API OpenAI ha restituito una risposta non valida. Controlla l'URL dell'API "
-"o la tua chiave.La trascrizione e la traduzione potrebbero comunque "
+"o la tua chiave. La trascrizione e la traduzione potrebbero comunque "
 "funzionare se l'API non supporta la convalida della chiave."
 
 #: buzz/widgets/preferences_dialog/folder_watch_preferences_widget.py
@@ -511,9 +508,8 @@ msgstr "Modello:"
 #: buzz/transcriber/recording_transcriber.py
 msgid "First time use of a model may take up to several minutest to load."
 msgstr ""
-"Il primo utilizzo di un modello potrebbe richiedere diversi minuti per il "
-"caricamento.Il caricamento di un modello al primo utilizzo potrebbe "
-"richiedere diversi minuti."
+"Il caricamento di un modello al primo utilizzo potrebbe richiedere diversi "
+"minuti."
 
 #: buzz/widgets/transcriber/transcription_options_group_box.py
 msgid "Api Key:"
@@ -1235,9 +1231,7 @@ msgstr "Ciclo di segmento"
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "Enable/disable looping when clicking on transcript segments"
 msgstr ""
-"Abilita/disabilita il ciclo quando si fa clic sui segmenti di "
-"trascrizioneAbilita/disabilita il loop quando si fa clic sui segmenti della "
-"trascrizione"
+"Abilita/disabilita il ciclo quando si fa clic sui segmenti di trascrizione"
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "Follow Audio"
@@ -1293,6 +1287,17 @@ msgid "No segments for this speaker."
 msgstr "Nessun segmento per questo parlante."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Traduzione incompleta"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmenti che non è stato possibile tradurre: {} di {}. Le loro traduzioni esistenti non sono state modificate."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "Chiave API richiesta"
 
@@ -1336,8 +1341,7 @@ msgstr "Lunghezza desiderata dei sottotitoli"
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
 "Disponibile solo se i tempi a livello di parola erano disabilitati durante "
-"la trascrizioneDisponibile solo se i tempi a livello di parola sono stati "
-"disabilitati durante la trascrizione"
+"la trascrizione"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1366,15 +1370,12 @@ msgstr "Unione"
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
 "Disponibile solo se i tempi a livello di parola erano abilitati durante la "
-"trascrizioneDisponibile solo se i tempi a livello di parola sono stati "
-"abilitati durante la trascrizione"
+"trascrizione"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
 msgstr ""
-"3/8 Caricamento del modello di allineamento (nuovo tentativo con "
-"cache...)3/8 Caricamento del modello di allineamento (nuovo tentativo con la "
-"cache...)"
+"3/8 Caricamento del modello di allineamento (nuovo tentativo con la cache...)"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid ""
@@ -1563,9 +1564,7 @@ msgstr "Il controllo cartelle è abilitato, ma mancano queste cartelle:"
 #: buzz/transcriber/recording_transcriber.py
 msgid "Whisper server failed to start. Check logs for details."
 msgstr ""
-"Il server Whisper non è riuscito ad avviarsi. Controlla i log per i "
-"dettagli.Impossibile avviare il server Whisper. Controllare i log per i "
-"dettagli."
+"Il server Whisper non è riuscito ad avviarsi. Controlla i log per i dettagli."
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

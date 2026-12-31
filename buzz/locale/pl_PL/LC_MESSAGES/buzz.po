@@ -254,8 +254,7 @@ msgstr "Używaj tylko CPU i wyłącz akcelerację GPU"
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
 "Ustaw to, jeśli większe modele nie mieszczą się w pamięci GPU i Buzz się "
-"zawieszaUstaw to, jeśli większe modele nie mieszczą się w pamięci GPU i Buzz "
-"się zawiesza"
+"zawiesza"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -271,11 +270,11 @@ msgstr "Test klucza API OpenAI"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
 "Twój klucz API jest prawidłowy. Buzz użyje tego klucza do wykonywania "
-"transkrypcji przez Whisper API oraz tłumaczeń AI."
+"transkrypcji przez OpenAI API oraz tłumaczeń AI."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -812,9 +811,8 @@ msgstr ""
 #: buzz/widgets/transcription_tasks_table_widget.py
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
-"Nie można ponownie uruchomić transkrypcji: nie znaleziono pracownika "
-"transkrypcji.Nie można uruchomić ponownie transkrypcji: nie znaleziono "
-"procesu transkrypcji."
+"Nie można uruchomić ponownie transkrypcji: nie znaleziono procesu "
+"transkrypcji."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1286,6 +1284,17 @@ msgid "No segments for this speaker."
 msgstr "Brak segmentów dla tego mówcy."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Tłumaczenie niekompletne"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmenty, których nie udało się przetłumaczyć: {} z {}. Ich istniejące tłumaczenia nie zostały zmienione."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "Wymagany klucz API"
 
@@ -1328,9 +1337,7 @@ msgstr "Żądana długość napisów"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
-"Dostępne tylko jeśli znaczniki czasu na poziomie słów były wyłączone podczas "
-"transkrypcjiDostępne tylko jeśli znaczniki dla słów były wyłączone podczas "
-"transkrypcji"
+"Dostępne tylko jeśli znaczniki dla słów były wyłączone podczas transkrypcji"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1358,15 +1365,12 @@ msgstr "Scal"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
-"Dostępne tylko jeśli znaczniki czasu na poziomie słów były włączone podczas "
-"transkrypcjiDostępne tylko jeśli znaczniki dla słów były włączone podczas "
-"transkrypcji"
+"Dostępne tylko jeśli znaczniki dla słów były włączone podczas transkrypcji"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
 msgstr ""
-"3/8 Wczytywanie modelu wyrównania (ponowna próba z pamięcią podręczną...)3/8 "
-"Ładowanie modelu wyrównania (ponowna próba z pamięcią podręczną...)"
+"3/8 Ładowanie modelu wyrównania (ponowna próba z pamięcią podręczną...)"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid ""

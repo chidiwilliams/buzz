@@ -1,4 +1,3 @@
-import os
 import logging
 import platform
 import re
@@ -57,7 +56,12 @@ from buzz.widgets.icon import (
 from buzz.translator import Translator
 from buzz.widgets.text_display_box import TextDisplayBox
 from buzz.widgets.toolbar import ToolBar
-from buzz.transcriber.transcriber import TranscriptionOptions
+from buzz.transcriber.transcriber import (
+    TranscriptionOptions,
+    get_paragraph_split_time,
+    segment_separator,
+    strip_segment_text,
+)
 from buzz.widgets.transcriber.advanced_settings_dialog import AdvancedSettingsDialog
 from buzz.widgets.transcription_viewer.export_transcription_menu import (
     ExportTranscriptionMenu,
@@ -141,6 +145,9 @@ class TranscriptionViewerWidget(QWidget):
         self.translation_thread = None
         self.translator = None
         self.translation_requested = False
+        self.queued_translations = 0
+        self.received_translations = 0
+        self.failed_translations = 0
         self.view_mode = ViewMode.TIMESTAMPS
 
         self._init_search_debounce()
@@ -206,6 +213,7 @@ class TranscriptionViewerWidget(QWidget):
         )
         self.translation_thread = QThread()
         self.translator.moveToThread(self.translation_thread)
+        self.translator.translation.connect(self.on_translation_received)
         self.translation_thread.started.connect(self.translator.start)
         self.translation_thread.start()
 
@@ -855,8 +863,7 @@ class TranscriptionViewerWidget(QWidget):
         self.search_text = text.strip()
         if self.search_text:
             # Debounce search to avoid UI jumping while typing
-            if len(self.search_text) >= 2:
-                self.search_debounce_timer.start(300)  # 300ms delay
+            self.search_debounce_timer.start(300)
             self.search_frame.show()
         else:
             self.search_debounce_timer.stop()
@@ -889,18 +896,14 @@ class TranscriptionViewerWidget(QWidget):
 
             text = normalize("NFC", segment.value("text")).lower()
             speaker = normalize("NFC", segment.value("speaker") or "").lower()
-            if search_text_lower in text or search_text_lower in speaker:
+            translation = segment.value("translation") if self.has_translations else ""
+            # Navigation selects a whole row, even when multiple columns match.
+            if (
+                search_text_lower in text
+                or search_text_lower in speaker
+                or search_text_lower in normalize("NFC", translation or "").lower()
+            ):
                 self.search_results.append(("table", i, segment))
-
-        # Also search in translations if available
-        if self.has_translations:
-            for i, segment in enumerate(segments):
-                if len(self.search_results) >= max_results:
-                    break
-
-                translation = normalize("NFC", segment.value("translation")).lower()
-                if search_text_lower in translation:
-                    self.search_results.append(("table", i, segment))
 
     def search_in_text(self):
         """Search in the text display box"""
@@ -1191,6 +1194,14 @@ class TranscriptionViewerWidget(QWidget):
         self.speaker_filter_combo.setCurrentIndex(max(previous_index, 0))
         self.speaker_filter_combo.blockSignals(False)
 
+    def _segment_separator(self) -> str:
+        return segment_separator(
+            self.transcription.language,
+            self.transcription.task,
+            self.transcription.word_level_timings,
+            self.transcription.id,
+        )
+
     def _render_speakers_view(self, _index=None):
         if not hasattr(self, "text_display_box"):
             return
@@ -1204,12 +1215,10 @@ class TranscriptionViewerWidget(QWidget):
             else None
         )
 
-        paragraph_split_time = int(
-            os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000")
-        )
         groups, speaker_order = group_speaker_segments(
             segments,
-            paragraph_split_time=paragraph_split_time,
+            paragraph_split_time=get_paragraph_split_time(),
+            separator=self._segment_separator(),
         )
 
         colors = {
@@ -1304,17 +1313,22 @@ class TranscriptionViewerWidget(QWidget):
 
             combined_text = ""
             previous_end_time = None
+            # Speaker labels need the space whatever the language
+            separator = (
+                " "
+                if any(segment.speaker.strip() for segment in segments)
+                else self._segment_separator()
+            )
 
-            paragraph_split_time = int(
-                os.getenv("BUZZ_PARAGRAPH_SPLIT_TIME", "2000"))
+            paragraph_split_time = get_paragraph_split_time()
 
             for segment in segments:
                 if previous_end_time is not None and (segment.start_time - previous_end_time) >= paragraph_split_time:
                     combined_text += "\n\n"
-                text = segment.text.strip()
+                text = strip_segment_text(segment.text, separator)
                 if segment.speaker.strip():
                     text = f"{segment.speaker.strip()}: {text}"
-                combined_text += text + " "
+                combined_text += text + separator
                 previous_end_time = segment.end_time
 
             self._set_plain_text_display(combined_text.strip())
@@ -1441,11 +1455,11 @@ class TranscriptionViewerWidget(QWidget):
         if column == Column.START.value:
             # Editing start time - update loop start
             end_time = edited_segment.value("end_time")
-            self.audio_player.set_range((new_value_ms, end_time))
+            self.current_media_player.set_range((new_value_ms, end_time))
         elif column == Column.END.value:
             # Editing end time - update loop end
             start_time = edited_segment.value("start_time")
-            self.audio_player.set_range((start_time, new_value_ms))
+            self.current_media_player.set_range((start_time, new_value_ms))
 
     def on_audio_player_position_ms_changed(self, position_ms: int) -> None:
         current_segment_index = self.table_widget.find_segment_index_at(position_ms)
@@ -1584,12 +1598,48 @@ class TranscriptionViewerWidget(QWidget):
 
         self.save_preferences()
 
-        segments = self.table_widget.segments()
+        # Segments without text have nothing to translate
+        segments = [
+            segment for segment in self.table_widget.segments()
+            if segment.value("text").strip()
+        ]
+        self.queued_translations += len(segments)
         logging.debug(
             f"Queueing {len(segments)} segments for translation "
             f"with model {self.transcription_options.llm_model}")
         for segment in segments:
             self.translator.enqueue(segment.value("text"), segment.value("id"))
+
+    def on_translation_received(self, translation: str, _segment_id: int):
+        self.received_translations += 1
+        # The translator reports a failed translation as an empty one
+        if not translation.strip():
+            self.failed_translations += 1
+
+        if self.received_translations < self.queued_translations:
+            return
+
+        failed, total = self.failed_translations, self.queued_translations
+        self.queued_translations = 0
+        self.received_translations = 0
+        self.failed_translations = 0
+
+        # The last results can still arrive after the window was closed
+        if failed and not self._viewer_closed_emitted:
+            self._show_failed_translations(failed, total)
+
+    def _show_failed_translations(self, failed: int, total: int):
+        message_box = QMessageBox(self)
+        message_box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        message_box.setIcon(QMessageBox.Icon.Warning)
+        message_box.setWindowTitle(_("Translation incomplete"))
+        message_box.setText(
+            _("Segments that could not be translated: {} of {}. "
+              "Their existing translations were not changed.").format(failed, total)
+        )
+        message_box.addButton(_("Ok"), QMessageBox.ButtonRole.AcceptRole)
+        # Doesn't block, so the viewer stays usable
+        message_box.open()
 
     def on_resize_button_clicked(self):
         self.transcription_resizer_dialog = TranscriptionResizerWidget(
