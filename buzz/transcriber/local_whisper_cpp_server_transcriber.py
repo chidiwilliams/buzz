@@ -9,6 +9,7 @@ from openai import OpenAI
 
 from buzz.locale import _
 from buzz.assets import APP_BASE_DIR
+from buzz.transcriber import openai_transcription
 from buzz.transcriber.openai_whisper_api_file_transcriber import OpenAIWhisperAPIFileTranscriber
 from buzz.transcriber.transcriber import FileTranscriptionTask, Segment
 
@@ -18,6 +19,10 @@ class LocalWhisperCppServerTranscriber(OpenAIWhisperAPIFileTranscriber):
     # To be used on Windows only
     def __init__(self, task: FileTranscriptionTask, parent: Optional["QObject"] = None) -> None:
         super().__init__(task=task, parent=parent)
+
+        # Not a request to OpenAI, whatever the preferences say
+        self.is_openai = False
+        self.whisper_api_model = openai_transcription.COMPATIBLE_API_MODEL
 
         self.process = None
         self.initialization_error = None
@@ -75,6 +80,7 @@ class LocalWhisperCppServerTranscriber(OpenAIWhisperAPIFileTranscriber):
         return super().transcribe()
 
     def stop(self):
+        super().stop()
         if self.process and self.process.poll() is None:
             try:
                 self.process.terminate()

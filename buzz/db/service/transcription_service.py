@@ -99,7 +99,7 @@ class TranscriptionService:
                     start_time=segment.start,
                     end_time=segment.end,
                     text=segment.text,
-                    translation='',
+                    translation=segment.translation,
                     transcription_id=str(id),
                     speaker=segment.speaker,
                     metadata=json.dumps(segment.metadata, ensure_ascii=False),
@@ -130,7 +130,11 @@ class TranscriptionService:
         return self.transcription_dao.find_completed_transcription_by_url(url)
 
     def reset_transcription_for_restart(self, id: UUID):
-        self.transcription_dao.reset_transcription_for_restart(id)
+        with self._transaction():
+            self.transcription_dao.reset_transcription_for_restart(id)
+            # A skipped transcription already has segments, and saving the
+            # result of the new run would add to them
+            self.transcription_segment_dao.delete_segments(id)
         # The new run saves its own metadata, which may come from another engine
         metadata_cache.delete_metadata(id)
 

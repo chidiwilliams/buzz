@@ -10,7 +10,7 @@
 
   <description>
     <p>
-      Buzz transcribes and translates audio to text offline using OpenAI&apos;s Whisper. Import audio and video files into Buzz and export them as TXT, SRT, or VTT files. Buzz supports Whisper, Whisper.cpp, Faster Whisper, Whisper-compatible models from the Hugging Face repository, and the OpenAI Whisper API.
+      Buzz transcribes and translates audio to text offline using OpenAI&apos;s Whisper. Import audio and video files into Buzz and export them as TXT, SRT, or VTT files. Buzz supports Whisper, Whisper.cpp, Faster Whisper, Whisper-compatible models from the Hugging Face repository, and the OpenAI API.
     </p>
     <p>
       Required permissions in Buzz will let you select audio and video files for transcription, from most common file location on your computer. Network permission is used to download transcription model files. Microphone permission lets you transcribe real time speech.
@@ -65,10 +65,10 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
-    <release version="1.4.6" date="2026-12-23">
+    <release version="1.4.6" date="2027-01-26">
       <url type="details">https://github.com/chidiwilliams/buzz/releases/tag/v1.4.6</url>
       <description>
-        <p>Optimizations and bug fixes.</p>
+        <p>Optimizations and bug fixes. A lot of small fixes, most we have ever had.</p>
         <ul>
           <li>Smaller installer size, CUDA now optional</li>
           <li>Folder watch improvements</li>
@@ -77,6 +77,8 @@
           <li>Added option to minimize to system tray</li>
           <li>Plugin system improvements</li>
           <li>GigaAM transcription plugin</li>
+          <li>Huggingface models will now respect "detect language" setting</li>
+          <li>Refactored OpenAI API to use new gpt-transcribe models</li>
         </ul>
       </description>
     </release>

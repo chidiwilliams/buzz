@@ -193,6 +193,16 @@ class TestWhisperModelSize:
 
 
 class TestModelType:
+    @pytest.mark.parametrize(
+        "stored,expected",
+        [
+            ("Whisper", ModelType.WHISPER),
+            ("OpenAI Whisper API", ModelType.OPEN_AI_WHISPER_API),
+        ],
+    )
+    def test_reads_names_stored_by_older_versions(self, stored, expected):
+        assert ModelType(stored) is expected
+
     def test_supports_initial_prompt(self):
         assert ModelType.WHISPER.supports_initial_prompt is True
         assert ModelType.WHISPER_CPP.supports_initial_prompt is True
@@ -258,7 +268,7 @@ class TestTranscriptionModel:
 
     def test_str_openai_api(self):
         model = TranscriptionModel(model_type=ModelType.OPEN_AI_WHISPER_API)
-        assert str(model) == "OpenAI Whisper API"
+        assert str(model) == "OpenAI API"
 
     def test_default(self):
         model = TranscriptionModel.default()

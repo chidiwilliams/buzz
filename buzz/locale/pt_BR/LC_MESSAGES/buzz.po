@@ -253,9 +253,7 @@ msgstr "Usar somente a CPU e desabilitar aceleração por GPU"
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Set this if larger models do not fit your GPU memory and Buzz crashes"
 msgstr ""
-"Ative isso se modelos maiores não couberem na memória da GPU e o Buzz "
-"travarMarque isso se modelos maiores não couberem na memória da GPU e o Buzz "
-"travar"
+"Marque isso se modelos maiores não couberem na memória da GPU e o Buzz travar"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Disable GPU"
@@ -272,11 +270,11 @@ msgstr "Teste da Chave API OpenAI"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
 "Sua chave API é válida. O Buzz usará esta chave para realizar transcrições "
-"API Whisper e traduções de IA."
+"API OpenAI e traduções de IA."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -814,8 +812,7 @@ msgstr ""
 msgid "Could not restart transcription: transcriber worker not found."
 msgstr ""
 "Não foi possível reiniciar a transcrição: trabalhador de transcrição não "
-"encontrado.Não foi possível reiniciar a transcrição: trabalhador de "
-"transcrição não encontrado."
+"encontrado."
 
 #: buzz/widgets/cuda_installer_widget.py
 msgid "Nvidia GPU Acceleration"
@@ -1286,6 +1283,17 @@ msgid "No segments for this speaker."
 msgstr "Nenhum segmento para este falante."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Tradução incompleta"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr ""
+"Segmentos que não puderam ser traduzidos: {} de {}. As traduções existentes deles não foram alteradas."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "Chave API Necessária"
 
@@ -1328,9 +1336,8 @@ msgstr "Duração desejada da legenda"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were disabled during transcription"
 msgstr ""
-"Disponível apenas se os tempos de nível de palavra estavam desativados "
-"durante a transcriçãoDisponível apenas se os tempos em nível de palavra "
-"foram desabilitados durante a transcrição"
+"Disponível apenas se os tempos em nível de palavra foram desabilitados "
+"durante a transcrição"
 
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Merge Options"
@@ -1358,9 +1365,8 @@ msgstr "Mesclar"
 #: buzz/widgets/transcription_viewer/transcription_resizer_widget.py
 msgid "Available only if word level timings were enabled during transcription"
 msgstr ""
-"Disponível apenas se os tempos de nível de palavra estavam ativados durante "
-"a transcriçãoDisponível apenas se os tempos em nível de palavra foram "
-"habilitados durante a transcrição"
+"Disponível apenas se os tempos em nível de palavra foram habilitados durante "
+"a transcrição"
 
 #: buzz/widgets/transcription_viewer/speaker_identification_widget.py
 msgid "3/8 Loading alignment model (retrying with cache...)"
@@ -1540,6 +1546,14 @@ msgstr "Selecionar Pasta de Entrada"
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "Não foi possível salvar a chave da API OpenAI no cofre de chaves"
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "não selecionada"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "O monitoramento de pasta está habilitado, mas estas pastas não foram encontradas:"
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

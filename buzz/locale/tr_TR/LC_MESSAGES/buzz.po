@@ -267,10 +267,10 @@ msgstr "OpenAI API Anahtarı Testi"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
-"API anahtarınız geçerli. Buzz bu anahtarı Whisper API deşifreleri ve yapay "
+"API anahtarınız geçerli. Buzz bu anahtarı OpenAI API deşifreleri ve yapay "
 "zekâ çevirileri için kullanacak."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
@@ -1279,6 +1279,16 @@ msgid "No segments for this speaker."
 msgstr "Bu konuşmacıya ait bölüm yok."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "Çeviri tamamlanamadı"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr "Çevrilemeyen bölümler: {} / {}. Mevcut çevirileri değiştirilmedi."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "API Anahtarı Gerekli"
 
@@ -1529,6 +1539,14 @@ msgstr "Klasör seç"
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "OpenAI API anahtarı anahtar zincirine kaydedilemedi"
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "seçilmedi"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "Klasör izleme etkin, ancak şu klasörler eksik:"
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

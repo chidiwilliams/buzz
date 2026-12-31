@@ -36,7 +36,7 @@ def find_ffprobe() -> str:
     return _find_binary("ffprobe")
 
 
-def _parse_duration_seconds(value) -> float | None:
+def parse_duration_seconds(value) -> float | None:
     if value is None or value == "":
         return None
     try:
@@ -73,12 +73,12 @@ def audio_stream_duration(info: dict) -> float:
                 return parsed
         except (AttributeError, ValueError):
             pass
-    stream_duration = _parse_duration_seconds(audio.get("duration"))
+    stream_duration = parse_duration_seconds(audio.get("duration"))
     if stream_duration is not None:
         return stream_duration
     # The container's duration is the audio's only when it holds nothing else
     if all(s.get("codec_type") == "audio" for s in streams):
-        format_duration = _parse_duration_seconds(
+        format_duration = parse_duration_seconds(
             (info.get("format") or {}).get("duration")
         )
         if format_duration is not None:

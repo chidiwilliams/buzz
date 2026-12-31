@@ -259,9 +259,9 @@ msgstr "OpenAI API 키 테스트"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
-msgstr "API 키가 올바릅니다. Buzz는 이 키로 Whisper API 받아쓰기와 AI 번역을 합니다."
+msgstr "API 키가 올바릅니다. Buzz는 이 키로 OpenAI API 받아쓰기와 AI 번역을 합니다."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -1238,6 +1238,16 @@ msgid "No segments for this speaker."
 msgstr "이 화자가 말한 구간이 없습니다."
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "번역이 완료되지 않음"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr "번역하지 못한 세그먼트: {} / {}. 기존 번역은 변경되지 않았습니다."
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "API 키 필요"
 
@@ -1480,6 +1490,14 @@ msgstr "폴더 선택"
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "OpenAI API 키를 키 저장소에 저장하지 못했습니다"
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "선택되지 않음"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "폴더 감시가 켜져 있지만 다음 폴더를 찾을 수 없습니다:"
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py

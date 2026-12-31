@@ -264,9 +264,9 @@ msgstr "测试OpenAI API Key"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
-msgstr "您的API密钥有效。Buzz将使用此密钥执行 Whisper API 识别和 AI 翻译。"
+msgstr "您的API密钥有效。Buzz将使用此密钥执行 OpenAI API 识别和 AI 翻译。"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -1254,6 +1254,16 @@ msgid "No segments for this speaker."
 msgstr "该说话人没有片段。"
 
 #: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid "Translation incomplete"
+msgstr "翻译未完成"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
+msgid ""
+"Segments that could not be translated: {} of {}. Their existing "
+"translations were not changed."
+msgstr "无法翻译的片段：{} / {}。其现有翻译未更改。"
+
+#: buzz/widgets/transcription_viewer/transcription_viewer_widget.py
 msgid "API Key Required"
 msgstr "需要API Key"
 
@@ -1496,6 +1506,14 @@ msgstr "选择输入文件夹"
 #: buzz/widgets/main_window.py
 msgid "Unable to save OpenAI API key to keyring"
 msgstr "无法将OpenAI API密钥保存到密钥串"
+
+#: buzz/widgets/main_window.py
+msgid "not selected"
+msgstr "未选择"
+
+#: buzz/widgets/main_window.py
+msgid "Folder watch is enabled, but these folders are missing:"
+msgstr "文件夹监控已开启，但缺少以下文件夹："
 
 #: buzz/transcriber/local_whisper_cpp_server_transcriber.py
 #: buzz/transcriber/recording_transcriber.py
@@ -1878,7 +1896,7 @@ msgstr "此转录内容过长，无法一次性对齐。其片段可能没有可
 
 #: buzz/transcriber/recording_transcriber.py
 msgid "The transcription engine failed to start."
-msgstr ""
+msgstr "转录引擎启动失败。"
 
 #: buzz/transcriber/recording_transcriber.py buzz/model_loader.py
 msgid "A connection error occurred"
@@ -2024,7 +2042,7 @@ msgstr "包含时间戳"
 msgid ""
 "The transcription engine is not available. Enable the plugin '{plugin}' in "
 "Help > Plugins."
-msgstr ""
+msgstr "转录引擎不可用。请在“帮助 > 插件”中启用插件“{plugin}”。"
 
 #: buzz/plugins/transcript_resizer/plugin.py
 msgid "Automatic Transcript Resizer"
@@ -2146,59 +2164,57 @@ msgstr "输出文件夹（用于文件）"
 msgid ""
 "GigaAM Multilingual-v2 speech recognition on the CPU. Supports 21 languages, "
 "including Bashkir, Tatar and Kazakh."
-msgstr ""
+msgstr "在 CPU 上运行的 GigaAM Multilingual-v2 语音识别。支持 21 种语言，包括巴什基尔语、鞑靼语和哈萨克语。"
 
 #: buzz/plugins/gigaam/plugin.py
 #, python-brace-format
 msgid "Multilingual-v2 (ONNX INT8, {size} MB)"
-msgstr ""
+msgstr "Multilingual-v2（ONNX INT8，{size} MB）"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "Downloaded from Hugging Face on first use."
-msgstr ""
+msgstr "首次使用时从 Hugging Face 下载。"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "Kyrgyz"
-msgstr ""
+msgstr "吉尔吉斯语"
 
 #: buzz/plugins/gigaam/plugin.py
-#, fuzzy
 msgid "Maximum segment length (seconds)"
-msgstr "合并间隔（秒）"
+msgstr "最大片段长度（秒）"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid ""
 "Audio is split at pauses into pieces of at most this length. Shorter pieces "
 "give shorter subtitle lines."
-msgstr ""
+msgstr "音频会在停顿处被切分为不超过此长度的片段。片段越短，字幕行越短。"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "The GigaAM model is not downloaded."
-msgstr ""
+msgstr "GigaAM 模型尚未下载。"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "GigaAM requires an audio file."
-msgstr ""
+msgstr "GigaAM 需要音频文件。"
 
 #: buzz/plugins/gigaam/plugin.py
-#, fuzzy
 msgid "GigaAM speech recognition"
-msgstr "语音识别设置"
+msgstr "GigaAM 语音识别"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid ""
 "Adds the GigaAM Multilingual-v2 engine to the Model list of file and live "
 "transcription. It runs on the CPU and supports 21 languages, including "
 "Bashkir, Tatar and Kazakh. The model (811 MB) is downloaded on first use."
-msgstr ""
+msgstr "将 GigaAM Multilingual-v2 引擎添加到文件转录和实时转录的模型列表中。它在 CPU 上运行，支持 21 种语言，包括巴什基尔语、鞑靼语和哈萨克语。模型（811 MB）将在首次使用时下载。"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "CPU threads"
-msgstr ""
+msgstr "CPU 线程数"
 
 #: buzz/plugins/gigaam/plugin.py
 msgid "Number of CPU threads GigaAM uses."
-msgstr ""
+msgstr "GigaAM 使用的 CPU 线程数。"
 
 #: buzz/file_transcriber_queue_worker.py
 msgid ""

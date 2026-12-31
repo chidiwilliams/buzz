@@ -32,6 +32,10 @@ This feature is available since `1.4.6`.
 
 **Base URL** - By default all requests are sent to API provided by OpenAI company. Their API URL is `https://api.openai.com/v1/`. Compatible APIs are also provided by other companies. List of available API URLs and services to run yourself are available on [discussion page](https://github.com/chidiwilliams/buzz/discussions/827)
 
+**OpenAI API model** - Leave empty to have Buzz choose: `gpt-transcribe` for the OpenAI API and `whisper-1` for other compatible APIs. A model you enter is used as is, except that `whisper-1` is replaced by `gpt-transcribe` on the OpenAI API, as [OpenAI retires it in February 2027](https://developers.openai.com/api/docs/deprecations).
+
+`gpt-transcribe` does not return timestamps and can't translate, so with the OpenAI API Buzz cuts files at pauses in the speech to time the segments, and translates the transcribed text to English with `gpt-6-luna`, or `chat-latest` if that model is not available. Word-level timings are not available. An API key with restricted permissions needs access to chat completions for the translation. Compatible APIs that support the `whisper-1` request format still provide all of this themselves.
+
 **Reduce GPU RAM** - Will slightly compressed model versions for Huggingface, Faster Whisper and Whisper.cpp transcriptions to reduce required GPU memory. Same as `BUZZ_REDUCE_GPU_MEMORY` advanced preference.
 
 ### Default export file name
@@ -94,6 +98,7 @@ Folder watch lets Buzz transcribe audio and video files automatically. Buzz watc
 transcribes every new media file that appears in it, while Buzz is running.
 
 **Enable folder watch** - Turns folder watch on or off. The other options are available only when it is enabled.
+Files are watched once both an input folder and an output folder are chosen.
 
 **Input folder** - Folder to watch for new files. Subfolders are watched too. Hidden files and folders are ignored.
 Buzz waits until a file has stopped changing for about 30 seconds before transcribing it, so files
