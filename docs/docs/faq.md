@@ -29,7 +29,7 @@ Relevant tools:
 
 - Mac OS - [BlackHole](https://github.com/ExistentialAudio/BlackHole).
 - Windows - [VB CABLE](https://vb-audio.com/Cable/)
-- Linux - [PulseAudio Volume Control](https://wiki.ubuntu.com/record_system_sound)
+- Linux - Capability is built in, see how [Audacity does it](https://manual.audacityteam.org/man/tutorial_recording_computer_playback_on_linux.html)
 
 ### 4. What model should I use?
 
