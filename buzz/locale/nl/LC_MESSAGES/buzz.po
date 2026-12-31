@@ -689,6 +689,14 @@ msgstr "Model"
 msgid "Huggingface ID of a model"
 msgstr "Huggingface-id van een model"
 
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Show downloaded models"
+msgstr "Gedownloade modellen tonen"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "No downloaded models for this engine"
+msgstr "Geen gedownloade modellen voor deze engine"
+
 #: buzz/widgets/transcriber/advanced_settings_button.py
 msgid "Advanced..."
 msgstr "Geavanceerd…"

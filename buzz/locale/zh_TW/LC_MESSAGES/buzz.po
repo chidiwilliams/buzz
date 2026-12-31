@@ -670,6 +670,14 @@ msgstr "模型"
 msgid "Huggingface ID of a model"
 msgstr "模型的 Huggingface ID"
 
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Show downloaded models"
+msgstr "顯示已下載的模型"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "No downloaded models for this engine"
+msgstr "此引擎沒有已下載的模型"
+
 #: buzz/widgets/transcriber/advanced_settings_button.py
 msgid "Advanced..."
 msgstr "進階..."

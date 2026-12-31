@@ -685,6 +685,14 @@ msgstr "Model"
 msgid "Huggingface ID of a model"
 msgstr "ID de la cara oculta d'un model"
 
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Show downloaded models"
+msgstr "Mostra els models descarregats"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "No downloaded models for this engine"
+msgstr "No hi ha models descarregats per a aquest motor"
+
 #: buzz/widgets/transcriber/advanced_settings_button.py
 msgid "Advanced..."
 msgstr "Avançat..."
