@@ -99,7 +99,7 @@ buzz add --txt lecture-1.mp3 lecture-2.mp3 lecture-3.mp3
 # Transcribe a whole folder of recordings into a separate output folder
 buzz add --srt --output-directory ./subtitles recordings/*.mp4
 
-# Translate French audio to English with the OpenAI Whisper API
+# Translate French audio to English with the OpenAI API
 buzz add --task translate --language fr --model-type openaiapi meeting-fr.mp3
 
 # Transcribe a video with the Whisper.cpp "small" model, exporting SRT and VTT subtitles

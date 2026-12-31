@@ -264,9 +264,9 @@ msgstr "测试OpenAI API Key"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
-msgstr "您的API密钥有效。Buzz将使用此密钥执行 Whisper API 识别和 AI 翻译。"
+msgstr "您的API密钥有效。Buzz将使用此密钥执行 OpenAI API 识别和 AI 翻译。"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -668,6 +668,14 @@ msgstr "模型"
 #: buzz/widgets/transcriber/hugging_face_search_line_edit.py
 msgid "Huggingface ID of a model"
 msgstr "模型的Huggingface ID "
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Show downloaded models"
+msgstr "显示已下载的模型"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "No downloaded models for this engine"
+msgstr "此引擎没有已下载的模型"
 
 #: buzz/widgets/transcriber/advanced_settings_button.py
 msgid "Advanced..."

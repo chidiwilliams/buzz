@@ -278,11 +278,11 @@ msgstr "Test de la clé API OpenAI"
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid ""
-"Your API key is valid. Buzz will use this key to perform Whisper API "
+"Your API key is valid. Buzz will use this key to perform OpenAI API "
 "transcriptions and AI translations."
 msgstr ""
 "Votre clé API est valide. Buzz utilisera cette clé pour les transcriptions "
-"via l'API Whisper et les traductions IA."
+"via l'API OpenAI et les traductions IA."
 
 #: buzz/widgets/preferences_dialog/general_preferences_widget.py
 msgid "Invalid API key"
@@ -694,6 +694,14 @@ msgstr "Modèle"
 #: buzz/widgets/transcriber/hugging_face_search_line_edit.py
 msgid "Huggingface ID of a model"
 msgstr "ID Huggingface d'un modèle"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "Show downloaded models"
+msgstr "Afficher les modèles téléchargés"
+
+#: buzz/widgets/transcriber/hugging_face_search_line_edit.py
+msgid "No downloaded models for this engine"
+msgstr "Aucun modèle téléchargé pour ce moteur"
 
 #: buzz/widgets/transcriber/advanced_settings_button.py
 msgid "Advanced..."

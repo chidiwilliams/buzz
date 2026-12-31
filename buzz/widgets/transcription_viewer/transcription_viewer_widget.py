@@ -1455,11 +1455,11 @@ class TranscriptionViewerWidget(QWidget):
         if column == Column.START.value:
             # Editing start time - update loop start
             end_time = edited_segment.value("end_time")
-            self.audio_player.set_range((new_value_ms, end_time))
+            self.current_media_player.set_range((new_value_ms, end_time))
         elif column == Column.END.value:
             # Editing end time - update loop end
             start_time = edited_segment.value("start_time")
-            self.audio_player.set_range((start_time, new_value_ms))
+            self.current_media_player.set_range((start_time, new_value_ms))
 
     def on_audio_player_position_ms_changed(self, position_ms: int) -> None:
         current_segment_index = self.table_widget.find_segment_index_at(position_ms)

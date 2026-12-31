@@ -99,7 +99,7 @@ buzz add --txt lecture-1.mp3 lecture-2.mp3 lecture-3.mp3
 # 将整个文件夹的录音转录到单独的输出文件夹
 buzz add --srt --output-directory ./subtitles recordings/*.mp4
 
-# 使用 OpenAI Whisper API 将法语音频翻译为英语
+# 使用 OpenAI API 将法语音频翻译为英语
 buzz add --task translate --language fr --model-type openaiapi meeting-fr.mp3
 
 # 使用 Whisper.cpp "small" 模型转录视频，并导出 SRT 和 VTT 字幕

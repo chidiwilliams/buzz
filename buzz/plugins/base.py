@@ -154,7 +154,7 @@ def export_title_and_stem(task: "FileTranscriptionTask") -> Tuple[str, str]:
         stem = safe_filename_component(title).encode("utf-8", "ignore")
         return title, stem.decode("utf-8") or "transcript"
 
-    # With "Extract speech", file_path is the temporary "_speech.mp3" and
+    # With "Extract speech", file_path is the temporary "_buzz_speech.mp3" and
     # original_file_path the real source.
     source_path = (
         getattr(task, "original_file_path", None) or task.file_path or "transcript"
@@ -261,6 +261,7 @@ class PluginMetadata:
     version: str = "1.0.0"
     pip_dependencies: List[str] = field(default_factory=list)
     config_fields: List[ConfigField] = field(default_factory=list)
+    icon: str = ""
 
 
 class PluginContext:

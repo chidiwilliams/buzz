@@ -4,17 +4,22 @@ import os
 import sys
 import subprocess
 import tempfile
+import threading
 
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
-from typing import Optional, List
+from typing import Any, List, Optional, Tuple
 
 from PyQt6.QtCore import QObject
 from openai import OpenAI
 
-from buzz import metadata_cache
+from buzz import metadata_cache, whisper_audio
 from buzz.settings.settings import Settings
+from buzz.transcriber import openai_transcription
 from buzz.transcriber.file_transcriber import FileTranscriber, app_env
 from buzz.transcriber.transcriber import FileTranscriptionTask, Segment, Task
+
+PARALLEL_REQUESTS = 4
 
 
 def append_segment(result, txt: bytes, start: int, end: int):
@@ -50,14 +55,19 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             base_url=custom_openai_base_url if custom_openai_base_url else None,
             max_retries=0
         )
-        self.whisper_api_model = settings.value(
-            key=Settings.Key.OPENAI_API_MODEL, default_value="whisper-1"
+        # The client's URL, as it can also come from OPENAI_BASE_URL
+        base_url = self.openai_client.base_url
+        self.is_openai = openai_transcription.is_openai_url(base_url)
+        self.whisper_api_model = openai_transcription.resolve_model(
+            settings.value(key=Settings.Key.OPENAI_API_MODEL, default_value=""),
+            base_url,
         )
+        self._stopped = threading.Event()
         self.word_level_timings = self.transcription_task.transcription_options.word_level_timings
         self.api_responses = []
         self._temporary_files: List[str] = []
         logging.debug("Will use whisper API on %s, %s",
-                      custom_openai_base_url, self.whisper_api_model)
+                      base_url, self.whisper_api_model)
 
     def transcribe(self) -> List[Segment]:
         # Full responses of each request, with data that is not saved as
@@ -73,10 +83,17 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
 
     def _transcribe(self) -> List[Segment]:
         logging.debug(
-            "Starting OpenAI Whisper API file transcription, file path = %s, task = %s",
+            "Starting OpenAI API file transcription, file path = %s, task = %s",
             self.transcription_task.file_path,
             self.task,
         )
+
+        # The translations endpoint of OpenAI goes away with whisper-1, other
+        # servers keep theirs
+        if openai_transcription.is_text_only_model(self.whisper_api_model) and (
+            self.is_openai or self.task == Task.TRANSCRIBE
+        ):
+            return self._transcribe_spans()
 
         mp3_file = self._temporary_mp3_path()
 
@@ -84,6 +101,75 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
             return self._convert_and_transcribe(mp3_file)
         finally:
             self._remove_temporary_file(mp3_file)
+
+    def _transcribe_spans(self) -> List[Segment]:
+        """Transcribe with a model that returns no timestamps.
+
+        The audio is cut at pauses and each part becomes a segment, so its times
+        are known without the API. These are phrases also when word-level
+        timings are on, as there is nothing to tell the times of words from.
+        """
+        samples = whisper_audio.load_audio(self.transcription_task.file_path)
+        sample_rate = whisper_audio.SAMPLE_RATE
+        spans = openai_transcription.split_at_pauses(samples, sample_rate)
+        self.progress.emit((0, 100))
+
+        # One failed request would lose the whole file, so these are retried
+        client = self.openai_client.with_options(max_retries=4, timeout=120)
+        results: List[Optional[Tuple[Any, str]]] = [None] * len(spans)
+        executor = ThreadPoolExecutor(max_workers=PARALLEL_REQUESTS)
+        try:
+            pending = {
+                executor.submit(
+                    self._transcribe_span, client, samples[start:end], sample_rate
+                ): index
+                for index, (start, end, _, _) in enumerate(spans)
+            }
+            while pending:
+                if self._stopped.is_set():
+                    raise Exception("Transcription canceled")
+                done, _ = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
+                for future in done:
+                    results[pending.pop(future)] = future.result()
+                if done:
+                    self.progress.emit((len(spans) - len(pending), len(spans)))
+        finally:
+            # Requests not sent yet are dropped, also after an error
+            executor.shutdown(wait=False, cancel_futures=True)
+
+        segments = []
+        for (start, _, speech_start, speech_end), (response, text) in zip(spans, results):
+            self.api_responses.append(
+                {"offset_ms": round(start * 1000 / sample_rate), "response": response}
+            )
+            if text.strip():
+                segments.append(
+                    Segment(
+                        round(speech_start * 1000 / sample_rate),
+                        round(speech_end * 1000 / sample_rate),
+                        text,
+                    )
+                )
+        return segments
+
+    def _transcribe_span(self, client, samples, sample_rate) -> Tuple[Any, str]:
+        options = self.transcription_task.transcription_options
+        response = openai_transcription.create_transcription(
+            client,
+            model=self.whisper_api_model,
+            file=openai_transcription.encode_audio(samples, sample_rate),
+            response_format="json",
+            language=options.language,
+            prompt=options.initial_prompt,
+        )
+        text = response.text
+        if self.task == Task.TRANSLATE and not self._stopped.is_set():
+            text = openai_transcription.translate_to_english(client, text)
+        return response, text
+
+    def stop(self):
+        super().stop()
+        self._stopped.set()
 
     def _temporary_mp3_path(self) -> str:
         path = str(Path(tempfile.mktemp() + ".mp3").resolve())
@@ -230,8 +316,8 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
 
     def get_segments_for_file(self, file: str, offset_ms: int = 0):
         with open(file, "rb") as file:
-            # gpt-4o models don't support verbose_json format
-            response_format = "json" if self.whisper_api_model.startswith("gpt-4o") else "verbose_json"
+            text_only = openai_transcription.is_text_only_model(self.whisper_api_model)
+            response_format = "json" if text_only else "verbose_json"
 
             options = {
                 "model": self.whisper_api_model,
@@ -264,19 +350,23 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                 if "segments" in transcript.model_extra:
                     segments = transcript.model_extra["segments"]
                 else:
-                    # gpt-4o models return only text without segments/timestamps
+                    # Some models return only text without segments/timestamps
                     segments = [{"text": transcript.text, "start": 0, "end": 0, "words": words}]
 
             result_segments = []
             if self.word_level_timings:
 
+                # Speaches returns a single word list alongside segment timestamps.
+                if words and not any(self.get_value(s, "words") for s in segments):
+                    segments = [{"words": words}]
+
                 # Detect response from whisper.cpp API. OpenAI segments have
                 # the same tokens, avg_logprob and no_speech_prob, but only
-                # whisper.cpp puts the words inside each segment.
-                first_segment = segments[0] if segments else None
-                is_whisper_cpp = (first_segment and hasattr(first_segment, "tokens")
-                                  and hasattr(first_segment, "avg_logprob") and hasattr(first_segment, "no_speech_prob")
-                                  and getattr(first_segment, "words", None) is not None)
+                # whisper.cpp puts the words inside each segment. It leaves them
+                # out of segments that have only special tokens.
+                worded_segment = next((s for s in segments if self.get_value(s, "words")), None)
+                is_whisper_cpp = (worded_segment and hasattr(worded_segment, "tokens")
+                                  and hasattr(worded_segment, "avg_logprob") and hasattr(worded_segment, "no_speech_prob"))
 
                 if is_whisper_cpp:
                     txt_buffer = b''
@@ -284,7 +374,21 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                     txt_end = 0
 
                     for segment in segments:
-                        for word in self.get_value(segment, "words"):
+                        segment_words = self.get_value(segment, "words")
+                        if not segment_words:
+                            # Keep the text, if there is any
+                            text = self.get_value(segment, "text", "")
+                            if text.strip():
+                                result_segments.append(
+                                    Segment(
+                                        round(self.get_value(segment, "start", 0) * 1000 + offset_ms),
+                                        round(self.get_value(segment, "end", 0) * 1000 + offset_ms),
+                                        text,
+                                    )
+                                )
+                            continue
+
+                        for word in segment_words:
 
                             txt = self.get_value(word, "word").encode("utf-8")
                             # whisper.cpp server gives word times in seconds
@@ -316,7 +420,7 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                     for segment in segments:
                         words = self.get_value(segment, "words")
                         if words is None:
-                            # No word timings in the response (e.g. gpt-4o
+                            # No word timings in the response (some
                             # models), so keep the segment text
                             result_segments.append(
                                 Segment(

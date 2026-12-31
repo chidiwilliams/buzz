@@ -58,6 +58,9 @@ from buzz.widgets.transcription_task_folder_watcher import (
 from buzz.widgets.transcription_tasks_table_widget import (
     TranscriptionTasksTableWidget,
 )
+from buzz.widgets.transcription_viewer.transcription_resizer_widget import (
+    TranscriptionResizerWidget,
+)
 from buzz.widgets.transcription_viewer.transcription_viewer_widget import (
     TranscriptionViewerWidget,
 )
@@ -624,8 +627,12 @@ class MainWindow(QMainWindow):
         # Folder watch moves the source file into the output directory, so the
         # stored path has to follow it for the audio to stay playable.
         if task.source == FileTranscriptionTask.Source.FOLDER_WATCH and task.file_path:
-            logging.debug(f"Updating transcription file path: {task.file_path}")
-            self.transcription_service.update_transcription_file_and_name(task.uid, task.file_path)
+            file_path = task.file_path
+            # If the source was deleted, file_path is still the temporary speech file
+            if task.transcription_options.extract_speech and task.original_file_path:
+                file_path = task.original_file_path
+            logging.debug(f"Updating transcription file path: {file_path}")
+            self.transcription_service.update_transcription_file_and_name(task.uid, file_path)
 
         # When plugins are enabled, run the after_transcription / save / on_complete
         # pipeline on a background thread so slow plugin work (e.g. network calls)
@@ -739,6 +746,8 @@ class MainWindow(QMainWindow):
             viewer.close()
             sip.delete(viewer)
         self.transcription_viewer_widget = None
+
+        TranscriptionResizerWidget.stop_running_merges()
 
         try:
             from buzz.widgets.application import Application

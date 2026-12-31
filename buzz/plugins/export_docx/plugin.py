@@ -67,7 +67,7 @@ class ExportDocxPlugin(BuzzPlugin):
             return
 
         # Prefer the original source path. When "Extract speech" is enabled,
-        # task.file_path points at the temporary "_speech.mp3"; original_file_path
+        # task.file_path points at the temporary "_buzz_speech.mp3"; original_file_path
         # holds the real source, so the file is saved next to it.
         source_path = (
             getattr(task, "original_file_path", None)

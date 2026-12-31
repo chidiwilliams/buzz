@@ -161,8 +161,9 @@ def output_file_name(transcription, template: str) -> str:
     input_file_name = transcription.name or os.path.splitext(
         os.path.basename(transcription.file or "")
     )[0]
-    # A watched file that was deleted after speech extraction is stored under the
-    # name of the temporary "_speech.mp3". An imported file has its own name.
+    # Older Buzz versions stored a watched file that was deleted after speech
+    # extraction under the name of the temporary "_speech.mp3". An imported file
+    # has its own name.
     if (
         not transcription.name
         and transcription.source != FileTranscriptionTask.Source.FILE_IMPORT.value

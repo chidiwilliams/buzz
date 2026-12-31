@@ -209,7 +209,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         return segments
 
     def _parse_vtt(self, text: str) -> List:
-        from buzz.transcriber.transcriber import Segment
+        from buzz.transcriber.transcriber import Segment, webvtt_cue_arrows
 
         timestamp = r"(\d+:\d+:\d+\.\d+|[0-5]\d:[0-5]\d\.\d{3})"
         timing = re.compile(rf"{timestamp}{_CUE_ARROW}{timestamp}")
@@ -229,6 +229,7 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
             start = self._ts_to_ms(m.group(1))
             end = self._ts_to_ms(m.group(2))
             body = "\n".join(lines[body_start:])
+            body = webvtt_cue_arrows(body, encode=False)
             segments.append(Segment(start=start, end=end, text=body))
         return segments
 
