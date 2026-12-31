@@ -28,7 +28,7 @@ Buzz 是一款需要[安装到电脑上](installation.md)的桌面应用。
 - 支持 [Whisper](https://github.com/openai/whisper#available-models-and-languages)、
   [Whisper.cpp](https://github.com/ggerganov/whisper.cpp)（支持 Vulkan GPU 加速）、[Faster Whisper](https://github.com/guillaumekln/faster-whisper)、
   [Whisper 兼容的 Hugging Face 模型](https://huggingface.co/models?other=whisper)、[Parakeet 模型](https://huggingface.co/models?sort=trending&search=parakeet)、[Qwen3-ASR 模型](https://huggingface.co/models?sort=trending&search=qwen+asr+hf)、[VibeVoice ASR 模型](https://huggingface.co/models?sort=trending&search=vibevoice+hf+)、[FunASR 模型](https://huggingface.co/models?sort=trending&search=fun-asr+hf) 以及
-  [OpenAI Whisper API](https://platform.openai.com/docs/api-reference/introduction)
+  [OpenAI API](https://platform.openai.com/docs/api-reference/introduction)
 - [命令行界面](#命令行界面)
 - 转录前语音分离，提升嘈杂音频的准确性
 - 转录媒体中的[说话人识别](https://chidiwilliams.github.io/buzz/zh/docs/usage/speaker_identification)

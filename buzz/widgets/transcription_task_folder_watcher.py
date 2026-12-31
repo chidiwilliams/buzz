@@ -9,6 +9,7 @@ from buzz.store.keyring_store import Key, get_password
 from buzz.transcriber.transcriber import (
     FileTranscriptionTask,
     SUPPORTED_EXTENSIONS,
+    get_extracted_speech_ending,
 )
 from buzz.model_loader import ModelDownloader
 from buzz.widgets.preferences_dialog.models.folder_watch_preferences import (
@@ -78,6 +79,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
         if not self.preferences.is_active:
             return
 
+        speech_ending = get_extracted_speech_ending()
         for dirpath, dirnames, filenames in os.walk(input_directory):
             for filename in filenames:
                 file_path = os.path.join(dirpath, filename)
@@ -92,7 +94,7 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
                     filename.startswith(".")  # hidden files
                     or file_ext not in SUPPORTED_EXTENSIONS  # non-media files
                     or is_temp_conversion_file  # temp conversion files like .ogg.wav
-                    or "_speech.mp3" in filename  # extracted speech output files
+                    or filename.endswith(speech_ending)  # extracted speech output files
                     or file_path in tasks  # file already in tasks
                 ):
                     continue

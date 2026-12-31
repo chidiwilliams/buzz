@@ -11,6 +11,7 @@ from buzz.transcriber.transcriber import (
     OutputFormat,
     Segment,
     Task,
+    get_extracted_speech_ending,
     get_paragraph_split_time,
     join_words,
     segment_separator,
@@ -118,6 +119,30 @@ def test_write_output_keeps_multiline_subtitles_together(
     assert path.read_text(encoding="utf-8") == expected
 
 
+@pytest.mark.parametrize(
+    "fmt, payload",
+    [
+        (OutputFormat.VTT, "A --&gt; B; literal --&amp;gt;"),
+        (OutputFormat.SRT, "A --> B; literal --&gt;"),
+        (OutputFormat.TXT, "A --> B; literal --&gt;"),
+    ],
+)
+def test_write_output_keeps_timing_arrows_in_caption_text(tmp_path, fmt, payload):
+    path = tmp_path / f"lecture.{fmt.value}"
+    segments = [
+        Segment(0, 1000, "A --> B; literal --&gt;", speaker="Alex"),
+        Segment(2000, 3000, "Done"),
+    ]
+
+    write_output(str(path), segments, fmt)
+
+    result = path.read_text(encoding="utf-8")
+    assert f"Alex: {payload}" in result
+    assert "Done" in result
+    if fmt == OutputFormat.VTT:
+        assert result.count(" --> ") == 2  # only the timing lines
+
+
 @pytest.mark.parametrize("language", ["zh", "yue", "ja", "th", "lo", "km", "my"])
 def test_segment_separator_is_empty_for_words_of_non_space_languages(language):
     assert segment_separator(language, Task.TRANSCRIBE, True) == ""
@@ -209,6 +234,26 @@ def test_get_paragraph_split_time(monkeypatch, value, expected):
         monkeypatch.setenv("BUZZ_PARAGRAPH_SPLIT_TIME", value)
 
     assert get_paragraph_split_time() == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (None, "_buzz_speech.mp3"),
+        ("_vocals", "_vocals.mp3"),
+        # An empty suffix would make Buzz overwrite and delete the source file
+        ("", "_buzz_speech.mp3"),
+        (" ", "_buzz_speech.mp3"),
+        ("/../talk", "_buzz_speech.mp3"),
+    ],
+)
+def test_get_extracted_speech_ending(monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("BUZZ_EXTRACTED_SPEECH_SUFFIX", raising=False)
+    else:
+        monkeypatch.setenv("BUZZ_EXTRACTED_SPEECH_SUFFIX", value)
+
+    assert get_extracted_speech_ending() == expected
 
 
 def test_write_output_ignores_invalid_paragraph_split_time(tmp_path, monkeypatch):

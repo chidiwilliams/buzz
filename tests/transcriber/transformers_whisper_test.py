@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 import torch
+from transformers import WhisperConfig, WhisperFeatureExtractor, WhisperForConditionalGeneration
 
 from buzz.transformers_whisper import (
     PipelineWithProgress,
@@ -162,12 +163,16 @@ class TestWhisperGenerateOptions:
 class TestPipelineDetectedLanguage:
     @staticmethod
     def make_pipeline():
-        config = SimpleNamespace(lang_to_id={"<|en|>": 1, "<|zh|>": 2, "<|yue|>": 3})
-        with patch("buzz.transformers_whisper.AutomaticSpeechRecognitionPipeline.__init__", return_value=None):
-            pipe = PipelineWithProgress()
-        pipe.type = "seq2seq_whisper"
-        pipe.generation_config = config
-        return pipe
+        # A real pipeline, its attributes differ between transformers versions
+        config = WhisperConfig(d_model=12, encoder_layers=1, decoder_layers=1)
+        model = WhisperForConditionalGeneration(config)
+        model.generation_config.lang_to_id = {"<|en|>": 1, "<|zh|>": 2, "<|yue|>": 3}
+        return PipelineWithProgress(
+            model=model,
+            tokenizer=MagicMock(pad_token_id=0),
+            feature_extractor=WhisperFeatureExtractor(),
+            device="cpu",
+        )
 
     @pytest.mark.parametrize(
         "chunks,expected",

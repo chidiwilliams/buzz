@@ -1,8 +1,10 @@
 import copy
 import datetime
 import enum
+import html
 import logging
 import os
+import re
 import uuid
 from dataclasses import dataclass, field
 from random import randint
@@ -189,6 +191,17 @@ def get_paragraph_split_time() -> int:
         return DEFAULT_PARAGRAPH_SPLIT_TIME
 
 
+# Only the timing arrow and its escaped spellings are special here. Leave
+# unrelated WebVTT markup and character references alone.
+_WEBVTT_ARROW = re.compile(r"--(>|&(?:amp;)*gt;)")
+
+
+def webvtt_cue_arrows(text: str, *, encode: bool) -> str:
+    """Escape timing arrows for export, or undo one layer on import."""
+    transform = html.escape if encode else html.unescape
+    return _WEBVTT_ARROW.sub(lambda match: "--" + transform(match[1]), text)
+
+
 def strip_segment_text(text: str, separator: str) -> str:
     """Strip a segment's text before joining it with ``segment_separator``.
 
@@ -350,6 +363,25 @@ def _model_size_label(model: TranscriptionModel) -> str:
     if model.whisper_model_size is not None:
         return model.whisper_model_size.value
     return ""
+
+
+# Ends the name of the temporary file "Extract speech" writes next to the source,
+# e.g. "talk_buzz_speech.mp3". Distinctive, so it doesn't match a user's own file.
+DEFAULT_EXTRACTED_SPEECH_SUFFIX = "_buzz_speech"
+
+
+def get_extracted_speech_ending() -> str:
+    """Return the suffix and extension of extracted speech files."""
+    suffix = os.getenv("BUZZ_EXTRACTED_SPEECH_SUFFIX", DEFAULT_EXTRACTED_SPEECH_SUFFIX)
+    # Without a suffix the extracted speech of "talk.mp3" would replace "talk.mp3"
+    if not suffix.strip() or safe_filename_component(suffix) != suffix:
+        logging.warning(
+            "Invalid BUZZ_EXTRACTED_SPEECH_SUFFIX %r, using %s",
+            suffix,
+            DEFAULT_EXTRACTED_SPEECH_SUFFIX,
+        )
+        suffix = DEFAULT_EXTRACTED_SPEECH_SUFFIX
+    return f"{suffix}.mp3"
 
 
 def get_output_file_path(

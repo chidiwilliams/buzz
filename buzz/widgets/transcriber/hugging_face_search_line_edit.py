@@ -15,9 +15,18 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkReply
-from PyQt6.QtWidgets import QListWidget, QWidget, QAbstractItemView, QListWidgetItem, QSizePolicy
+from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QListWidget,
+    QListWidgetItem,
+    QSizePolicy,
+    QStyle,
+    QToolTip,
+    QWidget,
+)
 
 from buzz.locale import _
+from buzz.model_loader import get_downloaded_model_ids
 from buzz.widgets.line_edit import LineEdit
 
 
@@ -82,6 +91,28 @@ class HuggingFaceSearchLineEdit(LineEdit):
         self.popup.installEventFilter(self)
         self.popup.itemClicked.connect(self.on_select_item)
 
+        self.downloaded_models_action = self.addAction(
+            self.style().standardIcon(QStyle.StandardPixmap.SP_DirOpenIcon),
+            self.ActionPosition.TrailingPosition,
+        )
+        self.downloaded_models_action.setText(_("Show downloaded models"))
+        self.downloaded_models_action.setShortcut("Alt+Down")
+        self.downloaded_models_action.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+        self.downloaded_models_action.triggered.connect(self.show_downloaded_models)
+
+    def show_downloaded_models(self):
+        self.timer.stop()
+        # Ignore in-flight search replies even when the editor text is unchanged.
+        self._pending_search = None
+        model_ids = get_downloaded_model_ids(native_asr=self.search_native_asr)
+        self.show_models(model_ids)
+        if not model_ids:
+            QToolTip.showText(
+                self.mapToGlobal(QPoint(0, self.height())),
+                _("No downloaded models for this engine"),
+                self,
+            )
+
     def focusInEvent(self, event):
         super().focusInEvent(event)
         # Defer selectAll to run after mouse events are processed
@@ -141,7 +172,10 @@ class HuggingFaceSearchLineEdit(LineEdit):
             # The Hub also returns GGUF-only conversions and unrelated ASR
             # architectures. Keep suggestions within Buzz's native loaders.
             models = [model for model in models if _has_native_asr_tags(model.get("tags", []))]
-        if not models:
+        self.show_models([model["id"] for model in models if model.get("id")])
+
+    def show_models(self, model_ids: list[str]):
+        if not model_ids:
             self.popup.clear()
             self.popup.hide()
             return
@@ -149,9 +183,7 @@ class HuggingFaceSearchLineEdit(LineEdit):
         self.popup.setUpdatesEnabled(False)
         self.popup.clear()
 
-        for model in models:
-            model_id = model.get("id")
-
+        for model_id in model_ids:
             item = QListWidgetItem(self.popup)
             item.setText(model_id)
             item.setData(Qt.ItemDataRole.UserRole, model_id)
@@ -159,7 +191,8 @@ class HuggingFaceSearchLineEdit(LineEdit):
         self.popup.setCurrentItem(self.popup.item(0))
         self.popup.setFixedWidth(self.popup.sizeHintForColumn(0) + 20)
         self.popup.setFixedHeight(
-            self.popup.sizeHintForRow(0) * min(len(models), 8)
+            self.popup.sizeHintForRow(0) * min(len(model_ids), 8)
+            + 2 * self.popup.frameWidth()
         )  # show max 8 models, then scroll
         self.popup.setUpdatesEnabled(True)
         self.popup.move(self.mapToGlobal(QPoint(0, self.height())))

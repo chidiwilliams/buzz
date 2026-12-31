@@ -21,7 +21,7 @@ description: |
   Buzz transcribes and translates audio to text offline using OpenAI's Whisper.
   Import audio and video files into Buzz and export them as TXT, SRT, or VTT files.
   Buzz supports Whisper, Whisper.cpp, Faster Whisper, Whisper-compatible models
-  from the Hugging Face repository, and the OpenAI Whisper API.
+  from the Hugging Face repository, and the OpenAI API.
 grade: stable
 confinement: strict
 license: MIT

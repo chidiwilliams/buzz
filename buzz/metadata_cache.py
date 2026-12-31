@@ -34,6 +34,7 @@ FASTER_WHISPER = "faster_whisper"
 OPENAI_WHISPER = "openai_whisper"
 HUGGING_FACE = "hugging_face"
 OPENAI_API = "openai_api"
+FONADALABS = "fonadalabs_kapture"
 SPEAKER_IDENTIFICATION = "speaker_identification"
 
 # Where the engines save the language they detected

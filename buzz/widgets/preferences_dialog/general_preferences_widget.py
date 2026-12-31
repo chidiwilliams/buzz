@@ -23,6 +23,7 @@ from openai import AuthenticationError, OpenAI
 
 from buzz.settings.settings import Settings
 from buzz.store.keyring_store import get_password, Key
+from buzz.transcriber import openai_transcription
 from buzz.widgets.line_edit import LineEdit
 from buzz.widgets.openai_api_key_line_edit import OpenAIAPIKeyLineEdit
 from buzz.locale import _
@@ -161,7 +162,7 @@ class GeneralPreferencesWidget(QWidget):
         layout.addRow(_("OpenAI base url"), self.custom_openai_base_url_line_edit)
 
         self.openai_api_model = self.settings.value(
-            key=Settings.Key.OPENAI_API_MODEL, default_value="whisper-1"
+            key=Settings.Key.OPENAI_API_MODEL, default_value=""
         )
 
         self.openai_api_model_line_edit = LineEdit(self.openai_api_model, self)
@@ -169,7 +170,7 @@ class GeneralPreferencesWidget(QWidget):
             self.on_openai_api_model_changed
         )
         self.openai_api_model_line_edit.setMinimumWidth(200)
-        self.openai_api_model_line_edit.setPlaceholderText("whisper-1")
+        self.update_openai_api_model_placeholder()
         layout.addRow(_("OpenAI API model"), self.openai_api_model_line_edit)
 
         default_export_file_name = self.settings.get_default_export_file_template()
@@ -295,7 +296,7 @@ class GeneralPreferencesWidget(QWidget):
         QMessageBox.information(
             self,
             _("OpenAI API Key Test"),
-            _("Your API key is valid. Buzz will use this key to perform Whisper API transcriptions and AI translations."),
+            _("Your API key is valid. Buzz will use this key to perform OpenAI API transcriptions and AI translations."),
         )
 
     def on_test_openai_api_key_failure(self, error: str):
@@ -316,7 +317,16 @@ class GeneralPreferencesWidget(QWidget):
             )
 
     def on_custom_openai_base_url_changed(self, text: str):
+        self.custom_openai_base_url = text
         self.settings.set_value(Settings.Key.CUSTOM_OPENAI_BASE_URL, text)
+        self.update_openai_api_model_placeholder()
+
+    def update_openai_api_model_placeholder(self):
+        """Show the model used when the field is empty. Other servers than
+        OpenAI know the whisper-1 name."""
+        self.openai_api_model_line_edit.setPlaceholderText(
+            openai_transcription.default_model(self.custom_openai_base_url)
+        )
 
     def on_openai_api_model_changed(self, text: str):
         self.settings.set_value(Settings.Key.OPENAI_API_MODEL, text)

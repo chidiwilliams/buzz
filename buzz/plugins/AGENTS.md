@@ -69,6 +69,7 @@ class MyPlugin(BuzzPlugin):
         name=_("My Plugin"),
         description=_("What this plugin does."),
         version="1.0.0",
+        icon="icon.png",                 # optional image in the plugin folder
         pip_dependencies=[],            # e.g. ["python-docx>=1.1"]
         config_fields=[
             ConfigField(key="api_key", label=_("API key"),
@@ -208,7 +209,7 @@ Passed to every hook. Fields:
 
 Don't name files after `task.file_path`: every URL import is downloaded as
 `audio.wav`, so the second import would overwrite the file of the first one, and
-with "Extract speech" it is the temporary `_speech.mp3`. Use the helpers in
+with "Extract speech" it is the temporary `_buzz_speech.mp3`. Use the helpers in
 `buzz.plugins.base` (**since Buzz 1.4.6**):
 
 - `export_file_path(task, folder, ".docx")` — the path to write to. URL imports
@@ -302,7 +303,8 @@ def after_transcription(self, task, segments, context):
 | `faster_whisper` (`FASTER_WHISPER`) | Faster Whisper | `{"info": {...}, "segments": [...]}`. `info` has `language`, `language_probability`, `duration`, `duration_after_vad`, `all_language_probs`, `transcription_options`, `vad_options`. Each segment has `id`, `seek`, `start`, `end` (s), `text`, `tokens`, `avg_logprob`, `compression_ratio`, `no_speech_prob`, `temperature`, and `words[]` (`start`, `end`, `word`, `probability`) when word-level timings are on. |
 | `openai_whisper` (`OPENAI_WHISPER`) | Whisper | The result of `model.transcribe()`: `text`, `language`, `segments[]` with `id`, `seek`, `start`, `end` (s), `text`, `tokens`, `temperature`, `avg_logprob`, `compression_ratio`, `no_speech_prob`. With word-level timings it is stable-ts's `WhisperResult.to_dict()`, whose segments also have `words[]` with `probability`. |
 | `hugging_face` (`HUGGING_FACE`) | Hugging Face | The result of Buzz's `TransformersTranscriber.transcribe()`: `text` and `segments[]` with `start`, `end` (s), `text`. Whisper models also have `language`, the chosen or detected code. Few models return more than that. |
-| `openai_api` (`OPENAI_API`) | OpenAI API (and compatible servers) | `{"model": ..., "responses": [{"offset_ms": ..., "response": {...}}]}`, one response per uploaded chunk (files over 25 MB are split). `offset_ms` is where the chunk starts in the file. A `verbose_json` response has `language`, `duration`, `segments[]` with `avg_logprob`, `compression_ratio`, `no_speech_prob`, `tokens`, and `words[]`; `gpt-4o` models return only `text`. |
+| `openai_api` (`OPENAI_API`) | OpenAI API (and compatible servers) | `{"model": ..., "responses": [{"offset_ms": ..., "response": {...}}]}`, one response per uploaded chunk (files over 25 MB are split, and for `gpt-*transcribe` models every file is, at pauses). `offset_ms` is where the chunk starts in the file. A `verbose_json` response has `language`, `duration`, `segments[]` with `avg_logprob`, `compression_ratio`, `no_speech_prob`, `tokens`, and `words[]`; `gpt-*transcribe` models return only `text`, and `gpt-transcribe` also `languages[]` with the detected `code`. |
+| `fonadalabs_kapture` (`FONADALABS`) | FonadaLabs Kapture 3.1 plugin | `{"model": "kapture_v3_1", "responses": [{"offset_ms": ..., "response": {...}}]}`, one response per bounded 60-second upload chunk. The response includes language metadata, chunk timestamps, and credits used. |
 | `speaker_identification` (`SPEAKER_IDENTIFICATION`) | Speaker identification | See below. |
 
 **whisper_cpp text encoding.** whisper-cli can split one multi-byte character

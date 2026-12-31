@@ -102,9 +102,11 @@ def pytest_sessionfinish(session, exitstatus):
     if app is None:
         return
 
-    for widget in app.topLevelWidgets():
-        widget.close()
-        widget.deleteLater()
+    # Some test files run with a QCoreApplication, which has no widgets
+    if isinstance(app, QApplication):
+        for widget in app.topLevelWidgets():
+            widget.close()
+            widget.deleteLater()
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     gc.collect()
 

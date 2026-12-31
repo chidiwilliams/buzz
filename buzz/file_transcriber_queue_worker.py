@@ -314,7 +314,11 @@ def _speech_extraction_worker(conn, file_path: str, speech_path: str, device: st
 
 from buzz.model_loader import ModelType
 from buzz.transcriber.file_transcriber import FileTranscriber
-from buzz.transcriber.transcriber import FileTranscriptionTask, Segment
+from buzz.transcriber.transcriber import (
+    FileTranscriptionTask,
+    Segment,
+    get_extracted_speech_ending,
+)
 
 
 @dataclass
@@ -515,7 +519,9 @@ class FileTranscriberQueueWorker(QObject):
             device = "cuda" if torch.cuda.is_available() else "cpu"
 
         task_file_path = Path(self.current.task.file_path)
-        speech_path = task_file_path.with_name(f"{task_file_path.stem}_speech.mp3")
+        speech_path = task_file_path.with_name(
+            f"{task_file_path.stem}{get_extracted_speech_ending()}"
+        )
 
         status = self._extract_speech(str(task_file_path), str(speech_path), device)
 
@@ -759,6 +765,7 @@ class FileTranscriberQueueWorker(QObject):
             self.task_activity.finish(activity_token)
         if task is not self.current.task or activity_token != self.current.activity_token:
             return
+        self._remove_speech_file()
         self.current.activity_token = None
         self.is_running = False
         # Use signal to avoid blocking in signal handler context
@@ -904,3 +911,4 @@ class FileTranscriberQueueWorker(QObject):
 
         # Terminate the speech extraction process if one is still running.
         self._terminate_speech_extractor_process()
+        self._remove_speech_file()

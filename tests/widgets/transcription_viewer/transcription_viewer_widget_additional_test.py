@@ -17,6 +17,7 @@ from buzz.model_loader import ModelType, WhisperModelSize
 from buzz.sounddevice_player import AudioFilePlayer
 from buzz.transcriber.transcriber import Task
 from buzz.widgets.audio_player import AudioPlayer
+from buzz.widgets.transcription_viewer.transcription_segments_editor_widget import Column
 from buzz.widgets.transcription_viewer.transcription_viewer_widget import (
     TranscriptionViewerWidget,
 )
@@ -969,6 +970,27 @@ class TestTranscriptionViewerWidgetAdditional:
         # Should not crash
         assert hasattr(widget, 'on_timestamp_being_edited')
 
+        widget.close()
+
+    @pytest.mark.parametrize(
+        "column, value, expected",
+        [(Column.START, 500, (500, 2000)), (Column.END, 1500, (0, 1500))],
+    )
+    def test_timestamp_edit_updates_video_loop(
+        self, qtbot, transcription_with_short_segment, transcription_service,
+        shortcuts, tmp_path, column, value, expected,
+    ):
+        transcription = transcription_with_short_segment
+        transcription.file = str(tmp_path / "video.mp4")
+        widget = TranscriptionViewerWidget(transcription, transcription_service, shortcuts)
+        qtbot.add_widget(widget)
+        widget.segment_looping_enabled = True
+        widget.on_segment_selected(widget.table_widget.model().record(0))
+        assert widget.video_player.range_ms == (0, 2000)
+
+        widget.table_widget.timestamp_being_edited.emit(0, column.value, value)
+
+        assert widget.video_player.range_ms == expected
         widget.close()
 
     def test_on_scroll_to_current_button_clicked_with_segments(self, qtbot: QtBot, transcription, transcription_service, shortcuts):

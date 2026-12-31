@@ -249,3 +249,18 @@ class TestTestOpenAIApiKeyJob:
         mock_success.assert_not_called()
         mock_failed.assert_called_once_with("Incorrect API key provided")
         mock_client.models.list.assert_called_once()
+
+
+def test_openai_api_model_placeholder_follows_base_url(qtbot):
+    widget = GeneralPreferencesWidget()
+    qtbot.add_widget(widget)
+    model = widget.openai_api_model_line_edit
+
+    assert model.text() == ""
+    assert model.placeholderText() == "gpt-transcribe"
+
+    widget.custom_openai_base_url_line_edit.setText("https://example.test/v1")
+    assert model.placeholderText() == "whisper-1"
+
+    widget.custom_openai_base_url_line_edit.setText("https://api.openai.com/v1")
+    assert model.placeholderText() == "gpt-transcribe"
