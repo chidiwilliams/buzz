@@ -255,10 +255,7 @@ class ModelsPreferencesWidget(QWidget):
         if (self.model.whisper_model_size == WhisperModelSize.CUSTOM
                 and self.model.model_type == ModelType.FASTER_WHISPER):
             self.custom_model_id_input.show()
-            self.download_button.setVisible(True)
-            self.download_button.setEnabled(
-                self.model.hugging_face_model_id != ""
-            )
+            self._update_custom_model_id_buttons()
         else:
             self.custom_model_id_input.hide()
 
@@ -344,9 +341,18 @@ class ModelsPreferencesWidget(QWidget):
     def on_custom_model_id_input_changed(self, text):
         self.model.hugging_face_model_id = text
         self.settings.save_custom_model_id(self.model)
-        self.download_button.setEnabled(
-            self.model.hugging_face_model_id != ""
-        )
+        if (self.model.whisper_model_size == WhisperModelSize.CUSTOM
+                and self.model.model_type == ModelType.FASTER_WHISPER):
+            self._update_custom_model_id_buttons()
+
+    def _update_custom_model_id_buttons(self):
+        """Offer to download the entered Faster Whisper model, or to manage it
+        when it is already downloaded."""
+        is_downloaded = self.model.get_local_model_path() is not None
+        self.download_button.setVisible(not is_downloaded)
+        self.download_button.setEnabled(self.model.hugging_face_model_id != "")
+        self.delete_button.setVisible(is_downloaded)
+        self.show_file_location_button.setVisible(is_downloaded)
 
     def on_custom_model_inputs_changed(self, *_args):
         has_name = self.custom_model_name_input.text().strip() != ""
