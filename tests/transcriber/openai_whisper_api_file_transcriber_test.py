@@ -323,6 +323,36 @@ class TestOpenAIWhisperAPIWordLevelTimings:
             (3600, 4600, " you"),
         ]
 
+    @pytest.mark.parametrize("position", [0, 1])
+    @pytest.mark.parametrize("text, kept", [("", []), (" Hm", [(3000, 4000, " Hm")])])
+    def test_whisper_cpp_segment_without_words(self, tmp_path, position, text, kept):
+        # whisper.cpp server leaves tokens and words out of a segment that has
+        # only special tokens
+        segments = [{
+            "id": 0, "text": " Hello world", "start": 0.0, "end": 2.58,
+            "tokens": [2425, 1002, 1003], "avg_logprob": -0.3,
+            "no_speech_prob": 0.01, "temperature": 0.0,
+            "words": [
+                {"word": " Hello", "start": 0.2, "end": 1.38, "probability": 0.9},
+                {"word": " wor", "start": 1.38, "end": 2.0, "probability": 0.9},
+                {"word": "ld", "start": 2.0, "end": 2.58, "probability": 0.9},
+            ],
+        }]
+        segments.insert(position, {
+            "id": 1, "text": text, "start": 3.0, "end": 4.0,
+            "avg_logprob": None, "no_speech_prob": 0.9, "temperature": 0.0,
+        })
+        response = TranscriptionVerbose.construct(
+            task="transcribe", language="english", duration=4.0,
+            text=" Hello world", segments=segments,
+        )
+
+        result = self.get_segments(tmp_path, response)
+
+        words = [(200, 1380, " Hello"), (1380, 2580, " world")]
+        assert [(s.start, s.end, s.text) for s in result] == (
+            kept + words if position == 0 else words + kept
+        )
 
     def test_translation_with_word_level_timings_keeps_segments(self, tmp_path):
         # The translations endpoint takes no timestamp_granularities, and its

@@ -362,11 +362,11 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
 
                 # Detect response from whisper.cpp API. OpenAI segments have
                 # the same tokens, avg_logprob and no_speech_prob, but only
-                # whisper.cpp puts the words inside each segment.
-                first_segment = segments[0] if segments else None
-                is_whisper_cpp = (first_segment and hasattr(first_segment, "tokens")
-                                  and hasattr(first_segment, "avg_logprob") and hasattr(first_segment, "no_speech_prob")
-                                  and getattr(first_segment, "words", None) is not None)
+                # whisper.cpp puts the words inside each segment. It leaves them
+                # out of segments that have only special tokens.
+                worded_segment = next((s for s in segments if self.get_value(s, "words")), None)
+                is_whisper_cpp = (worded_segment and hasattr(worded_segment, "tokens")
+                                  and hasattr(worded_segment, "avg_logprob") and hasattr(worded_segment, "no_speech_prob"))
 
                 if is_whisper_cpp:
                     txt_buffer = b''
@@ -374,7 +374,21 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                     txt_end = 0
 
                     for segment in segments:
-                        for word in self.get_value(segment, "words"):
+                        segment_words = self.get_value(segment, "words")
+                        if not segment_words:
+                            # Keep the text, if there is any
+                            text = self.get_value(segment, "text", "")
+                            if text.strip():
+                                result_segments.append(
+                                    Segment(
+                                        round(self.get_value(segment, "start", 0) * 1000 + offset_ms),
+                                        round(self.get_value(segment, "end", 0) * 1000 + offset_ms),
+                                        text,
+                                    )
+                                )
+                            continue
+
+                        for word in segment_words:
 
                             txt = self.get_value(word, "word").encode("utf-8")
                             # whisper.cpp server gives word times in seconds
