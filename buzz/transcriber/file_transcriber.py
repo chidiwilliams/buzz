@@ -22,6 +22,7 @@ from buzz.transcriber.transcriber import (
     segment_separator,
     strip_segment_text,
     strip_segments,
+    webvtt_cue_arrows,
 )
 
 app_env = os.environ.copy()
@@ -383,6 +384,8 @@ def write_output(
                 content = "\n".join(
                     line for line in content.splitlines() if line.strip()
                 )
+            if output_format == OutputFormat.VTT:
+                content = webvtt_cue_arrows(content, encode=True)
             return content
 
         if output_format == OutputFormat.TXT:

@@ -1,8 +1,10 @@
 import copy
 import datetime
 import enum
+import html
 import logging
 import os
+import re
 import uuid
 from dataclasses import dataclass, field
 from random import randint
@@ -187,6 +189,17 @@ def get_paragraph_split_time() -> int:
             DEFAULT_PARAGRAPH_SPLIT_TIME,
         )
         return DEFAULT_PARAGRAPH_SPLIT_TIME
+
+
+# Only the timing arrow and its escaped spellings are special here. Leave
+# unrelated WebVTT markup and character references alone.
+_WEBVTT_ARROW = re.compile(r"--(>|&(?:amp;)*gt;)")
+
+
+def webvtt_cue_arrows(text: str, *, encode: bool) -> str:
+    """Escape timing arrows for export, or undo one layer on import."""
+    transform = html.escape if encode else html.unescape
+    return _WEBVTT_ARROW.sub(lambda match: "--" + transform(match[1]), text)
 
 
 def strip_segment_text(text: str, separator: str) -> str:
