@@ -208,7 +208,7 @@ Passed to every hook. Fields:
 
 Don't name files after `task.file_path`: every URL import is downloaded as
 `audio.wav`, so the second import would overwrite the file of the first one, and
-with "Extract speech" it is the temporary `_speech.mp3`. Use the helpers in
+with "Extract speech" it is the temporary `_buzz_speech.mp3`. Use the helpers in
 `buzz.plugins.base` (**since Buzz 1.4.6**):
 
 - `export_file_path(task, folder, ".docx")` — the path to write to. URL imports

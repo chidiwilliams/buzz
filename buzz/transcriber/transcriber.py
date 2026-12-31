@@ -365,6 +365,25 @@ def _model_size_label(model: TranscriptionModel) -> str:
     return ""
 
 
+# Ends the name of the temporary file "Extract speech" writes next to the source,
+# e.g. "talk_buzz_speech.mp3". Distinctive, so it doesn't match a user's own file.
+DEFAULT_EXTRACTED_SPEECH_SUFFIX = "_buzz_speech"
+
+
+def get_extracted_speech_ending() -> str:
+    """Return the suffix and extension of extracted speech files."""
+    suffix = os.getenv("BUZZ_EXTRACTED_SPEECH_SUFFIX", DEFAULT_EXTRACTED_SPEECH_SUFFIX)
+    # Without a suffix the extracted speech of "talk.mp3" would replace "talk.mp3"
+    if not suffix.strip() or safe_filename_component(suffix) != suffix:
+        logging.warning(
+            "Invalid BUZZ_EXTRACTED_SPEECH_SUFFIX %r, using %s",
+            suffix,
+            DEFAULT_EXTRACTED_SPEECH_SUFFIX,
+        )
+        suffix = DEFAULT_EXTRACTED_SPEECH_SUFFIX
+    return f"{suffix}.mp3"
+
+
 def get_output_file_path(
     file_path: str,
     task: Task,
