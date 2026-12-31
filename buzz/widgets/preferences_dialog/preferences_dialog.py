@@ -2,7 +2,15 @@ import copy
 from typing import Optional
 
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QDialog, QWidget, QVBoxLayout, QTabWidget, QDialogButtonBox
+from PyQt6.QtWidgets import (
+    QDialog,
+    QWidget,
+    QVBoxLayout,
+    QTabWidget,
+    QDialogButtonBox,
+    QScrollArea,
+    QFrame,
+)
 
 from buzz.locale import _
 from buzz.settings.shortcuts import Shortcuts
@@ -50,7 +58,14 @@ class PreferencesDialog(QDialog):
         tab_widget.addTab(general_tab_widget, _("General"))
 
         models_tab_widget = ModelsPreferencesWidget(parent=self)
-        tab_widget.addTab(models_tab_widget, _("Models"))
+        # Wrap the Models tab in a scroll area so it stays usable on short
+        # screens: its content can be taller than the dialog (especially with
+        # several custom models) without pushing the Ok/Cancel buttons off-screen.
+        models_scroll_area = QScrollArea(self)
+        models_scroll_area.setWidgetResizable(True)
+        models_scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        models_scroll_area.setWidget(models_tab_widget)
+        tab_widget.addTab(models_scroll_area, _("Models"))
 
         shortcuts_table_widget = ShortcutsEditorPreferencesWidget(shortcuts, self)
         shortcuts_table_widget.shortcuts_changed.connect(self.shortcuts_changed)
@@ -76,5 +91,6 @@ class PreferencesDialog(QDialog):
 
         self.setLayout(layout)
 
-        self.setMinimumHeight(750)
+        # Tall enough to show the rows of every tab without clipping them.
+        self.setMinimumHeight(800)
         self.setMinimumWidth(650)

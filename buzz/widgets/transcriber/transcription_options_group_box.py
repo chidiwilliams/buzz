@@ -328,6 +328,16 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             )
         elif model_type == ModelType.WHISPER_CPP:
             for model in get_custom_models(model_root_dir):
+                # Only offer custom models whose file is actually present, so
+                # entries left behind by a deleted or failed model don't linger
+                # in the transcription selector.
+                probe = TranscriptionModel(
+                    model_type=ModelType.WHISPER_CPP,
+                    whisper_model_size=WhisperModelSize.CUSTOM,
+                    custom_model_id=model.id,
+                )
+                if probe.get_local_model_path() is None:
+                    continue
                 combo.addItem(
                     model.name or _("Custom"), (WhisperModelSize.CUSTOM, model.id)
                 )
@@ -350,7 +360,29 @@ class TranscriptionOptionsGroupBox(QGroupBox):
             data = combo.itemData(index)
             if data is not None and data[0] == model.whisper_model_size:
                 combo.setCurrentIndex(index)
-                return
+                break
+        else:
+            if model.model_type == ModelType.WHISPER_CPP:
+                combo.setCurrentIndex(self._first_downloaded_model_index())
+
+        if model.model_type == ModelType.WHISPER_CPP and combo.currentData() is not None:
+            # Use the model that is shown, not the one that is no longer available.
+            model.whisper_model_size, model.custom_model_id = combo.currentData()
+
+    def _first_downloaded_model_index(self) -> int:
+        """Index of the first downloaded Whisper.cpp model, or of the first model
+        in the list if none is downloaded."""
+        combo = self.whisper_model_size_combo_box
+        for index in range(combo.count()):
+            size, custom_model_id = combo.itemData(index)
+            candidate = TranscriptionModel(
+                model_type=ModelType.WHISPER_CPP,
+                whisper_model_size=size,
+                custom_model_id=custom_model_id,
+            )
+            if candidate.get_local_model_path() is not None:
+                return index
+        return 0
 
     def on_whisper_model_size_changed(self, _index: int):
         data = self.whisper_model_size_combo_box.currentData()
