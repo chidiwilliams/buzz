@@ -839,8 +839,8 @@ class TransformersTranscriber:
         FunASR Nano is an audio LLM driven through the processor's
         ``apply_transcription_request`` helper. The standard ASR pipeline does not
         work with it, and the transformers export returns text only (no
-        timestamps), so we chunk the audio into fixed windows ourselves to keep
-        per-segment timing for longer files and to report progress.
+        timestamps). For files, estimate caption times from the speech inside
+        each span. Send the whole span to the model, including quiet edges.
         """
         from transformers.models.fun_asr_nano.processing_fun_asr_nano import (
             LANGUAGE_CODE_TO_NAME,
@@ -884,18 +884,25 @@ class TransformersTranscriber:
         # torchcodec-based load_audio() path that can crash on some systems.
         audio_array = load_audio_input(audio, sampling_rate)
 
-        chunk_seconds = 30
-        chunk_size = int(chunk_seconds * sampling_rate)
         total_samples = len(audio_array)
+        if isinstance(audio, str):
+            from buzz.transcriber.openai_transcription import split_at_pauses
+
+            spans = split_at_pauses(audio_array, sampling_rate)
+        else:
+            # RecordingTranscriber already splits microphone input at pauses.
+            size = 30 * sampling_rate
+            spans = [
+                (start, min(start + size, total_samples), start, min(start + size, total_samples))
+                for start in range(0, total_samples, size)
+            ]
 
         segments = []
         texts = []
-        for start_idx in range(0, total_samples, chunk_size):
-            progress = int((start_idx / total_samples) * 100) if total_samples else 0
-            sys.stderr.write(f"{progress}%\n")
-
-            chunk = audio_array[start_idx:start_idx + chunk_size]
-            if len(chunk) == 0:
+        for start, end, speech_start, speech_end in spans:
+            sys.stderr.write(f"{int(start / total_samples * 100)}%\n")
+            chunk = audio_array[start:end]
+            if not np.any(chunk):
                 continue
 
             # An optional prompt provides extra context for domain terms.
@@ -914,11 +921,9 @@ class TransformersTranscriber:
             if not text:
                 continue
 
-            start_s = start_idx / sampling_rate
-            end_s = min(start_idx + chunk_size, total_samples) / sampling_rate
             segments.append({
-                "start": start_s,
-                "end": end_s,
+                "start": speech_start / sampling_rate,
+                "end": speech_end / sampling_rate,
                 "text": text,
                 "translation": "",
             })
