@@ -1,4 +1,5 @@
 import glob
+import json
 import logging
 import os
 import re
@@ -263,7 +264,14 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
                 return None
             raw = context.transcription_service.get_transcription_segments(tid)
             return [
-                Segment(start=s.start_time, end=s.end_time, text=s.text)
+                Segment(
+                    start=s.start_time,
+                    end=s.end_time,
+                    text=s.text,
+                    translation=s.translation or "",
+                    speaker=s.speaker or "",
+                    metadata=json.loads(s.metadata or "[]"),
+                )
                 for s in raw
             ]
         except Exception as exc:
