@@ -1,6 +1,7 @@
 import logging
 import os
 import shutil
+import sqlite3
 import tempfile
 import threading
 import uuid
@@ -23,6 +24,7 @@ from pytestqt.qtbot import QtBot
 from buzz import metadata_cache
 from buzz.locale import _
 from buzz.db.entity.transcription import Transcription
+from buzz.db.helpers import mark_in_progress_and_queued_transcriptions_as_canceled
 from buzz.db.service.transcription_service import TranscriptionService
 from buzz.model_loader import TranscriptionModel, ModelType, WhisperModelSize
 from buzz.settings.settings import Settings
@@ -786,6 +788,107 @@ class TestMainWindow:
         quit_mock.assert_called_once()
 
     @pytest.mark.parametrize(
+        "transcription_dao",
+        [[Transcription(status="in_progress") for _index in range(3)]],
+        indirect=True,
+    )
+    @pytest.mark.parametrize(
+        "failed,exit_code",
+        [([], 0), ([0], 1), ([2], 1), ([0, 1, 2], 1)],
+        ids=["none", "first", "last", "all"],
+    )
+    def test_exit_code_tells_if_a_command_line_task_failed(
+        self, qtbot, transcription_dao, transcription_segment_dao, failed, exit_code
+    ):
+        window = MainWindow(
+            TranscriptionService(transcription_dao, transcription_segment_dao)
+        )
+        qtbot.add_widget(window)
+
+        table = self._get_tasks_table(window)
+        tasks = [
+            self._task_for(table.transcription(table.model().index(row, 0)))
+            for row in range(3)
+        ]
+        window.quit_on_complete = True
+        window.pending_quit_task_uids.update(task.uid for task in tasks)
+
+        with patch.object(window.system_tray, "quit") as quit_mock:
+            for index, task in enumerate(tasks):
+                if index in failed:
+                    window.on_task_error(task, "Error")
+                else:
+                    window.on_task_completed(task, [])
+
+        quit_mock.assert_called_once()
+        assert window.exit_code == exit_code
+        window.close()
+        assert window.exit_code == exit_code
+
+    @pytest.mark.parametrize(
+        "transcription_dao", [[Transcription(status="in_progress")]], indirect=True
+    )
+    def test_exit_code_ignores_tasks_not_from_command_line(
+        self, qtbot, transcription_dao, transcription_segment_dao
+    ):
+        window = MainWindow(
+            TranscriptionService(transcription_dao, transcription_segment_dao)
+        )
+        qtbot.add_widget(window)
+        table = self._get_tasks_table(window)
+        transcription = table.transcription(table.model().index(0, 0))
+
+        window.quit_on_complete = True
+        window.pending_quit_task_uids.add(uuid.uuid4())
+
+        window.on_task_error(self._task_for(transcription), "Error")
+
+        assert transcription_dao.find_by_id(transcription.id).status == "failed"
+        assert window.exit_code == 0
+        window.close()
+
+    @pytest.mark.parametrize(
+        "transcription_dao", [[Transcription(status="in_progress")]], indirect=True
+    )
+    def test_exit_code_is_0_when_another_buzz_marked_the_task_canceled(
+        self, qtbot, transcription_dao, transcription_segment_dao
+    ):
+        window = MainWindow(
+            TranscriptionService(transcription_dao, transcription_segment_dao)
+        )
+        qtbot.add_widget(window)
+        table = self._get_tasks_table(window)
+        transcription = table.transcription(table.model().index(0, 0))
+        window.quit_on_complete = True
+        window.pending_quit_task_uids.add(transcription.id_as_uuid)
+
+        # Every start of Buzz does this
+        connection = sqlite3.connect(transcription_dao.db.databaseName())
+        mark_in_progress_and_queued_transcriptions_as_canceled(connection)
+        connection.commit()
+        connection.close()
+        assert transcription_dao.find_by_id(transcription.id).status == "canceled"
+
+        with patch.object(window.system_tray, "quit") as quit_mock:
+            window.on_task_completed(self._task_for(transcription), [])
+
+        quit_mock.assert_called_once()
+        assert window.exit_code == 0
+        window.close()
+
+    def test_exit_code_when_closed_before_command_line_task_is_done(
+        self, qtbot, transcription_service
+    ):
+        window = MainWindow(transcription_service)
+        qtbot.add_widget(window)
+        window.quit_on_complete = True
+        window.pending_quit_task_uids.add(uuid.uuid4())
+
+        window.close()
+
+        assert window.exit_code == 1
+
+    @pytest.mark.parametrize(
         "transcription_dao", [[Transcription(status="completed")]], indirect=True
     )
     @pytest.mark.parametrize("quitting", [False, True], ids=["async", "quitting"])
@@ -901,6 +1004,8 @@ class TestMainWindow:
         assert failed.error_message == "disk full"
         assert service.get_transcription_segments(transcription.id_as_uuid) == []
         assert quit_mock.call_count == (1 if quit_on_complete else 0)
+        if quit_on_complete:
+            assert window.exit_code == 1
         window.close()
 
     @pytest.mark.parametrize(
