@@ -101,6 +101,8 @@ class MainWindow(QMainWindow):
         # Set when the window closes, plugin hooks then run synchronously
         self._quitting = False
         self.pending_quit_task_uids: Set[UUID] = set()
+        # Exit status of the app, 1 when a task from the command line was not done
+        self.exit_code = 0
         self.transcription_service = transcription_service
 
         self.plugin_manager = PluginManager(self.transcription_service, self.settings)
@@ -599,12 +601,14 @@ class MainWindow(QMainWindow):
             self.quit_if_all_tasks_done(task)
             return
 
+        failed = False
         try:
             self.save_completed_task(task, segments)
         except Exception as e:
             self.on_task_save_failed(task, str(e))
+            failed = True
 
-        self.quit_if_all_tasks_done(task)
+        self.quit_if_all_tasks_done(task, failed)
 
     def save_completed_task(self, task: FileTranscriptionTask, segments: List[Segment]):
         # Handle skipped tasks (e.g. plugin detected file already transcribed)
@@ -672,9 +676,14 @@ class MainWindow(QMainWindow):
         self.transcription_service.update_transcription_as_failed(task.uid, error)
         self.table_widget.refresh_row(task.uid)
 
-    def quit_if_all_tasks_done(self, task: FileTranscriptionTask):
+    def quit_if_all_tasks_done(self, task: FileTranscriptionTask, failed: bool = False):
         if not self.quit_on_complete:
             return
+
+        # Not read from the database, as another Buzz marks the unfinished
+        # transcriptions of this one as canceled when it starts
+        if failed and task.uid in self.pending_quit_task_uids:
+            self.exit_code = 1
 
         self.pending_quit_task_uids.discard(task.uid)
         if len(self.pending_quit_task_uids) > 0:
@@ -694,7 +703,7 @@ class MainWindow(QMainWindow):
         else:
             self.delete_metadata_if_transcription_deleted(task)
 
-        self.quit_if_all_tasks_done(task)
+        self.quit_if_all_tasks_done(task, failed=True)
 
     def on_shortcuts_changed(self):
         self.menu_bar.reset_shortcuts()
@@ -705,6 +714,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QtGui.QCloseEvent) -> None:
         self._quitting = True
+        if self.pending_quit_task_uids:
+            self.exit_code = 1
         self.system_tray.shutdown()
         self.save_geometry()
         self.settings.settings.sync()
