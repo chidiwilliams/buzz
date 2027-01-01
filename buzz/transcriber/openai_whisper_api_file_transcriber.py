@@ -401,7 +401,7 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                                 txt_end = end
                                 continue
 
-                            if txt.startswith(b', '):
+                            if txt.startswith(b', ') and txt_buffer:
                                 txt_buffer += b','
                                 append_segment(result_segments, txt_buffer, txt_start, txt_end)
                                 txt_buffer = txt.lstrip(b',')
@@ -409,6 +409,8 @@ class OpenAIWhisperAPIFileTranscriber(FileTranscriber):
                                 txt_end = end
                                 continue
 
+                            if not txt_buffer:
+                                txt_start = start
                             txt_buffer += txt
                             txt_end = end
 

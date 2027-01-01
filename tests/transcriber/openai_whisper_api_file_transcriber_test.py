@@ -323,6 +323,101 @@ class TestOpenAIWhisperAPIWordLevelTimings:
             (3600, 4600, " you"),
         ]
 
+    def test_whisper_cpp_words_without_leading_space_keep_start_time(self, tmp_path):
+        # Tokens in non-space languages (e.g. Chinese/Japanese) and some
+        # segment-initial tokens do not start with a space. Each buffered word
+        # must record the start time of its first token, not 0 or the previous
+        # segment's last word.
+        response = TranscriptionVerbose.construct(
+            task="transcribe",
+            language="chinese",
+            duration=7.0,
+            text="你好世界",
+            segments=[
+                {
+                    "id": 0, "text": "你好", "start": 2.0, "end": 3.0,
+                    "tokens": [101, 102], "avg_logprob": -0.3,
+                    "compression_ratio": None, "no_speech_prob": 0.01,
+                    "seek": None, "temperature": 0.0,
+                    "words": [
+                        {"word": "你", "start": 2.0, "end": 2.4, "probability": 0.9},
+                        {"word": "好", "start": 2.4, "end": 3.0, "probability": 0.9},
+                    ],
+                },
+                {
+                    "id": 1, "text": "世界", "start": 5.0, "end": 6.0,
+                    "tokens": [103, 104], "avg_logprob": -0.3,
+                    "compression_ratio": None, "no_speech_prob": 0.01,
+                    "seek": None, "temperature": 0.0,
+                    "words": [
+                        {"word": "世", "start": 5.0, "end": 5.5, "probability": 0.9},
+                        {"word": "界", "start": 5.5, "end": 6.0, "probability": 0.9},
+                    ],
+                },
+            ],
+        )
+
+        segments = self.get_segments(tmp_path, response, offset_ms=60000)
+
+        assert [(s.start, s.end, s.text) for s in segments] == [
+            (62000, 63000, "你好"),
+            (65000, 66000, "世界"),
+        ]
+
+    def test_whisper_cpp_segment_starting_without_space_does_not_reuse_previous_start(
+        self, tmp_path
+    ):
+        response = TranscriptionVerbose.construct(
+            task="transcribe",
+            language="english",
+            duration=7.0,
+            text=" Hello world How are, and bye",
+            segments=[
+                {
+                    "id": 0, "text": " Hello, world", "start": 0.0, "end": 2.58,
+                    "tokens": [2425, 1002], "avg_logprob": -0.3,
+                    "compression_ratio": None, "no_speech_prob": 0.01,
+                    "seek": None, "temperature": 0.0,
+                    "words": [
+                        {"word": " Hello", "start": 0.2, "end": 1.38, "probability": 0.9},
+                        {"word": ", world", "start": 1.38, "end": 2.58, "probability": 0.9},
+                    ],
+                },
+                {
+                    "id": 1, "text": "How are", "start": 5.0, "end": 5.8,
+                    "tokens": [1012, 366], "avg_logprob": -0.3,
+                    "compression_ratio": None, "no_speech_prob": 0.01,
+                    "seek": None, "temperature": 0.0,
+                    "words": [
+                        {"word": "Ho", "start": 5.0, "end": 5.2, "probability": 0.9},
+                        {"word": "w", "start": 5.2, "end": 5.4, "probability": 0.9},
+                        {"word": " are", "start": 5.4, "end": 5.8, "probability": 0.9},
+                    ],
+                },
+                {
+                    "id": 2, "text": ", and bye", "start": 6.0, "end": 6.8,
+                    "tokens": [11, 293, 456], "avg_logprob": -0.3,
+                    "compression_ratio": None, "no_speech_prob": 0.01,
+                    "seek": None, "temperature": 0.0,
+                    "words": [
+                        {"word": ", and", "start": 6.0, "end": 6.4, "probability": 0.9},
+                        {"word": " bye", "start": 6.4, "end": 6.8, "probability": 0.9},
+                    ],
+                },
+            ],
+        )
+
+        segments = self.get_segments(tmp_path, response)
+
+        assert [(s.start, s.end, s.text) for s in segments] == [
+            (200, 1380, " Hello,"),
+            (1380, 2580, " world"),
+            (5000, 5400, "How"),
+            (5400, 5800, " are"),
+            (6000, 6400, ", and"),
+            (6400, 6800, " bye"),
+        ]
+
     @pytest.mark.parametrize("position", [0, 1])
     @pytest.mark.parametrize("text, kept", [("", []), (" Hm", [(3000, 4000, " Hm")])])
     def test_whisper_cpp_segment_without_words(self, tmp_path, position, text, kept):
