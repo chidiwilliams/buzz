@@ -269,3 +269,27 @@ class TestFolderWatchPreferencesWidget:
 
         assert identify_checkbox.isEnabled()
         assert diarizer_combo_box.isEnabled()
+
+    def test_offers_no_audio_track_choice(self, qtbot):
+        widget = FolderWatchPreferencesWidget(
+            config=FolderWatchPreferences(
+                enabled=False,
+                input_directory="",
+                output_directory="",
+                file_transcription_options=FileTranscriptionPreferences(
+                    language=None,
+                    task=Task.TRANSCRIBE,
+                    model=TranscriptionModel.default(),
+                    word_level_timings=False,
+                    extract_speech=False,
+                    initial_prompt="",
+                    enable_llm_translation=False,
+                    llm_model="",
+                    llm_prompt="",
+                    output_formats=set(),
+                ),
+            ),
+        )
+        qtbot.add_widget(widget)
+
+        assert not hasattr(widget.transcription_form_widget, "audio_track_spin_box")

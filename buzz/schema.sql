@@ -23,7 +23,8 @@ CREATE TABLE transcription (
     metadata TEXT DEFAULT '[]',
     plugin_engine_id TEXT,
     plugin_model_id TEXT,
-    plugin_options TEXT
+    plugin_options TEXT,
+    audio_track INTEGER DEFAULT NULL
 );
 
 CREATE TABLE transcription_segment (

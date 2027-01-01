@@ -47,3 +47,18 @@ def test_tasks_from_json_cache_are_imported_only_once(tmp_path, monkeypatch):
 
     assert files == [("1.mp3",)]
     assert not os.path.exists(cache.tasks_list_file_path)
+
+
+def test_transcriptions_from_before_audio_tracks_have_the_default(tmp_path):
+    connection = sqlite3.connect(tmp_path / "buzz.sqlite", isolation_level=None)
+    run_sqlite_migrations(connection)
+    connection.execute("ALTER TABLE transcription DROP COLUMN audio_track")
+    connection.execute(
+        "INSERT INTO transcription (id, time_queued) VALUES ('old', '2026-01-01')"
+    )
+
+    run_sqlite_migrations(connection)
+
+    rows = connection.execute("SELECT id, audio_track FROM transcription").fetchall()
+    connection.close()
+    assert rows == [("old", None)]

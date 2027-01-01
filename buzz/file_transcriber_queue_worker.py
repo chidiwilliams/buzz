@@ -72,12 +72,12 @@ _EXTRACTION_WINDOW_SECONDS = 300
 _EXTRACTION_CONTEXT_SECONDS = 10
 
 
-def _probe_audio(file_path: str) -> Tuple[bool, float]:
-    """Return whether the file has an audio stream and its duration in seconds."""
+def _probe_audio(file_path: str) -> Tuple[int, float]:
+    """Return the number of audio streams and the duration in seconds."""
     result = subprocess.run(
         [
             find_ffprobe(),
-            "-v", "quiet",
+            "-v", "error",
             "-print_format", "json",
             "-show_streams",
             "-show_format",
@@ -98,7 +98,7 @@ def _probe_audio(file_path: str) -> Tuple[bool, float]:
         if stream.get("codec_type") == "audio"
     ]
     if not audio_streams:
-        return False, 0.0
+        return 0, 0.0
 
     for source in (audio_streams[0], probe.get("format", {})):
         try:
@@ -106,9 +106,9 @@ def _probe_audio(file_path: str) -> Tuple[bool, float]:
         except (TypeError, ValueError):
             continue
         if duration > 0:
-            return True, duration
+            return len(audio_streams), duration
 
-    return True, 0.0
+    return len(audio_streams), 0.0
 
 
 def _start_audio_decoder(file_path: str, samplerate: int, channels: int, stderr):
@@ -189,8 +189,8 @@ def _extract_speech_streaming(conn, file_path: str, speech_path: str, device: st
     import torch
     from demucs import api as demucsApi
 
-    has_audio, duration = _probe_audio(file_path)
-    if not has_audio:
+    audio_streams, duration = _probe_audio(file_path)
+    if not audio_streams:
         conn.send(("no_audio", file_path))
         return
 
@@ -296,6 +296,45 @@ def _extract_speech_streaming(conn, file_path: str, speech_path: str, device: st
     conn.send(("done", None))
 
 
+def _cut_audio_track(file_path: str, audio_track: int, speech_format: bool) -> str:
+    """Copy one audio track, counted from 1, into a temporary WAV file.
+
+    Engines decode the file themselves, so each gets a file with only that track.
+    With ``speech_format`` it is 16 kHz mono, what they work with, which keeps
+    long recordings small. Speech extraction needs the track as it is.
+    """
+    count, _duration = _probe_audio(file_path)
+    if audio_track > count:
+        raise RuntimeError(
+            _("Audio track {} not found. Audio tracks in the file: {}").format(
+                audio_track, count
+            )
+        )
+
+    handle, track_path = tempfile.mkstemp(suffix=".wav")
+    os.close(handle)
+    result = subprocess.run(
+        [
+            find_ffmpeg(), "-nostdin", "-y", "-loglevel", "error",
+            "-i", file_path,
+            # ffmpeg counts audio tracks from 0
+            "-map", f"0:a:{audio_track - 1}",
+            # A track can start later than the video. Pad it with silence, so
+            # that timestamps still match the file.
+            "-af", "aresample=first_pts=0",
+            "-acodec", "pcm_s16le",
+            *(["-ac", "1", "-ar", "16000"] if speech_format else []),
+            track_path,
+        ],
+        capture_output=True,
+        **subprocess_hide_window_kwargs(),
+    )
+    if result.returncode != 0:
+        _remove_partial_speech_file(track_path)
+        raise RuntimeError(result.stderr.decode("utf-8", errors="replace").strip())
+    return track_path
+
+
 def _speech_extraction_worker(conn, file_path: str, speech_path: str, device: str) -> None:
     """Extract speech with demucs in a dedicated process.
     """
@@ -357,6 +396,8 @@ class FileTranscriberQueueWorker(QObject):
         # Activity token of the last run queued for each task
         self._last_queued_runs: Dict[UUID, UUID] = {}
         self.speech_path = None
+        self.track_path = None
+        self.is_stopping = False
         self.speech_extractor_process = None
         self.is_running = False
         self.task_activity = TaskActivity(self.queue_busy_changed.emit)
@@ -446,6 +487,30 @@ class FileTranscriberQueueWorker(QObject):
     def _start_transcription(self):
         if self._finish_if_canceled():
             return
+
+        task = self.current.task
+        audio_track = task.file_transcription_options.audio_track
+        if audio_track:
+            try:
+                self.track_path = _cut_audio_track(
+                    task.file_path,
+                    audio_track,
+                    speech_format=not task.transcription_options.extract_speech,
+                )
+            except (OSError, RuntimeError) as e:
+                logging.error(f"Could not read audio track {audio_track}: {e}")
+                if not self._is_current_canceled():
+                    self.task_error.emit(task, str(e))
+                self.is_running = False
+                self._on_task_finished()
+                return
+            task.original_file_path = task.original_file_path or task.file_path
+            task.file_path = self.track_path
+            if self.is_stopping:  # the app closed during the cut
+                self._remove_speech_file()
+                return
+            if self._finish_if_canceled():
+                return
 
         if self.current.task.transcription_options.extract_speech:
             status = self._setup_speech_extraction()
@@ -888,14 +953,17 @@ class FileTranscriberQueueWorker(QObject):
         self._remove_speech_file()
 
     def _remove_speech_file(self):
-        if self.speech_path is not None:
-            try:
-                Path(self.speech_path).unlink()
-            except Exception:
-                pass
-            self.speech_path = None
+        """Remove the temporary audio made for the current task."""
+        for path in (self.speech_path, self.track_path):
+            if path is not None:
+                try:
+                    Path(path).unlink()
+                except Exception:
+                    pass
+        self.speech_path = self.track_path = None
 
     def stop(self):
+        self.is_stopping = True
         self.task_activity.clear()
         self.tasks_queue.put(None)
         if self.current.transcriber is not None:

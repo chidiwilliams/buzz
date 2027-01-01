@@ -177,3 +177,21 @@ class TestFileTranscriberWidget:
             widget.on_model_loaded("")
             mock_err.assert_not_called()
             mock_triggered.assert_called_once()
+
+    def test_audio_track_choice_counts_from_one(self, qtbot: QtBot):
+        widget = FileTranscriberWidget(file_paths=[test_audio_path])
+        qtbot.add_widget(widget)
+        spin_box = widget.form_widget.audio_track_spin_box
+        assert spin_box.text() == "Default"
+        assert widget.file_transcription_options.audio_track is None
+
+        spin_box.setValue(2)
+        assert widget.file_transcription_options.audio_track == 2
+
+        spin_box.setValue(0)
+        assert widget.file_transcription_options.audio_track is None
+
+    def test_url_import_has_no_audio_track_choice(self, qtbot: QtBot):
+        widget = FileTranscriberWidget(url="https://example.com/video")
+        qtbot.add_widget(widget)
+        assert not hasattr(widget.form_widget, "audio_track_spin_box")

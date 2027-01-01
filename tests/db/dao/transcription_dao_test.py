@@ -4,6 +4,11 @@ from uuid import UUID, uuid4
 from PyQt6.QtSql import QSqlQuery
 
 from buzz.db.entity.transcription import Transcription
+from buzz.transcriber.transcriber import (
+    FileTranscriptionOptions,
+    FileTranscriptionTask,
+    TranscriptionOptions,
+)
 
 
 @pytest.fixture
@@ -329,3 +334,17 @@ class TestTranscriptionDAO:
         assert transcription_dao.find_completed_transcription_by_filename(
             "audio.wav"
         ) == str(copy_id)
+
+    def test_keeps_the_chosen_audio_track_when_copied(self, transcription_dao):
+        task = FileTranscriptionTask(
+            file_path="/path/to/test.mkv",
+            transcription_options=TranscriptionOptions(),
+            file_transcription_options=FileTranscriptionOptions(audio_track=2),
+            model_path="",
+        )
+        transcription_dao.create_transcription(task)
+
+        copy_id = transcription_dao.copy_transcription(task.uid)
+
+        assert transcription_dao.find_by_id(str(task.uid)).audio_track == 2
+        assert transcription_dao.find_by_id(str(copy_id)).audio_track == 2
