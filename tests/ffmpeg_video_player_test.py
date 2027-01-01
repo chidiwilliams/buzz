@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 import time
 from unittest.mock import patch
@@ -221,6 +222,17 @@ class TestFfmpegVideoPlayer:
         assert player.height == 48
         assert player.fps == pytest.approx(10.0, abs=0.1)
         assert player.duration_ms > 0
+        player.close()
+
+    def test_video_with_non_ascii_name(self, test_video_path, tmp_path):
+        """ffprobe prints the name as UTF-8, whatever the locale encoding is."""
+        path = shutil.copy(test_video_path, tmp_path / "会議の録画.mp4")
+
+        # The default on Western Windows, which cannot decode this name's UTF-8
+        with patch("locale.getencoding", return_value="cp1252"):
+            player = FfmpegVideoPlayer(str(path))
+
+        assert player.has_video is True
         player.close()
 
     def test_start_creates_reader(self, test_video_path):

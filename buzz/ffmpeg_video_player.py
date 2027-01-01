@@ -29,6 +29,7 @@ def probe_video(file_path: str) -> dict:
         [ffprobe, "-v", "quiet", "-print_format", "json",
          "-show_streams", "-show_format", file_path],
         capture_output=True, check=True, text=True,
+        encoding="utf-8", errors="replace",
         **subprocess_hide_window_kwargs(),
     )
     info = json.loads(result.stdout)
