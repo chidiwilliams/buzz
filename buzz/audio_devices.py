@@ -51,6 +51,10 @@ def refresh_audio_devices() -> bool:
         if _active_streams:
             logging.debug("Skipping audio device refresh, %s stream(s) open", len(_active_streams))
             return False
+        # The loopback list is cached separately; keep both views in step.
+        from buzz import system_audio
+
+        system_audio.reset_cache()
         try:
             sd._terminate()
         except Exception:

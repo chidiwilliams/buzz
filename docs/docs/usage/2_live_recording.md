@@ -31,6 +31,27 @@ To start a live recording:
 
 Buzz has an easy to use presentation window you can use to show live transcriptions during events and presentations. To open it start the recording and new options for the `Presentation window` will appear.
 
+### Record audio playing from computer (Windows)
+
+On Windows Buzz captures what the computer is playing directly, without a
+virtual audio device: pick a **System Audio (…)** entry in the *Microphone*
+list. Buzz opens the output endpoint through WASAPI loopback, so anything the
+selected output device plays is transcribed — media players, browsers, meeting
+clients.
+
+- One entry is listed per output device, e.g. `System Audio (Speakers (Realtek(R) Audio))`.
+  The device must be the one the audio is actually played on.
+- Capture happens at the endpoint's mix rate and is resampled to 16 kHz mono for
+  the models, so no configuration is needed.
+- If the default output device changes while recording (headphones plugged in, a
+  dock disconnected), Buzz reopens the endpoint and keeps transcribing.
+- Loopback is shared mode: an application that takes the device exclusively will
+  not be captured.
+- The level you capture is the system volume, so turn it up if the transcript
+  comes out empty — Buzz's silence threshold drops quiet audio.
+
+The macOS section below applies to macOS, where a loopback driver is still needed.
+
 ### Record audio playing from computer (macOS)
 
 To record audio playing from an application on your computer, you may install an audio loopback driver (a program that
