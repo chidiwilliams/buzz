@@ -86,6 +86,9 @@ Arguments:
   files or urls                  Input file paths or urls.
 ```
 
+The exit status is `0` when all files were transcribed and `1` when at least one of them was not.
+An output file that cannot be written is only logged and does not change the exit status.
+
 **Examples**:
 
 ```shell

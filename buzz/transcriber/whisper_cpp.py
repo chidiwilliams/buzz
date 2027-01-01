@@ -352,15 +352,21 @@ class WhisperCpp:
         transcription = result.get("transcription", [])
         is_non_space_language = language in NON_SPACE_LANGUAGES
 
-        # Filter out bogus / uncommitted chunk fragments superseded by a subsequent chunk
+        # Filter out bogus / uncommitted chunk fragments superseded by a subsequent chunk.
+        # Drop empty/zero-duration entries first so they cannot suppress a preceding
+        # valid segment when comparing against the next offset (matching _parse_segment_timings).
+        non_empty = [
+            segment_data
+            for segment_data in transcription
+            if int(segment_data.get("offsets", {}).get("to", 0))
+            > int(segment_data.get("offsets", {}).get("from", 0))
+        ]
         valid_transcription = []
-        for i, segment_data in enumerate(transcription):
+        for i, segment_data in enumerate(non_empty):
             start = int(segment_data.get("offsets", {}).get("from", 0))
             end = int(segment_data.get("offsets", {}).get("to", 0))
-            if end <= start:
-                continue
-            if i + 1 < len(transcription):
-                next_start = int(transcription[i + 1].get("offsets", {}).get("from", 0))
+            if i + 1 < len(non_empty):
+                next_start = int(non_empty[i + 1].get("offsets", {}).get("from", 0))
                 if next_start <= start or (end - start <= 150 and start == next_start):
                     continue
             valid_transcription.append(segment_data)

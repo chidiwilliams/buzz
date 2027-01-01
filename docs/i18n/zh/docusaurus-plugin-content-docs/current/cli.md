@@ -86,6 +86,9 @@ Arguments:
   files or urls                  Input file paths or urls.
 ```
 
+所有文件均转录成功时，退出状态码为 `0`；只要有一个文件未能转录，则为 `1`。
+如果输出文件无法写入，只会记录到日志中，不会影响退出状态码。
+
 **示例**：
 
 ```shell

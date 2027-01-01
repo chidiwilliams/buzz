@@ -763,6 +763,43 @@ class TestWhisperCpp:
         words = [s.text for s in segments]
         assert words == ["Hello", "world", "Goodbye", "all"]
 
+    def test_parse_word_level_timings_ignores_zero_duration_neighbors(self):
+        """Zero-duration/inverted entries must be skipped before checking whether
+        a preceding valid segment was superseded, matching _parse_segment_timings."""
+        mock_result = {
+            "transcription": [
+                {
+                    "offsets": {"from": 1000, "to": 3000},
+                    "text": "Hello world",
+                    "tokens": [
+                        {"text": " Hello", "offsets": {"from": 1000, "to": 2000}},
+                        {"text": " world", "offsets": {"from": 2000, "to": 3000}},
+                    ],
+                },
+                {
+                    "offsets": {"from": 1000, "to": 1000},
+                    "text": "",
+                    "tokens": [],
+                },
+                {
+                    "offsets": {"from": 3000, "to": 5000},
+                    "text": "Again",
+                    "tokens": [
+                        {"text": " Again", "offsets": {"from": 3000, "to": 5000}},
+                    ],
+                },
+                {
+                    "offsets": {"from": 0, "to": 0},
+                    "text": "",
+                    "tokens": [],
+                },
+            ]
+        }
+        segments = WhisperCpp._parse_word_level_timings(mock_result, language="en", vad_enabled=False)
+        assert [s.text for s in segments] == ["Hello", "world", "Again"]
+        seg_level = WhisperCpp._parse_segment_timings(mock_result)
+        assert [s.text for s in seg_level] == ["Hello world", "Again"]
+
     def test_whisper_env_selects_discrete_gpu(self, monkeypatch):
         monkeypatch.delitem(_whisper_env_source(), "GGML_VK_VISIBLE_DEVICES", raising=False)
         with patch("buzz.transcriber.whisper_cpp.DISCRETE_GPU_INDEX", 1):

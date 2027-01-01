@@ -108,4 +108,5 @@ def main():
     app.show_main_window()
     # Release the window and its Qt children while the event loop can process deferred deletes.
     app.aboutToQuit.connect(app.window.deleteLater)
-    sys.exit(app.exec())
+    exit_code = app.exec()
+    sys.exit(exit_code or app.window.exit_code)

@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 from tempfile import mkdtemp
 
 import pytest
@@ -58,6 +60,51 @@ def test_relative_output_directory_is_stored_as_absolute(monkeypatch, tmp_path):
     # No folder given means exporting next to the source file
     [task] = add_tasks([test_audio_path])
     assert task.output_directory is None
+
+
+# Starts Buzz with its settings, database, logs and cache in the folder given as
+# the first argument, on every platform
+RUN_BUZZ_IN_FOLDER = """
+import sys
+import platformdirs
+from PyQt6.QtCore import QSettings
+
+folder = sys.argv.pop(1)
+for name in ("user_data_dir", "user_cache_dir", "user_log_dir"):
+    setattr(platformdirs, name, lambda *args, **kwargs: folder)
+QSettings.setDefaultFormat(QSettings.Format.IniFormat)
+QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, folder)
+
+from buzz.buzz import main
+main()
+"""
+
+
+def test_exit_status_is_1_when_transcription_fails(tmp_path):
+    # In a process of its own, as the exit status is the one of the program. The
+    # API model type needs no model download, and no request is made as the file
+    # is missing.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            RUN_BUZZ_IN_FOLDER,
+            str(tmp_path),
+            "add",
+            "--model-type",
+            "openaiapi",
+            "--openai-token",
+            "token",
+            "--hide-gui",
+            str(tmp_path / "missing.mp3"),
+        ],
+        capture_output=True,
+        timeout=120,
+    )
+
+    assert result.returncode == 1, result.stderr
+    assert b"MainWindow closeEvent completed" in result.stdout
+    assert (tmp_path / "Buzz.sqlite").exists()
 
 
 class TestCLI:
