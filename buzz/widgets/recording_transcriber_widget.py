@@ -914,29 +914,33 @@ class RecordingTranscriberWidget(QWidget):
                 return ""
         return ""
 
-    # Copilot magic implementation of a sliding window approach to find the longest common substring between two texts,
+    # Copilot magic implementation of a sliding window approach to find the common substring between two texts,
     # ignoring the initial differences.
     @staticmethod
     def find_common_part(text1: str, text2: str) -> str:
+        """Return the text shared by the end of text1 and the start of text2.
+
+        Merging drops what comes after it in text1 and before it in text2, usually half-heard
+        words. So it has to be longer than what would be dropped. Otherwise it is likely just
+        a phrase that is in both texts, and the words in between would be lost.
+        """
         len1, len2 = len(text1), len(text2)
-        max_len = 0
-        end_index = 0
+        best_score = 0
+        common_part = ""
 
         lcsuff = [[0] * (len2 + 1) for _ in range(len1 + 1)]
 
         for i in range(1, len1 + 1):
             for j in range(1, len2 + 1):
                 if text1[i - 1] == text2[j - 1]:
-                    lcsuff[i][j] = lcsuff[i - 1][j - 1] + 1
-                    if lcsuff[i][j] > max_len:
-                        max_len = lcsuff[i][j]
-                        end_index = i
-                else:
-                    lcsuff[i][j] = 0
+                    length = lcsuff[i][j] = lcsuff[i - 1][j - 1] + 1
+                    if length >= MIN_RELIABLE_OVERLAP:
+                        dropped = (len1 - i) + (j - length)
+                        if length - dropped > best_score:
+                            best_score = length - dropped
+                            common_part = text1[i - length:i]
 
-        common_part = text1[end_index - max_len:end_index]
-
-        return common_part if len(common_part) >= MIN_RELIABLE_OVERLAP else ""
+        return common_part
 
     @staticmethod
     def is_word_boundary(before: str, after: str) -> bool:
