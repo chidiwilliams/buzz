@@ -653,6 +653,26 @@ def test_failed_export_keeps_transcription_and_other_formats(
     assert "Failed to export transcription" in caplog.text
 
 
+def test_segment_without_text_keeps_transcription(tmp_path, monkeypatch):
+    """An exception here would leave the run() slot, and PyQt would abort the app."""
+    transcriber = make_exporting_transcriber(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        transcriber,
+        "transcribe",
+        lambda: [Segment(0, 1000, None), Segment(1000, 2000, " transcript")],
+    )
+    completed = Mock()
+    transcriber.completed.connect(completed)
+
+    transcriber.run()
+
+    completed.assert_called_once_with(
+        [Segment(0, 1000, ""), Segment(1000, 2000, "transcript")]
+    )
+    transcript = (tmp_path / "whisper-french.txt").read_text(encoding="utf-8")
+    assert transcript.strip() == "transcript"
+
+
 def test_export_creates_missing_output_directory(tmp_path, monkeypatch):
     """As in ``buzz add --srt --output-directory ./subtitles``, before the
     folder exists."""
