@@ -77,11 +77,12 @@ class ReexportAfterEditingPlugin(BuzzPlugin):
             )
             return
 
-        segments = to_segments(
-            context.transcription_service.get_transcription_segments(
+        segments = [
+            segment.to_segment()
+            for segment in context.transcription_service.get_transcription_segments(
                 transcription.id_as_uuid
             )
-        )
+        ]
         if not segments:
             context.log.info("Re-export skipped for %s: no segments", transcription.id)
             return
@@ -135,22 +136,6 @@ def parse_export_formats(export_formats) -> List:
         if output_format not in formats:
             formats.append(output_format)
     return formats
-
-
-def to_segments(db_segments) -> List:
-    """Database segments as the ``Segment``s ``write_output`` writes."""
-    from buzz.transcriber.transcriber import Segment
-
-    return [
-        Segment(
-            start=db_segment.start_time,
-            end=db_segment.end_time,
-            text=db_segment.text or "",
-            translation=db_segment.translation or "",
-            speaker=db_segment.speaker or "",
-        )
-        for db_segment in db_segments
-    ]
 
 
 def output_file_name(transcription, template: str) -> str:

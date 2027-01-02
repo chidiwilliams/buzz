@@ -12,7 +12,6 @@ from buzz.transcriber.file_transcriber import write_output
 from buzz.transcriber.docx_writer import write_speaker_docx
 from buzz.transcriber.transcriber import (
     OutputFormat,
-    Segment,
     segment_separator,
 )
 
@@ -77,12 +76,7 @@ class ExportTranscriptionMenu(QMenu):
             return
 
         segments = [
-            Segment(
-                start=segment.start_time,
-                end=segment.end_time,
-                text=segment.text,
-                translation=segment.translation,
-                speaker=segment.speaker)
+            segment.to_segment()
             for segment in self.transcription_service.get_transcription_segments(
                 transcription_id=self.transcription.id_as_uuid
             )
