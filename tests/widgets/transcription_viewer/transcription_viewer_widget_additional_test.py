@@ -1435,7 +1435,7 @@ class TestTranscriptionViewerWidgetAdditional:
             qtbot.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=position)
         else:
             table.setCurrentIndex(index)
-            qtbot.keyClick(table, Qt.Key.Key_F2)
+            qtbot.keyClick(table, Qt.Key.Key_Return)
         assert table.state() == QAbstractItemView.State.EditingState
         editor = QApplication.focusWidget()
         assert table.viewport().isAncestorOf(editor)
