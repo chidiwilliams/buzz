@@ -12,4 +12,6 @@ If audio file is still present on the system word-level timing merge will also a
 
 The resize tool also has an option to extend end time of segments if you want the subtitles to be on the screen for longer. You can specify the amount of time in seconds to extend each subtitle segment. Buzz will add this amount of time to the end of each subtitle segment making sure that the end of a segment does not go over start of the next segment. This feature is available since 1.4.3.
 
+Merging keeps the speaker names of a transcript. Words of different speakers are not put into the same subtitle.
+
 Resize the transcript before translating it. Segments that get split or merged lose their translation and need to be translated again.

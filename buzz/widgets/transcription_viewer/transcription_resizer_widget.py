@@ -1,4 +1,3 @@
-import re
 import os
 import logging
 import srt
@@ -27,8 +26,10 @@ from buzz.db.entity.transcription import Transcription
 from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
+from buzz.speaker_transcript import regrouped_segments, segment_speakers
 from buzz.widgets.line_edit import LineEdit
 from buzz.transcriber.transcriber import (
+    SENTENCE_END,
     Segment,
     join_words,
     segment_separator,
@@ -37,9 +38,6 @@ from buzz.transcriber.transcriber import (
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
-
-
-SENTENCE_END = re.compile(r'.*[.!?。！？।۔؟]')
 
 
 class TranscriptionWorker(QObject):
@@ -52,6 +50,8 @@ class TranscriptionWorker(QObject):
         self.transcription_options = transcription_options
         self.transcription_service = transcription_service
         self.regroup_string = regroup_string
+        # Speaker of each segment, set by get_transcript
+        self.speakers = []
 
     def _separator(self) -> str:
         # Only word-level transcripts are merged
@@ -70,18 +70,26 @@ class TranscriptionWorker(QObject):
         separator = self._separator()
         word_texts = join_words([segment.text for segment in buzz_segments], separator)
 
+        self.speakers = segment_speakers(buzz_segments)
+        next_speakers = self.speakers[1:] + self.speakers[-1:]
+
         segments = []
         words = []
         text = ""
-        for buzz_segment, word_text in zip(buzz_segments, word_texts):
+        for index, (buzz_segment, word_text) in enumerate(zip(buzz_segments, word_texts)):
+            speaker_changes = self.speakers[index] != next_speakers[index]
             words.append({
                 'word': word_text,
                 'start': buzz_segment.start_time / 1000,
                 'end': buzz_segment.end_time / 1000,
+                # Used by regrouped_segments to find the speaker
+                'tokens': [index],
+                # Keeps stable-ts from merging the next speaker's words
+                'right_locked': speaker_changes,
             })
             text += word_text
 
-            if SENTENCE_END.match(buzz_segment.text):
+            if speaker_changes or SENTENCE_END.match(buzz_segment.text):
                 segments.append({
                     'text': text,
                     'words': words
@@ -131,15 +139,7 @@ class TranscriptionWorker(QObject):
             check_sorted=False,
         )
 
-        segments = []
-        for segment in result.segments:
-            segments.append(
-                Segment(
-                    start=round(segment.start * 1000),
-                    end=round(segment.end * 1000),
-                    text=segment.text
-                )
-            )
+        segments = regrouped_segments(result, self.speakers)
         separator = self._separator()
         if not separator:
             strip_segments(segments, separator)

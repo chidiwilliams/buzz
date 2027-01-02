@@ -21,6 +21,7 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    _coerce_bool,
     export_file_path,
     export_title_and_stem,
     plugin_gettext,
@@ -116,13 +117,3 @@ class ExportDocxPlugin(BuzzPlugin):
             include_timestamps,
             separator,
         )
-
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1", "yes", "on")
-    if isinstance(value, int):
-        return value != 0
-    return bool(value)

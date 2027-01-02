@@ -13,7 +13,6 @@ don't slow application startup.
 
 import logging
 import os
-import re
 
 from buzz.plugins.base import (
     BuzzPlugin,
@@ -21,15 +20,13 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    _coerce_bool,
     plugin_gettext,
 )
 
 logger = logging.getLogger(__name__)
 
 _ = plugin_gettext(__file__)
-
-# Matches a segment whose text ends with sentence-ending punctuation.
-SENTENCE_END = re.compile(r".*[.!?。！？।۔؟]")
 
 # The danda goes before the Arabic marks, or Qt would show the field right to left.
 DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, "
@@ -182,8 +179,9 @@ class TranscriptResizerPlugin(BuzzPlugin):
         import stable_whisper
 
         from buzz import whisper_audio
+        from buzz.speaker_transcript import regrouped_segments, segment_speakers
         from buzz.transcriber.transcriber import (
-            Segment,
+            SENTENCE_END,
             join_words,
             segment_separator,
             strip_segments,
@@ -194,26 +192,38 @@ class TranscriptResizerPlugin(BuzzPlugin):
             language, transcription_task, True, transcription_id
         )
 
+        speakers = []
+
         def get_transcript(audio, **kwargs) -> dict:
+            nonlocal speakers
             buzz_segments = context.transcription_service.get_transcription_segments(
                 transcription_id=transcription_id
             )
             word_texts = join_words(
                 [segment.text for segment in buzz_segments], separator
             )
+            speakers = segment_speakers(buzz_segments)
+            next_speakers = speakers[1:] + speakers[-1:]
             segments = []
             words = []
             text = ""
-            for buzz_segment, word_text in zip(buzz_segments, word_texts):
+            for index, (buzz_segment, word_text) in enumerate(
+                zip(buzz_segments, word_texts)
+            ):
+                speaker_changes = speakers[index] != next_speakers[index]
                 words.append(
                     {
                         "word": word_text,
                         "start": buzz_segment.start_time / 1000,
                         "end": buzz_segment.end_time / 1000,
+                        # Used by regrouped_segments to find the speaker
+                        "tokens": [index],
+                        # Keeps stable-ts from merging the next speaker's words
+                        "right_locked": speaker_changes,
                     }
                 )
                 text += word_text
-                if SENTENCE_END.match(buzz_segment.text):
+                if speaker_changes or SENTENCE_END.match(buzz_segment.text):
                     segments.append({"text": text, "words": words})
                     words = []
                     text = ""
@@ -235,24 +245,7 @@ class TranscriptResizerPlugin(BuzzPlugin):
             context.log.error("Transcript resizer regroup failed: %s", exc)
             return []
 
-        new_segments = [
-            Segment(
-                start=round(segment.start * 1000),
-                end=round(segment.end * 1000),
-                text=segment.text,
-            )
-            for segment in result.segments
-        ]
+        new_segments = regrouped_segments(result, speakers)
         if not separator:
             strip_segments(new_segments, separator)
         return new_segments
-
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1", "yes", "on")
-    if isinstance(value, int):
-        return value != 0
-    return bool(value)
