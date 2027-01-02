@@ -326,17 +326,30 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
             assert " ".join(piece.text for piece in pieces) == text
             assert all(len(piece.text) <= 42 for piece in pieces)
 
+    @pytest.mark.parametrize("end_time", [15000, 14000])
     def test_resize_skips_empty_pieces(
-        self, saved_segments, transcription, transcription_segment_dao
+        self, saved_segments, transcription, transcription_segment_dao, end_time
     ):
-        # The splitter puts an empty piece before a first word that is too long
+        # The splitter puts an empty piece before a first word that is too long.
+        # It leaves the word whole, so the existing translation still applies.
         long_word = "a" * 50
+        translation = "Translated long word"
         transcription_segment_dao.insert(
-            TranscriptionSegment(14000, 15000, long_word, "", transcription.id)
+            TranscriptionSegment(
+                14000,
+                end_time,
+                long_word,
+                translation,
+                transcription.id,
+                speaker="Anna",
+                metadata=self.anna_metadata,
+            )
         )
 
         segments = saved_segments(lambda widget: widget.on_resize_button_clicked())
 
         assert [
-            (s.start_time, s.end_time, s.text) for s in segments if s.start_time >= 14000
-        ] == [(14000, 15000, long_word)]
+            (s.start_time, s.end_time, s.text, s.translation, s.speaker, s.metadata)
+            for s in segments
+            if s.start_time >= 14000
+        ] == [(14000, end_time, long_word, translation, "Anna", self.anna_metadata)]

@@ -405,9 +405,17 @@ class TranscriptionResizerWidget(QWidget):
                 sub=subtitle, target_chars=self.target_chars_spin_box.value(), start_from_index=last_index, method="punctuation")
             last_index = new_subs[-1].index
 
+            # The splitter can return empty pieces that last no time. Text
+            # that lasts no time stays, e.g. a transcript reused from a TXT
+            # file or returned by an API without timestamps.
+            retained_subs = [
+                sub
+                for sub in new_subs
+                if sub.content.strip() or round(sub.start) != round(sub.end)
+            ]
             # There is no telling which part of a translation belongs to which
             # piece, so only segments that stay whole can keep theirs
-            translation = (segment.translation or "") if len(new_subs) == 1 else ""
+            translation = (segment.translation or "") if len(retained_subs) == 1 else ""
 
             resized_segments.extend(
                 replace(
@@ -417,11 +425,7 @@ class TranscriptionResizerWidget(QWidget):
                     text=sub.content,
                     translation=translation,
                 )
-                for sub in new_subs
-                # The splitter can return empty pieces that last no time. Text
-                # that lasts no time stays, e.g. a transcript reused from a TXT
-                # file or returned by an API without timestamps.
-                if sub.content.strip() or round(sub.start) != round(sub.end)
+                for sub in retained_subs
             )
 
         self.save_segments(resized_segments)
