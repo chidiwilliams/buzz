@@ -117,13 +117,12 @@ class TimeStampLineEdit(QLineEdit):
         return self._milliseconds
 
     def keyPressEvent(self, event):
+        # Step from the time in the field, it may have been typed just now
         if event.text() == '+':
-            self._milliseconds += 500  # Add 500ms (0.5 seconds)
-            self.setText(to_timestamp(self._milliseconds))
+            self.set_milliseconds(self.get_milliseconds() + 500)  # Add 500ms (0.5 seconds)
             event.accept()
         elif event.text() == '-':
-            self._milliseconds = max(0, self._milliseconds - 500)  # Subtract 500ms
-            self.setText(to_timestamp(self._milliseconds))
+            self.set_milliseconds(max(0, self.get_milliseconds() - 500))  # Subtract 500ms
             event.accept()
         else:
             super().keyPressEvent(event)
