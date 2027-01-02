@@ -1478,6 +1478,10 @@ class TranscriptionViewerWidget(QWidget):
             self.current_segment_scroll_area.updateGeometry()
             self.current_segment_scroll_area.verticalScrollBar().setVisible(True)
 
+        # Selecting a row closes the open cell editor, so wait until the edit is done
+        if self.table_widget.state() == QAbstractItemView.State.EditingState:
+            return
+
         if self.follow_audio_enabled:
             if not self.segment_looping_enabled or self.currently_selected_segment is None:
                 self.table_widget.highlight_and_scroll_to_row(current_segment_index)
