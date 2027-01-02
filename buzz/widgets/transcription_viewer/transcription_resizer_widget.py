@@ -1,9 +1,9 @@
-import json
 import re
 import os
 import logging
 import srt
 from srt_equalizer import srt_equalizer
+from dataclasses import replace
 from typing import Optional
 from uuid import UUID
 from PyQt6.QtCore import Qt, QThread, QObject, pyqtSignal
@@ -413,13 +413,12 @@ class TranscriptionResizerWidget(QWidget):
             translation = (segment.translation or "") if len(new_subs) == 1 else ""
 
             resized_segments.extend(
-                Segment(
+                replace(
+                    segment.to_segment(),
                     start=round(sub.start),
                     end=round(sub.end),
                     text=sub.content,
                     translation=translation,
-                    speaker=segment.speaker or "",
-                    metadata=json.loads(segment.metadata or "[]"),
                 )
                 for sub in new_subs
                 # The splitter can return empty pieces that last no time. Text
@@ -447,21 +446,13 @@ class TranscriptionResizerWidget(QWidget):
         for i, segment in enumerate(segments):
             new_end = segment.end_time + extend_amount
 
-            # Ensure segment end doesn't exceed start of next segment
+            # Extend up to the start of the next segment. A segment that already
+            # overlaps the next one, e.g. two people talking at once, keeps its end.
             if i < len(segments) - 1:
                 next_start = segments[i + 1].start_time
-                new_end = min(new_end, next_start)
+                new_end = min(new_end, max(next_start, segment.end_time))
 
-            extended_segments.append(
-                Segment(
-                    start=segment.start_time,
-                    end=new_end,
-                    text=segment.text,
-                    translation=segment.translation or "",
-                    speaker=segment.speaker or "",
-                    metadata=json.loads(segment.metadata or "[]"),
-                )
-            )
+            extended_segments.append(replace(segment.to_segment(), end=new_end))
 
         self.save_segments(extended_segments)
 
