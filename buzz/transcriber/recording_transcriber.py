@@ -26,6 +26,7 @@ from buzz.sounddevice_compat import PortAudioError, sounddevice
 from buzz.audio_devices import registered_stream
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from buzz import system_audio
 from buzz import whisper_audio
 from buzz.locale import _
 from buzz.assets import APP_BASE_DIR
@@ -70,7 +71,9 @@ class RecordingTranscriber(QObject):
             self.keep_sample_seconds = 1.5
         # pause queueing if more than 3 batches behind
         self.max_queue_size = 3 * self.n_batch_samples
-        self.queue = np.ndarray([], dtype=np.float32)
+        # np.ndarray([]) builds a 0-d array of size 1, i.e. one *uninitialised*
+        # sample that ends up in the first batch; an empty 1-D array is wanted here.
+        self.queue = np.zeros(0, dtype=np.float32)
         self.mutex = threading.Lock()
         self.sounddevice = sounddevice
         self.openai_client = None
@@ -102,13 +105,25 @@ class RecordingTranscriber(QObject):
         )
 
         try:
-            stream = self.sounddevice.InputStream(
-                samplerate=self.sample_rate,
-                device=self.input_device_index,
-                dtype="float32",
-                channels=1,
-                callback=self.stream_callback,
-            )
+            if system_audio.is_system_audio_device(self.input_device_index):
+                # System audio is captured at the endpoint's mix rate and
+                # resampled by the source, so Whisper's rate is what arrives here.
+                stream = system_audio.SystemAudioStream(
+                    device=self.input_device_index,
+                    samplerate=self.sample_rate,
+                    dtype="float32",
+                    channels=1,
+                    callback=self.stream_callback,
+                    on_lost=self.on_audio_device_lost,
+                )
+            else:
+                stream = self.sounddevice.InputStream(
+                    samplerate=self.sample_rate,
+                    device=self.input_device_index,
+                    dtype="float32",
+                    channels=1,
+                    callback=self.stream_callback,
+                )
             with stream, registered_stream(stream):
                 while self.is_running:
                     if self.queue.size >= self.n_batch_samples:
@@ -170,6 +185,14 @@ class RecordingTranscriber(QObject):
             return
 
         self._cleanup_model(model)
+
+    def on_audio_device_lost(self, message: str) -> None:
+        """Called from the capture thread when the output endpoint disappears."""
+        if not self.is_running:
+            return
+        logging.error("System audio device lost: %s", message)
+        self.is_running = False
+        self.error.emit(_(message))
 
     def _load_model(self):
         model_path = self.model_path
@@ -473,6 +496,9 @@ class RecordingTranscriber(QObject):
         provided by Whisper if the microphone supports it, or else it uses the device's default
         sample rate.
         """
+        if system_audio.is_system_audio_device(device_id):
+            # The loopback source resamples the endpoint's mix rate to this.
+            return whisper_audio.SAMPLE_RATE
         sample_rate = whisper_audio.SAMPLE_RATE
         try:
             sounddevice.check_input_settings(device=device_id, samplerate=sample_rate)

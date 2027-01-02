@@ -5,11 +5,12 @@ import numpy as np
 from buzz.sounddevice_compat import sounddevice
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from buzz import system_audio
 from buzz.audio_devices import register_stream, unregister_stream
 
 
 class RecordingAmplitudeListener(QObject):
-    stream: Optional[sounddevice.InputStream] = None
+    stream: Optional[object] = None
     amplitude_changed = pyqtSignal(float)
     average_amplitude_changed = pyqtSignal(float)
 
@@ -22,18 +23,27 @@ class RecordingAmplitudeListener(QObject):
     ):
         super().__init__(parent)
         self.input_device_index = input_device_index
-        self.buffer = np.ndarray([], dtype=np.float32)
+        # np.ndarray([]) is a 0-d array of size 1 (one uninitialised sample).
+        self.buffer = np.zeros(0, dtype=np.float32)
         self.accumulation_size = 0
         self._active = True
 
     def start_recording(self):
         try:
-            self.stream = sounddevice.InputStream(
-                device=self.input_device_index,
-                dtype="float32",
-                channels=1,
-                callback=self.stream_callback,
-            )
+            if system_audio.is_system_audio_device(self.input_device_index):
+                self.stream = system_audio.SystemAudioStream(
+                    device=self.input_device_index,
+                    dtype="float32",
+                    channels=1,
+                    callback=self.stream_callback,
+                )
+            else:
+                self.stream = sounddevice.InputStream(
+                    device=self.input_device_index,
+                    dtype="float32",
+                    channels=1,
+                    callback=self.stream_callback,
+                )
             register_stream(self.stream)
             self.stream.start()
             self.accumulation_size = int(self.stream.samplerate * self.ACCUMULATION_SECONDS)
@@ -58,6 +68,6 @@ class RecordingAmplitudeListener(QObject):
             self.buffer = np.append(self.buffer, chunk)
             if self.buffer.size >= self.accumulation_size:
                 self.average_amplitude_changed.emit(float(np.sqrt(np.mean(self.buffer**2))))
-                self.buffer = np.ndarray([], dtype=np.float32)
+                self.buffer = np.zeros(0, dtype=np.float32)
         except RuntimeError:
             pass

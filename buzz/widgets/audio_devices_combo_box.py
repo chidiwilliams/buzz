@@ -1,5 +1,7 @@
 from typing import List, Tuple, Optional
 
+from buzz import system_audio
+from buzz.locale import _
 from buzz.sounddevice_compat import sounddevice
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QWidget, QMessageBox
@@ -24,11 +26,12 @@ class AudioDevicesComboBox(QComboBox):
                     self.setCurrentIndex(i)
 
     def get_audio_devices(self) -> List[Tuple[int, str]]:
+        devices: List[Tuple[int, str]] = []
         try:
-            devices: sounddevice.DeviceList = sounddevice.query_devices()
-            return [
+            audio_devices: sounddevice.DeviceList = sounddevice.query_devices()
+            devices = [
                 (device.get("index"), device.get("name"))
-                for device in devices
+                for device in audio_devices
                 if device.get("max_input_channels") > 0
             ]
         except UnicodeDecodeError:
@@ -38,7 +41,13 @@ class AudioDevicesComboBox(QComboBox):
                 "An error occurred while loading your audio devices. Please check the application logs for more "
                 "information.",
             )
-            return []
+        # What the computer is playing, as a capture source. Listed after the
+        # microphones, so the default selection never becomes system audio.
+        devices += [
+            (index, f"{_('System Audio')} ({label})")
+            for index, label in system_audio.system_audio_devices()
+        ]
+        return devices
 
     def on_index_changed(self, index: int):
         self.device_changed.emit(self.audio_devices[index][0])

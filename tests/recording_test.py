@@ -7,10 +7,11 @@ from buzz.recording import RecordingAmplitudeListener
 
 class TestRecordingAmplitudeListenerInit:
     def test_initial_buffer_is_empty(self):
-        # np.ndarray([], dtype=np.float32) produces a 0-d array with size 1;
-        # "empty" here means no audio data has been accumulated yet.
+        # np.ndarray([], dtype=np.float32) would be a 0-d array of size 1 holding
+        # one uninitialised sample; the buffer must start truly empty instead.
         listener = RecordingAmplitudeListener(input_device_index=None)
-        assert listener.buffer.ndim == 0
+        assert listener.buffer.size == 0
+        assert listener.buffer.ndim == 1
 
     def test_initial_accumulation_size_is_zero(self):
         listener = RecordingAmplitudeListener(input_device_index=None)
@@ -71,8 +72,9 @@ class TestRecordingAmplitudeListenerStreamCallback:
 
         listener.stream_callback(chunk, len(chunk), None, None)
 
-        # Buffer is reset to np.ndarray([], ...) — a 0-d array
-        assert listener.buffer.ndim == 0
+        # Buffer is reset to an empty 1-D array
+        assert listener.buffer.size == 0
+        assert listener.buffer.ndim == 1
 
     def test_does_not_emit_average_before_buffer_full(self):
         listener = self._make_listener()
@@ -98,8 +100,8 @@ class TestRecordingAmplitudeListenerStreamCallback:
         listener.stream_callback(chunk, len(chunk), None, None)
 
         assert len(averages) == 1
-        # All samples are 1.0, so RMS must be 1.0 (initial uninitialized byte is negligible)
-        assert averages[0] > 0
+        # All samples are 1.0, so RMS must be 1.0
+        assert averages[0] == pytest.approx(1.0)
 
 
 class TestRecordingAmplitudeListenerStart:

@@ -23,7 +23,9 @@ If you are on Buzz version `1.4.6` or later and have a Nvidia GPU, go to `Help -
 
 ### 3. How to record system audio?
 
-To transcribe system audio you need to configure virtual audio device and connect output from the applications you want to transcribe to this virtual speaker. After that you can select it as source in the Buzz. See [Usage](https://chidiwilliams.github.io/buzz/docs/usage/live_recording) section for more details.
+On Windows, select a `System Audio (…)` entry in the *Microphone* list of the Live Recording page — Buzz captures the output endpoint through WASAPI loopback, so no extra software is needed.
+
+On macOS, and on Windows versions without WASAPI loopback, you need to configure a virtual audio device and connect the output from the applications you want to transcribe to this virtual speaker. After that you can select it as source in the Buzz. See [Usage](https://chidiwilliams.github.io/buzz/docs/usage/live_recording) section for more details.
 
 Relevant tools:
 
