@@ -168,6 +168,22 @@ class TestRecordingTranscriberWidget:
         assert RecordingTranscriberWidget.find_common_part("hello world", "") == ""
         assert RecordingTranscriberWidget.find_common_part("", "") == ""
 
+    @pytest.mark.parametrize(
+        "text1, text2, expected",
+        [
+            # The same words in both chunks are not where the chunks overlap
+            ("You and the girls may go.", "Or you can send the girls alone.", ""),
+            ("It was labeled orange marmalade.", "But it was empty.", ""),
+            # The overlap counts, even if a longer phrase is in both chunks
+            ("I think that we should go", "should go, and I think that we can", "should go"),
+            # Half-heard words around the overlap
+            ("we were having a good time togeth", "ing a good time together", "ing a good time togeth"),
+            ("we had a very good time toda", "Hevery good time today", "very good time toda"),
+        ],
+    )
+    def test_find_common_part_is_where_chunks_overlap(self, text1, text2, expected):
+        assert RecordingTranscriberWidget.find_common_part(text1, text2) == expected
+
     @pytest.mark.timeout(60)
     def test_on_next_transcription_append_and_correct(self, qtbot: QtBot):
         with (patch("sounddevice.InputStream", side_effect=MockInputStream),
@@ -277,6 +293,23 @@ class TestAppendAndCorrectSpacing:
             # The last chunk is not confirmed by an overlap
             assert widget.transcription_text_box.toPlainText() == self.MERGED.removesuffix(
                 " so let's see"
+            )
+
+    @pytest.mark.timeout(60)
+    def test_phrase_in_two_chunks_keeps_words_between(self, qtbot):
+        with _widget_ctx(qtbot) as widget:
+            widget.transcriber_mode = RecordingTranscriberMode.APPEND_AND_CORRECT
+            widget.hide_unconfirmed = False
+
+            for chunk in [
+                "You and the girls may go.",
+                "Or you can send the girls alone.",
+                "the girls alone. That may be better.",
+            ]:
+                widget.on_next_transcription(chunk)
+
+            assert widget.transcription_text_box.toPlainText() == (
+                "You and the girls may go. Or you can send the girls alone. That may be better."
             )
 
     @pytest.mark.timeout(60)
