@@ -292,3 +292,58 @@ def test_write_output_keeps_space_before_speaker_labels(tmp_path):
     write_output(str(path), segments, OutputFormat.TXT, separator="")
 
     assert path.read_text(encoding="utf-8") == "A: 今日 B: 好 "
+
+
+@pytest.mark.parametrize(
+    "output_format,expected",
+    [
+        (OutputFormat.TXT, "Hello Alice: World "),
+        (
+            OutputFormat.SRT,
+            "1\n00:00:00,000 --> 00:00:01,000\nHello\n\n2\n00:00:01,000 --> 00:00:02,000\nAlice: World\n\n",
+        ),
+        (
+            OutputFormat.VTT,
+            "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n\n00:00:01.000 --> 00:00:02.000\nAlice: World\n\n",
+        ),
+    ],
+)
+def test_write_output_handles_none_speaker(tmp_path, output_format, expected):
+    path = tmp_path / f"out.{output_format.value}"
+    segments = [
+        Segment(0, 1000, "Hello", speaker=None),
+        Segment(1000, 2000, "World", speaker="Alice"),
+    ]
+
+    write_output(str(path), segments, output_format)
+
+    assert path.read_text(encoding="utf-8") == expected
+
+
+def test_write_output_keeps_empty_separator_when_speakers_are_none(tmp_path):
+    path = tmp_path / "out.txt"
+    segments = [
+        Segment(0, 100, "今", speaker=None),
+        Segment(100, 200, "日", speaker=None),
+    ]
+
+    write_output(str(path), segments, OutputFormat.TXT, separator="")
+
+    assert path.read_text(encoding="utf-8") == "今日"
+
+
+@pytest.mark.parametrize(
+    "output_format,expected",
+    [
+        (OutputFormat.TXT, " "),
+        (OutputFormat.SRT, "1\n00:00:00,000 --> 00:00:01,000\n\n\n"),
+        (OutputFormat.VTT, "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\n\n\n"),
+    ],
+)
+def test_write_output_handles_none_segment_content(tmp_path, output_format, expected):
+    path = tmp_path / f"translation.{output_format.value}"
+    segments = [Segment(0, 1000, "Hello", translation=None, speaker=None)]
+
+    write_output(str(path), segments, output_format, segment_key="translation")
+
+    assert path.read_text(encoding="utf-8") == expected
