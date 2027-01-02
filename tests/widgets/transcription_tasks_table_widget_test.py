@@ -116,7 +116,8 @@ def db():
         "metadata TEXT DEFAULT '[]',"  # 22
         "plugin_engine_id TEXT,"  # 23
         "plugin_model_id TEXT,"  # 24
-        "plugin_options TEXT"  # 25
+        "plugin_options TEXT,"  # 25
+        "audio_track INTEGER"  # 26
         ")"
     )
     query.exec(
@@ -620,6 +621,21 @@ class TestTranscriptionTasksTableWidget:
         expected_ids = sorted([UUID(self.FILE_ROW_ID), UUID(self.URL_ROW_ID)])
         assert sorted(call.args[0] for call in reset_calls) == expected_ids
         assert sorted(call.args[0].uid for call in parent.transcriber_worker.add_task.call_args_list) == expected_ids
+
+    def test_restart_action_keeps_the_audio_track(self, widget, db, monkeypatch):
+        parent = Mock()
+        monkeypatch.setattr(widget, "parent", lambda: parent)
+        self._select_both_rows(widget, db, "failed", "completed")
+        QSqlQuery(db).exec(
+            f"UPDATE transcription SET audio_track = 2 WHERE id = '{self.FILE_ROW_ID}'"
+        )
+        widget.refresh_all()
+        widget.selectAll()
+
+        widget.on_restart_transcription_action()
+
+        task = parent.transcriber_worker.add_task.call_args.args[0]
+        assert task.file_transcription_options.audio_track == 2
 
     def test_restart_action_skips_selected_rows_that_cannot_restart(self, widget, db, monkeypatch):
         parent = Mock()

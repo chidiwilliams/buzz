@@ -800,7 +800,8 @@ class TranscriptionTasksTableWidget(QTableView):
         
         file_transcription_options = FileTranscriptionOptions(
             url=transcription.url if transcription.url else None,
-            output_formats=output_formats
+            output_formats=output_formats,
+            audio_track=transcription.audio_track or None,
         )
         
         if (

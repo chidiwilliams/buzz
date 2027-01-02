@@ -38,6 +38,7 @@ class Transcription(Entity):
     plugin_engine_id: str | None = None
     plugin_model_id: str | None = None
     plugin_options: str | None = None  # JSON object of the engine's options
+    audio_track: int | None = None  # Counted from 1, None is the default track
 
     @property
     def id_as_uuid(self):

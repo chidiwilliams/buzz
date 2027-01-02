@@ -102,6 +102,8 @@ class FolderWatchPreferencesWidget(QWidget):
             transcription_options=transcription_options,
             file_transcription_options=file_transcription_options,
             parent=self,
+            # Folder watch doesn't save a track, new files get the default one
+            show_audio_track=False,
         )
         self.transcription_form_widget.transcription_options_changed.connect(
             self.on_transcription_options_changed

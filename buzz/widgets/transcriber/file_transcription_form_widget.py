@@ -1,7 +1,7 @@
 from typing import Optional
 
 from PyQt6.QtCore import pyqtSignal, Qt
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QCheckBox, QFormLayout, QHBoxLayout
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QCheckBox, QFormLayout, QHBoxLayout, QSpinBox
 
 from buzz.locale import _
 from buzz.model_loader import ModelType
@@ -24,6 +24,7 @@ class FileTranscriptionFormWidget(QWidget):
         transcription_options: TranscriptionOptions,
         file_transcription_options: FileTranscriptionOptions,
         parent: Optional[QWidget] = None,
+        show_audio_track: bool = True,
     ):
         super().__init__(parent)
 
@@ -59,6 +60,16 @@ class FileTranscriptionFormWidget(QWidget):
         )
 
         file_transcription_layout.addRow("", self.extract_speech_checkbox)
+
+        # A URL download has one audio track, so there is nothing to choose
+        if show_audio_track and not self.file_transcription_options.url:
+            self.audio_track_spin_box = QSpinBox(self)
+            # 0 shows as "Default". 1 is the first track, ffmpeg's 0:a:0.
+            self.audio_track_spin_box.setSpecialValueText(_("Default"))
+            self.audio_track_spin_box.valueChanged.connect(self.on_audio_track_changed)
+            file_transcription_layout.addRow(
+                _("Audio track (1 is the first):"), self.audio_track_spin_box
+            )
 
         export_format_layout = QHBoxLayout()
         for output_format in OutputFormat:
@@ -121,6 +132,9 @@ class FileTranscriptionFormWidget(QWidget):
         self.transcription_options_changed.emit(
             (self.transcription_options, self.file_transcription_options)
         )
+
+    def on_audio_track_changed(self, value: int):
+        self.file_transcription_options.audio_track = value or None
 
     def get_on_checkbox_state_changed_callback(self, output_format: OutputFormat):
         def on_checkbox_state_changed(state: int):

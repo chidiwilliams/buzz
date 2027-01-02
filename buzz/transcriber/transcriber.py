@@ -273,6 +273,8 @@ class FileTranscriptionOptions:
     file_paths: Optional[List[str]] = None
     url: Optional[str] = None
     output_formats: Set["OutputFormat"] = field(default_factory=set)
+    # Counted from 1. None leaves the choice to ffmpeg, as before.
+    audio_track: Optional[int] = None
 
 
 @dataclass_json

@@ -58,7 +58,8 @@ class TranscriptionDAO(DAO[Transcription]):
                 notes,
                 plugin_engine_id,
                 plugin_model_id,
-                plugin_options
+                plugin_options,
+                audio_track
             ) VALUES (
                 :id,
                 :export_formats,
@@ -79,7 +80,8 @@ class TranscriptionDAO(DAO[Transcription]):
                 :notes,
                 :plugin_engine_id,
                 :plugin_model_id,
-                :plugin_options
+                :plugin_options,
+                :audio_track
             )
             """
         )
@@ -125,6 +127,7 @@ class TranscriptionDAO(DAO[Transcription]):
             ":extract_speech",
             task.transcription_options.extract_speech
         )
+        query.bindValue(":audio_track", task.file_transcription_options.audio_track)
         query.bindValue(":name", None)  # name is not available in FileTranscriptionTask
         query.bindValue(":notes", None)  # notes is not available in FileTranscriptionTask
         model = task.transcription_options.model
@@ -181,7 +184,8 @@ class TranscriptionDAO(DAO[Transcription]):
                 notes,
                 plugin_engine_id,
                 plugin_model_id,
-                plugin_options
+                plugin_options,
+                audio_track
             ) VALUES (
                 :id,
                 :export_formats,
@@ -202,7 +206,8 @@ class TranscriptionDAO(DAO[Transcription]):
                 :notes,
                 :plugin_engine_id,
                 :plugin_model_id,
-                :plugin_options
+                :plugin_options,
+                :audio_track
             )
             """
         )
