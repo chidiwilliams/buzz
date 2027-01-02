@@ -1382,6 +1382,47 @@ def test_sat_skips_on_txt_file(tmp_path):
     assert result[0].end == 0
 
 
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"])
+def test_sat_prefers_unicode_subtitles_with_a_bom_over_plain_text(tmp_path, encoding):
+    audio = tmp_path / "talk.wav"
+    audio.touch()
+    audio.with_suffix(".txt").write_text("Untimed copy", encoding="utf-8")
+    audio.with_suffix(".srt").write_bytes(
+        (
+            "\ufeff1\r\n00:00:01,001 --> 00:00:03,500\r\nCafé\r\n\r\n"
+            "2\r\n00:00:04,000 --> 00:00:06,000\r\n東京 🎬\r\n"
+        ).encode(encoding)
+    )
+
+    assert _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context()) == [
+        Segment(1001, 3500, "Café"),
+        Segment(4000, 6000, "東京 🎬"),
+    ]
+
+
+def test_sat_ignores_a_utf8_bom_in_text_results(tmp_path):
+    audio = tmp_path / "talk.wav"
+    audio.touch()
+    result = audio.with_suffix(".txt")
+    result.write_text("Café", encoding="utf-8-sig")
+    task = _SatTask(str(audio))
+    plugin = _sat_plugin()
+    assert plugin.check_skip(task, _sat_context()) == [Segment(0, 0, "Café")]
+
+    result.write_text("", encoding="utf-8-sig")
+    assert plugin.check_skip(task, _sat_context()) is None
+
+
+def test_sat_falls_back_to_text_after_truncated_utf16(tmp_path):
+    audio = tmp_path / "talk.wav"
+    audio.touch()
+    audio.with_suffix(".srt").write_bytes(b"\xff\xfe1")
+    audio.with_suffix(".txt").write_text("Fallback", encoding="utf-8")
+    assert _sat_plugin().check_skip(_SatTask(str(audio)), _sat_context()) == [
+        Segment(0, 0, "Fallback")
+    ]
+
+
 def test_sat_skips_on_srt_file(tmp_path):
     plugin = _sat_plugin()
     audio = tmp_path / "lecture.mp3"
@@ -1404,7 +1445,8 @@ def test_sat_skips_on_srt_file(tmp_path):
     assert result[1].start == 4000
 
 
-def test_sat_skips_on_vtt_file(tmp_path):
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_sat_skips_on_vtt_file(tmp_path, encoding):
     plugin = _sat_plugin()
     audio = tmp_path / "talk.mp3"
     audio.write_bytes(b"")
@@ -1413,7 +1455,7 @@ def test_sat_skips_on_vtt_file(tmp_path):
         "WEBVTT\n\n"
         "00:00:00.500 --> 00:00:02.000\nFirst line.\n\n"
         "00:00:03.000 --> 00:00:05.000\nSecond line.\n\n",
-        encoding="utf-8",
+        encoding=encoding,
     )
 
     ctx = _sat_context(config={"check_result_files": True, "check_database": False})
