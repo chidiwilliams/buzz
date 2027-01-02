@@ -1,9 +1,9 @@
-import json
 import re
 import os
 import logging
 import srt
 from srt_equalizer import srt_equalizer
+from dataclasses import replace
 from typing import Optional
 from uuid import UUID
 from PyQt6.QtCore import Qt, QThread, QObject, pyqtSignal
@@ -27,6 +27,7 @@ from buzz.db.entity.transcription import Transcription
 from buzz.db.service.transcription_service import TranscriptionService
 from buzz.paths import file_path_as_title
 from buzz.settings.settings import Settings
+from buzz.speaker_transcript import regrouped_segments, segment_speakers
 from buzz.widgets.line_edit import LineEdit
 from buzz.transcriber.transcriber import (
     Segment,
@@ -52,6 +53,8 @@ class TranscriptionWorker(QObject):
         self.transcription_options = transcription_options
         self.transcription_service = transcription_service
         self.regroup_string = regroup_string
+        # Speaker of each segment, set by get_transcript
+        self.speakers = []
 
     def _separator(self) -> str:
         # Only word-level transcripts are merged
@@ -70,18 +73,26 @@ class TranscriptionWorker(QObject):
         separator = self._separator()
         word_texts = join_words([segment.text for segment in buzz_segments], separator)
 
+        self.speakers = segment_speakers(buzz_segments)
+        next_speakers = self.speakers[1:] + self.speakers[-1:]
+
         segments = []
         words = []
         text = ""
-        for buzz_segment, word_text in zip(buzz_segments, word_texts):
+        for index, (buzz_segment, word_text) in enumerate(zip(buzz_segments, word_texts)):
+            speaker_changes = self.speakers[index] != next_speakers[index]
             words.append({
                 'word': word_text,
                 'start': buzz_segment.start_time / 1000,
                 'end': buzz_segment.end_time / 1000,
+                # Used by regrouped_segments to find the speaker
+                'tokens': [index],
+                # Keeps stable-ts from merging the next speaker's words
+                'right_locked': speaker_changes,
             })
             text += word_text
 
-            if SENTENCE_END.match(buzz_segment.text):
+            if speaker_changes or SENTENCE_END.match(buzz_segment.text):
                 segments.append({
                     'text': text,
                     'words': words
@@ -131,15 +142,7 @@ class TranscriptionWorker(QObject):
             check_sorted=False,
         )
 
-        segments = []
-        for segment in result.segments:
-            segments.append(
-                Segment(
-                    start=round(segment.start * 1000),
-                    end=round(segment.end * 1000),
-                    text=segment.text
-                )
-            )
+        segments = regrouped_segments(result, self.speakers)
         separator = self._separator()
         if not separator:
             strip_segments(segments, separator)
@@ -418,13 +421,12 @@ class TranscriptionResizerWidget(QWidget):
             translation = (segment.translation or "") if len(retained_subs) == 1 else ""
 
             resized_segments.extend(
-                Segment(
+                replace(
+                    segment.to_segment(),
                     start=round(sub.start),
                     end=round(sub.end),
                     text=sub.content,
                     translation=translation,
-                    speaker=segment.speaker or "",
-                    metadata=json.loads(segment.metadata or "[]"),
                 )
                 for sub in retained_subs
             )
@@ -448,21 +450,13 @@ class TranscriptionResizerWidget(QWidget):
         for i, segment in enumerate(segments):
             new_end = segment.end_time + extend_amount
 
-            # Ensure segment end doesn't exceed start of next segment
+            # Extend up to the start of the next segment. A segment that already
+            # overlaps the next one, e.g. two people talking at once, keeps its end.
             if i < len(segments) - 1:
                 next_start = segments[i + 1].start_time
-                new_end = min(new_end, next_start)
+                new_end = min(new_end, max(next_start, segment.end_time))
 
-            extended_segments.append(
-                Segment(
-                    start=segment.start_time,
-                    end=new_end,
-                    text=segment.text,
-                    translation=segment.translation or "",
-                    speaker=segment.speaker or "",
-                    metadata=json.loads(segment.metadata or "[]"),
-                )
-            )
+            extended_segments.append(replace(segment.to_segment(), end=new_end))
 
         self.save_segments(extended_segments)
 

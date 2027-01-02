@@ -1,5 +1,6 @@
 import os
 import textwrap
+import uuid
 
 import pytest
 
@@ -1211,6 +1212,18 @@ def _sat_context(config=None, db_records=None):
     return ctx
 
 
+def _sat_db_segment(text, start, end):
+    from buzz.db.entity.transcription_segment import TranscriptionSegment
+
+    return TranscriptionSegment(
+        start_time=start,
+        end_time=end,
+        text=text,
+        translation="",
+        transcription_id="prior",
+    )
+
+
 class _SatTask:
     def __init__(self, file_path="/tmp/audio.mp3", output_directory=None):
         self.file_path = file_path
@@ -1261,17 +1274,13 @@ def test_sat_ignores_result_files_for_url_imports(tmp_path):
 def test_sat_skips_url_import_on_db_record_with_same_url(tmp_path):
     plugin = _sat_plugin()
     task = _sat_url_task(tmp_path)
-
-    class _DBSeg:
-        text = "From URL."
-        start_time = 0
-        end_time = 1500
+    segment = _sat_db_segment("From URL.", 0, 1500)
 
     ctx = _sat_context(
         config={"check_result_files": False, "check_database": True},
         db_records={
-            "audio.wav": [_DBSeg()],
-            "https://www.youtube.com/watch?v=abc123": [_DBSeg()],
+            "audio.wav": [segment],
+            "https://www.youtube.com/watch?v=abc123": [segment],
         },
     )
     result = plugin.check_skip(task, ctx)
@@ -1279,6 +1288,50 @@ def test_sat_skips_url_import_on_db_record_with_same_url(tmp_path):
     assert len(result) == 1
     assert result[0].text == "From URL."
     assert result[0].end == 1500
+
+
+def test_sat_copies_whole_segments_from_db_record(
+    tmp_path, transcription_dao, transcription_service
+):
+    from buzz.db.entity.transcription import Transcription
+
+    prior, skipped = uuid.uuid4(), uuid.uuid4()
+    for transcription_id in (prior, skipped):
+        transcription_dao.insert(
+            Transcription(
+                id=str(transcription_id),
+                file="/music/audio.mp3",
+                status="queued",
+                time_queued="2023-01-01T00:00:00",
+                task="TRANSCRIBE",
+                model_type="WHISPER",
+            )
+        )
+    segments = [
+        Segment(
+            start=0,
+            end=1500,
+            text="Hello.",
+            translation="Hola.",
+            speaker="Anna",
+            metadata=[{"Note": "ok"}],
+        ),
+        Segment(start=1500, end=2000, text="Bye."),
+    ]
+    transcription_service.update_transcription_as_completed(prior, segments)
+
+    ctx = _sat_context(config={"check_result_files": False, "check_database": True})
+    ctx.transcription_service = transcription_service
+    task = _SatTask(file_path=str(tmp_path / "audio.mp3"))
+    result = _sat_plugin().check_skip(task, ctx)
+    assert result == segments
+
+    transcription_service.update_transcription_as_skipped(skipped, result)
+    saved = transcription_service.get_transcription_segments(skipped)
+    assert [(s.speaker, s.translation, s.metadata) for s in saved] == [
+        ("Anna", "Hola.", '[{"Note": "ok"}]'),
+        ("", "", "[]"),
+    ]
 
 
 def test_sat_url_import_ignores_db_record_matching_only_filename(tmp_path):
@@ -1694,15 +1747,9 @@ def test_sat_skips_on_db_record(tmp_path):
     audio = tmp_path / "audio.mp3"
     audio.write_bytes(b"")
 
-    class _DBSeg:
-        def __init__(self, text, start, end):
-            self.text = text
-            self.start_time = start
-            self.end_time = end
-
     ctx = _sat_context(
         config={"check_result_files": False, "check_database": True},
-        db_records={"audio.mp3": [_DBSeg("From DB.", 0, 2000)]},
+        db_records={"audio.mp3": [_sat_db_segment("From DB.", 0, 2000)]},
     )
     result = plugin.check_skip(_SatTask(file_path=str(audio)), ctx)
     assert result is not None

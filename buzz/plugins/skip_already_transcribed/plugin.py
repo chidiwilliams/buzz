@@ -255,17 +255,12 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         )
 
     def _load_db_segments(self, find_id, context: PluginContext):
-        from buzz.transcriber.transcriber import Segment
-
         try:
             tid = find_id()
             if tid is None:
                 return None
             raw = context.transcription_service.get_transcription_segments(tid)
-            return [
-                Segment(start=s.start_time, end=s.end_time, text=s.text)
-                for s in raw
-            ]
+            return [s.to_segment() for s in raw]
         except Exception as exc:
             context.log.warning("DB check failed: %s", exc)
             return None

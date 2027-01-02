@@ -242,6 +242,25 @@ class TestTranscriptionResizerWidgetKeepsSegmentDetails:
             (8000, 13200, self.long_text, "一个长句子。", "Žanis", self.zanis_metadata),
         ]
 
+    def test_extend_does_not_shorten_overlapping_segments(
+        self, saved_segments, transcription, transcription_segment_dao
+    ):
+        # Two people talking at once, the second one cuts in at 15000
+        for start, end, text in (
+            (14000, 18000, "As I was saying"),
+            (15000, 16000, "Wait!"),
+        ):
+            transcription_segment_dao.insert(
+                TranscriptionSegment(start, end, text, "", transcription.id)
+            )
+
+        segments = saved_segments(lambda widget: widget.on_extend_button_clicked())
+
+        assert [(s.start_time, s.end_time, s.text) for s in segments[-2:]] == [
+            (14000, 18000, "As I was saying"),
+            (15000, 16200, "Wait!"),
+        ]
+
     def test_resize_keeps_speaker_and_metadata_of_split_segments(self, saved_segments):
         segments = saved_segments(lambda widget: widget.on_resize_button_clicked())
 
