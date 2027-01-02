@@ -444,10 +444,11 @@ class TranscriptionResizerWidget(QWidget):
         for i, segment in enumerate(segments):
             new_end = segment.end_time + extend_amount
 
-            # Ensure segment end doesn't exceed start of next segment
+            # Extend up to the start of the next segment. A segment that already
+            # overlaps the next one, e.g. two people talking at once, keeps its end.
             if i < len(segments) - 1:
                 next_start = segments[i + 1].start_time
-                new_end = min(new_end, next_start)
+                new_end = min(new_end, max(next_start, segment.end_time))
 
             extended_segments.append(
                 Segment(
