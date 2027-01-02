@@ -7,7 +7,7 @@ import pytest
 from pytestqt.qtbot import QtBot
 from PyQt6.QtCore import QObject, Qt, QThread, pyqtSignal
 from PyQt6.QtMultimedia import QMediaPlayer
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QAbstractItemView, QApplication
 from unittest.mock import MagicMock, patch
 
 from buzz.locale import _
@@ -1408,6 +1408,53 @@ class TestTranscriptionViewerWidgetAdditional:
         assert widget.search_input.text() == "second"
         assert widget.table_widget.currentIndex().row() == 1
         assert widget.search_input.hasFocus()
+
+        widget.close()
+
+    @pytest.mark.parametrize("follow_audio", [True, False])
+    @pytest.mark.parametrize("use_mouse", [True, False])
+    def test_playback_does_not_close_open_editor(
+        self, qtbot: QtBot, transcription, transcription_service, shortcuts, use_mouse, follow_audio
+    ):
+        """A cell stays open for typing while the audio plays on."""
+        widget = TranscriptionViewerWidget(
+            transcription, transcription_service, shortcuts
+        )
+        qtbot.add_widget(widget)
+        widget.follow_audio_enabled = follow_audio
+        widget.show()
+        widget.activateWindow()
+        table = widget.table_widget
+        table.setFocus()
+        qtbot.waitUntil(table.hasFocus)
+
+        index = table.model().index(0, Column.TEXT.value)
+        position = table.visualRect(index).center()
+        qtbot.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=position)
+        if use_mouse:
+            qtbot.mouseDClick(table.viewport(), Qt.MouseButton.LeftButton, pos=position)
+        else:
+            table.setCurrentIndex(index)
+            qtbot.keyClick(table, Qt.Key.Key_Return)
+        assert table.state() == QAbstractItemView.State.EditingState
+        editor = QApplication.focusWidget()
+        assert table.viewport().isAncestorOf(editor)
+
+        # Playback stays in this segment, then reaches the next one
+        for position_ms in (100, 200, 700):
+            widget.on_audio_player_position_ms_changed(position_ms)
+            QApplication.processEvents()
+            assert table.state() == QAbstractItemView.State.EditingState
+            assert QApplication.focusWidget() is editor
+        assert widget.current_segment_text.text() == "Second segment"
+
+        # The table follows the audio again once the edit is done
+        table.setFocus()
+        qtbot.waitUntil(
+            lambda: table.state() != QAbstractItemView.State.EditingState
+        )
+        widget.on_audio_player_position_ms_changed(800)
+        assert table.currentIndex().row() == (1 if follow_audio else 0)
 
         widget.close()
 
