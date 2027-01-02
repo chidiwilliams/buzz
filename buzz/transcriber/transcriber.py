@@ -225,9 +225,11 @@ def strip_segments(segments: List[Segment], separator: str) -> None:
     """
     previous = None
     for segment in segments:
-        if previous and not separator and segment.text[:1].isspace():
+        # Plugin engines and OpenAI-compatible servers can return None
+        text = segment.text or ""
+        if previous and not separator and text[:1].isspace():
             previous.text = previous.text.rstrip() + " "
-        segment.text = strip_segment_text(segment.text, separator)
+        segment.text = strip_segment_text(text, separator)
         if segment.text:
             previous = segment
 
