@@ -23,6 +23,7 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    _coerce_bool,
     plugin_gettext,
 )
 
@@ -204,13 +205,3 @@ class EnhancedLanguageDetectionPlugin(BuzzPlugin):
             return None
 
         return model.get_local_model_path()
-
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1", "yes", "on")
-    if isinstance(value, int):
-        return value != 0
-    return bool(value)

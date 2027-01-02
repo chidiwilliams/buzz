@@ -13,7 +13,6 @@ don't slow application startup.
 
 import logging
 import os
-import re
 
 from buzz.plugins.base import (
     BuzzPlugin,
@@ -21,15 +20,13 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    _coerce_bool,
     plugin_gettext,
 )
 
 logger = logging.getLogger(__name__)
 
 _ = plugin_gettext(__file__)
-
-# Matches a segment whose text ends with sentence-ending punctuation.
-SENTENCE_END = re.compile(r".*[.!?。！？।۔؟]")
 
 # The danda goes before the Arabic marks, or Qt would show the field right to left.
 DEFAULT_PUNCTUATION = ".* /./. /。/?/? /？/!/! /！/। /۔ /؟ /,/, "
@@ -184,6 +181,7 @@ class TranscriptResizerPlugin(BuzzPlugin):
         from buzz import whisper_audio
         from buzz.speaker_transcript import regrouped_segments, segment_speakers
         from buzz.transcriber.transcriber import (
+            SENTENCE_END,
             join_words,
             segment_separator,
             strip_segments,
@@ -251,13 +249,3 @@ class TranscriptResizerPlugin(BuzzPlugin):
         if not separator:
             strip_segments(new_segments, separator)
         return new_segments
-
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1", "yes", "on")
-    if isinstance(value, int):
-        return value != 0
-    return bool(value)

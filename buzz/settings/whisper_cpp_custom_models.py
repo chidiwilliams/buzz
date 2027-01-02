@@ -18,7 +18,7 @@ from typing import List, Optional
 
 from PyQt6.QtCore import QSettings
 
-APP_NAME = "Buzz"
+from buzz.settings.settings import APP_NAME
 
 # QSettings key holding the JSON-encoded list of custom Whisper.cpp models.
 _SETTINGS_KEY = "transcriber/whisper-cpp-custom-models"

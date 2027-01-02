@@ -149,6 +149,9 @@ LANGUAGES = {
 # segment per character for these.
 NON_SPACE_LANGUAGES = {"zh", "yue", "ja", "th", "lo", "km", "my"}
 
+# Matches a word-level segment that ends a sentence, for the transcript resizers
+SENTENCE_END = re.compile(r".*[.!?。！？।۔؟]")
+
 
 def segment_separator(
     language: Optional[str],
