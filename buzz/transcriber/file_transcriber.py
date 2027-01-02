@@ -371,12 +371,12 @@ def write_output(
 
     with open(path, "w", encoding="utf-8") as file:
         def segment_content(segment):
-            content = getattr(segment, segment_key)
+            content = getattr(segment, segment_key) or ""
             if output_format == OutputFormat.TXT:
                 content = strip_segment_text(content, separator)
             else:
                 content = content.strip()
-            speaker = getattr(segment, "speaker", "").strip()
+            speaker = (getattr(segment, "speaker", "") or "").strip()
             if speaker:
                 content = f"{speaker}: {content}"
             if output_format in (OutputFormat.SRT, OutputFormat.VTT):
@@ -392,7 +392,10 @@ def write_output(
             combined_text = ""
             previous_end_time = None
             # Speaker labels need the space whatever the language
-            if any(getattr(segment, "speaker", "").strip() for segment in segments):
+            if any(
+                (getattr(segment, "speaker", "") or "").strip()
+                for segment in segments
+            ):
                 separator = " "
 
             paragraph_split_time = get_paragraph_split_time()

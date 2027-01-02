@@ -85,16 +85,19 @@ def check_file_has_audio_stream(file_path: str) -> None:
     """Check if a media file has at least one audio stream.
 
     Raises:
-        ValueError: If the file has no audio streams.
+        ValueError: If the file has no audio streams or can't be opened.
     """
     try:
         with av.open(file_path) as container:
             if len(container.streams.audio) == 0:
                 raise ValueError("No audio streams found")
     except av.error.InvalidDataError as e:
-        raise ValueError(f"Invalid media file: {e}")
-    except (av.error.FileNotFoundError, OSError, UnicodeDecodeError):
-        raise ValueError("File not found")
+        raise ValueError(f"Invalid media file: {e}") from e
+    except (FileNotFoundError, UnicodeDecodeError) as e:
+        raise ValueError("File not found") from e
+    except OSError as e:
+        # The file is there but can't be read, e.g. for lack of permission
+        raise ValueError(f"Could not open file: {e}") from e
 
 
 class WhisperFileTranscriber(FileTranscriber):

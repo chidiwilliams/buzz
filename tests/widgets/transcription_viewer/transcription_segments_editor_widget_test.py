@@ -136,6 +136,25 @@ class TestTimeStampLineEdit:
 
         assert widget._milliseconds == 0
 
+    @pytest.mark.parametrize("typed, key, expected", [
+        ("00:00:09.000", Qt.Key.Key_Plus, 9500),
+        ("00:00:09.000", Qt.Key.Key_Minus, 8500),
+        ("0:09", Qt.Key.Key_Plus, 9500),
+        # Not a time, so it steps from the last valid one
+        ("", Qt.Key.Key_Plus, 5500),
+    ])
+    def test_plus_and_minus_step_from_typed_time(
+            self, qtbot: QtBot, typed, key, expected):
+        widget = TimeStampLineEdit()
+        qtbot.add_widget(widget)
+
+        widget.set_milliseconds(5000)
+        widget.clear()
+        qtbot.keyClicks(widget, typed)
+        qtbot.keyPress(widget, key)
+
+        assert widget.get_milliseconds() == expected
+
     def test_focus_out_reformats_timestamp(self, qtbot: QtBot):
         """Test that focus out reformats the timestamp"""
         widget = TimeStampLineEdit()

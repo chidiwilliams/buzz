@@ -104,6 +104,14 @@ class TestCheckFileHasAudioStream:
         with pytest.raises(ValueError, match="File not found"):
             check_file_has_audio_stream("/nonexistent/path/to/file.mp3")
 
+    def test_unreadable_file_is_not_reported_as_missing(self):
+        error = PermissionError(13, "Permission denied", "audio.mp3")
+        with patch(
+            "buzz.transcriber.whisper_file_transcriber.av.open", side_effect=error
+        ):
+            with pytest.raises(ValueError, match="Could not open file.*Permission denied"):
+                check_file_has_audio_stream("audio.mp3")
+
     def test_invalid_media_file(self):
         # Create a temporary text file (not a valid media file)
         temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".mp3")

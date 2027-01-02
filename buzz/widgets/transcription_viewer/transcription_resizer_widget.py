@@ -1,4 +1,3 @@
-import re
 import os
 import logging
 import srt
@@ -30,6 +29,7 @@ from buzz.settings.settings import Settings
 from buzz.speaker_transcript import regrouped_segments, segment_speakers
 from buzz.widgets.line_edit import LineEdit
 from buzz.transcriber.transcriber import (
+    SENTENCE_END,
     Segment,
     join_words,
     segment_separator,
@@ -38,9 +38,6 @@ from buzz.transcriber.transcriber import (
 from buzz.widgets.preferences_dialog.models.file_transcription_preferences import (
     FileTranscriptionPreferences,
 )
-
-
-SENTENCE_END = re.compile(r'.*[.!?。！？।۔؟]')
 
 
 class TranscriptionWorker(QObject):
