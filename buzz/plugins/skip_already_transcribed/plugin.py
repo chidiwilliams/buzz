@@ -1,4 +1,6 @@
+import codecs
 import glob
+import io
 import logging
 import os
 import re
@@ -149,7 +151,19 @@ class SkipAlreadyTranscribedPlugin(BuzzPlugin):
         from buzz.transcriber.transcriber import OutputFormat, Segment
 
         try:
-            text = path.read_text(encoding="utf-8")
+            with path.open("rb") as source:
+                prefix = source.read(4)
+                source.seek(0)
+                # UTF-32 LE starts with the UTF-16 LE mark. Without a BOM,
+                # keep requiring UTF-8 rather than guessing the encoding.
+                if prefix.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+                    encoding = "utf-32"
+                elif prefix.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+                    encoding = "utf-16"
+                else:
+                    encoding = "utf-8-sig"
+                with io.TextIOWrapper(source, encoding=encoding) as reader:
+                    text = reader.read()
             if fmt == OutputFormat.TXT:
                 if not text.strip():
                     return None
