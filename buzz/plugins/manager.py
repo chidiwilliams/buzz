@@ -16,7 +16,12 @@ from typing import Dict, List, Optional
 
 from PyQt6.QtCore import QSettings
 
-from buzz.plugins.base import BuzzPlugin, ConfigFieldType, PluginContext
+from buzz.plugins.base import (
+    BuzzPlugin,
+    ConfigFieldType,
+    PluginContext,
+    _coerce_bool,
+)
 from buzz.plugins import engines, loader
 from buzz.plugins.post_processing import MainThreadInvoker, MainThreadServiceProxy
 from buzz.settings.settings import Settings
@@ -444,13 +449,3 @@ class PluginManager:
             if plugin_id not in self.order:
                 self.order.append(plugin_id)
         self._save_state()
-
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1", "yes", "on")
-    if isinstance(value, int):
-        return value != 0
-    return bool(value)

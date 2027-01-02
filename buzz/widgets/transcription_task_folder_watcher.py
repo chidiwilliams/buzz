@@ -88,7 +88,9 @@ class TranscriptionTaskFolderWatcher(QFileSystemWatcher):
                 # Check for temp conversion files (e.g., .ogg.wav)
                 name_without_ext = os.path.splitext(filename)[0]
                 secondary_ext = os.path.splitext(name_without_ext)[1].lower()
-                is_temp_conversion_file = secondary_ext in SUPPORTED_EXTENSIONS
+                is_temp_conversion_file = (
+                    file_ext == ".wav" and secondary_ext in SUPPORTED_EXTENSIONS
+                )
 
                 if (
                     filename.startswith(".")  # hidden files

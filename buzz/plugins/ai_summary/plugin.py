@@ -20,6 +20,7 @@ from buzz.plugins.base import (
     ConfigFieldType,
     PluginContext,
     PluginMetadata,
+    _coerce_bool,
     export_file_path,
     plugin_gettext,
 )
@@ -178,13 +179,3 @@ class AISummaryPlugin(BuzzPlugin):
             context.log.info("AI Summary written to %s", out_path)
         except Exception as exc:
             context.log.error("Failed to write summary file: %s", exc)
-
-
-def _coerce_bool(value) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        return value.lower() in ("true", "1", "yes", "on")
-    if isinstance(value, int):
-        return value != 0
-    return bool(value)

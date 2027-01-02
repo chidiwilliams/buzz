@@ -243,6 +243,22 @@ class TestTranscriptionTaskFolderWatcher:
         task: FileTranscriptionTask = blocker.args[0]
         assert task.file_path == os.path.join(input_directory, "whisper-french.mp3")
 
+    def test_should_find_mp3_with_ogg_in_name(self, qtbot: QtBot, tmp_path):
+        input_directory = tmp_path / "input"
+        input_directory.mkdir()
+        recording = input_directory / "안녕하세요.ogg.mp3"
+        shutil.copy(test_audio_path, recording)
+        watcher = self.watcher_for(str(input_directory), str(tmp_path / "output"))
+        watcher.preferences.file_transcription_options.model = TranscriptionModel(
+            model_type=ModelType.OPEN_AI_WHISPER_API
+        )
+        found = []
+        watcher.task_found.connect(lambda task: found.append(task.file_path))
+
+        watcher.find_tasks()
+
+        assert found == [str(recording)]
+
     def test_should_ignore_temp_conversion_files(self, qtbot: QtBot):
         input_directory = mkdtemp()
         output_directory = mkdtemp()
