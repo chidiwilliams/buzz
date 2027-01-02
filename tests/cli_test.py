@@ -4,10 +4,16 @@ import sys
 from tempfile import mkdtemp
 
 import pytest
-from PyQt6.QtCore import QUrl
+from PyQt6.QtCore import QCommandLineParser, QUrl
 from pytestqt.qtbot import QtBot
 
-from buzz.cli import _add_transcription_tasks, parse_command_line
+from buzz.cli import (
+    CommandLineError,
+    _add_transcription_tasks,
+    _handle_add_command,
+    parse_command_line,
+)
+from buzz.model_loader import TranscriptionModel
 from buzz.transcriber.transcriber import TranscriptionOptions
 from tests.audio import test_audio_path, test_multibyte_utf8_audio_path
 
@@ -60,6 +66,54 @@ def test_relative_output_directory_is_stored_as_absolute(monkeypatch, tmp_path):
     # No folder given means exporting next to the source file
     [task] = add_tasks([test_audio_path])
     assert task.output_directory is None
+
+
+@pytest.mark.parametrize("raw_count", ["0", "-1", "-2"])
+def test_add_command_rejects_non_positive_speaker_count(monkeypatch, raw_count):
+    monkeypatch.setattr(
+        "buzz.cli._resolve_model", lambda *args: ("", TranscriptionModel())
+    )
+    monkeypatch.setattr("buzz.cli._add_transcription_tasks", lambda *args, **kwargs: None)
+
+    with pytest.raises(CommandLineError, match="--speaker-count must be at least 1"):
+        _handle_add_command(
+            ["buzz", "add", f"--speaker-count={raw_count}", test_audio_path],
+            QCommandLineParser(),
+        )
+
+
+@pytest.mark.parametrize("raw_count", ["", "abc", "2.5"])
+def test_add_command_rejects_non_integer_speaker_count(monkeypatch, raw_count):
+    monkeypatch.setattr(
+        "buzz.cli._resolve_model", lambda *args: ("", TranscriptionModel())
+    )
+    monkeypatch.setattr("buzz.cli._add_transcription_tasks", lambda *args, **kwargs: None)
+
+    with pytest.raises(CommandLineError, match="--speaker-count must be an integer"):
+        _handle_add_command(
+            ["buzz", "add", f"--speaker-count={raw_count}", test_audio_path],
+            QCommandLineParser(),
+        )
+
+
+def test_add_command_accepts_positive_speaker_count(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(
+        "buzz.cli._resolve_model", lambda *args: ("", TranscriptionModel())
+    )
+
+    def capture_tasks(*args, **kwargs):
+        captured.update(kwargs)
+
+    monkeypatch.setattr("buzz.cli._add_transcription_tasks", capture_tasks)
+
+    _handle_add_command(
+        ["buzz", "add", "--speaker-count=3", test_audio_path],
+        QCommandLineParser(),
+    )
+
+    assert captured["identify_speakers"] is True
+    assert captured["speaker_count"] == 3
 
 
 # Starts Buzz with its settings, database, logs and cache in the folder given as

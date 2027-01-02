@@ -310,13 +310,11 @@ def _handle_add_command(app: Application, parser: QCommandLineParser):
         or parser.isSet(opts["speaker_diarizer"])
     )
 
-    speaker_count_str = parser.value(opts["speaker_count"])
-    speaker_count = None
-    if speaker_count_str:
-        try:
-            speaker_count = int(speaker_count_str)
-        except ValueError:
-            raise CommandLineError("--speaker-count must be an integer")
+    speaker_count = (
+        _parse_speaker_count(parser.value(opts["speaker_count"]))
+        if parser.isSet(opts["speaker_count"])
+        else None
+    )
 
     diarizer = parse_enum_option(opts["speaker_diarizer"], parser, CommandLineDiarizer).value
 
@@ -361,6 +359,16 @@ def parse_enum_option(
         return enum_class(parser.value(option))
     except ValueError:
         raise CommandLineError(f"Invalid value for --{option.names()[-1]} option.")
+
+
+def _parse_speaker_count(value: str) -> int:
+    try:
+        speaker_count = int(value)
+    except ValueError:
+        raise CommandLineError("--speaker-count must be an integer")
+    if speaker_count < 1:
+        raise CommandLineError("--speaker-count must be at least 1")
+    return speaker_count
 
 
 def join_values(enum_class: typing.Type[enum.Enum]) -> str:
