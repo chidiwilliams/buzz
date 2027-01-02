@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from buzz.transcriber.transcriber import strip_segment_text
+from buzz.transcriber.transcriber import Segment, strip_segment_text
 
 
 SPEAKER_COLORS = (
@@ -25,6 +25,29 @@ class SpeakerGroup:
     text: str
     start_time: int
     end_time: int
+
+
+def segment_speakers(segments) -> list[str]:
+    """The speaker of each segment, "" if it has none."""
+    return [(getattr(segment, "speaker", "") or "").strip() for segment in segments]
+
+
+def regrouped_segments(result, speakers: list[str]) -> list[Segment]:
+    """Turn a transcript regrouped by stable-ts back into segments.
+
+    Each word of ``result`` has its index in ``speakers`` as its token, and no
+    segment has words of two speakers.
+    """
+    has_speakers = any(speakers)
+    return [
+        Segment(
+            start=round(segment.start * 1000),
+            end=round(segment.end * 1000),
+            text=segment.text,
+            speaker=speakers[segment.tokens[0]] if has_speakers else "",
+        )
+        for segment in result.segments
+    ]
 
 
 def group_speaker_segments(
